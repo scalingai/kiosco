@@ -16,6 +16,7 @@
     "db:completar": "node --experimental-strip-types scripts/importar.ts --completar",
     "db:limpiar": "node --experimental-strip-types scripts/limpiar.ts",
     "db:sincronizar": "node --experimental-strip-types scripts/sincronizar.ts",
+    "db:vaciar-catalogo": "node --experimental-strip-types scripts/vaciar-catalogo.ts",
     "tunel": "node scripts/tunel.mjs",
     "db:fotos": "node --experimental-strip-types scripts/fotos-kiosco.ts",
     "db:buscar-fotos": "node --experimental-strip-types scripts/buscar-fotos.ts",
