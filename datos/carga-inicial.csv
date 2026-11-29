@@ -1,16 +1,143 @@
-producto,cantidad
-Yerba CBSé Hierbas Serranas 500 g,2
-Yerba Amanda 500 g,2
-Yerba Marolio 500 g,2
-Yerba Taragüí 500 g,2
-Yerba Unión Original 500 g,2
-Yerba Rosamonte 500 g,1
-Yerba Cruz de Malta 500 g,2
-Rollo de cocina Duplex Extra Calidad 40 paños x3,10
-Papel higiénico Duplex blanco x4 rollos,12
-Galletitas Pitusas chocolate,8
-Galletitas Pitusas vainilla,4
-Galletitas Pitusas frutilla,6
-Galletitas Pitusas limón,6
-Galletitas Pitusas mousse de chocolate,6
-Galletitas Coronitas frambuesa,6
+producto,cantidad,nota
+Yerba CBSé Hierbas Serranas 500 g,2,
+Yerba Amanda 500 g,2,
+Yerba Marolio 500 g,2,
+Yerba Taragüí 500 g,2,
+Yerba Unión Original 500 g,2,
+Yerba Rosamonte 500 g,1,
+Yerba Cruz de Malta 500 g,2,
+Rollo de cocina Duplex Extra Calidad 40 paños x3,10,
+Papel higiénico Duplex blanco x4 rollos,12,DUDA: dictado 12; el cuaderno dice 10
+Galletitas Pitusas chocolate,8,
+Galletitas Pitusas vainilla,4,
+Galletitas Pitusas frutilla,6,
+Galletitas Pitusas limón,6,
+Galletitas Pitusas mousse de chocolate,6,DUDA: dictado suma 30 Pitusas; el cuaderno dice 29
+Galletitas Coronitas frambuesa,6,
+Caramelos Misky Chiquitas 1 kg,1,
+Caramelos Misky Grandes 1 kg,1,
+Caramelos Misky Eucalipto 1 kg,1,
+Gomitas Mogul Moras 500 g,1,
+Gomitas Mogul Dientes 500 g,1,
+Caramelos masticables Misky,1,
+Palito de la Selva,1,
+Caramelos Misky Miel,1,
+Caramelos Arcor Miel y Menta,1,
+Butter Toffees,3,
+KitKat,10,
+Puré de tomate Arcor,12,
+Gaseosa Manaos 600 ml,12,
+Tomate en lata Arcor,12,
+Fideos Arcor (varios),15,un solo renglón; si querés cada tipo aparte decime cuáles
+Speed chico,24,
+Speed grande,12,
+Agua Villa Manaos 2 L,6,
+Agua Villa Manaos 600 ml,12,
+Galletitas Cerealitas,6,
+Galletitas Pepas 200 g,6,
+Galletitas Pepas 400 g,6,
+Tong (caja),11,
+Hisopos,5,
+Líquido para encendedores,3,
+Kinder Joy,12,
+Trapo de piso,5,DUDA: el número está sobreescrito (¿3 o 5?)
+Pringles grandes,3,
+Edulcorante Si Light,6,
+Repelente Off,3,
+Fósforos Azufre x5,13,
+Gas para encendedor grande,2,
+Gas para encendedor chico,1,
+Lamparita Candela 15 W,5,
+Jabón Rexona,5,
+Preservativos Tulipán,16,
+Sugus confitados,10,
+Cereal Fort,5,
+Alfajor Milka Oreo,8,
+Encendedor Candela x25,3,
+Pañuelitos Elite x6,2,
+Encendedor BX7 x12,2,
+Galletitas Suavecita,4,DUDA: nombre poco legible
+Galletitas barritas de membrillo,6,
+Saladix Cross 67 g,16,
+Saladix 40 g,20,
+Alfajor Pepitos,8,
+Alfajor Terrabusi,8,
+Alfajor mousse,8,DUDA: ¿de qué marca?
+Alfajor mousse blanco,6,DUDA: ¿de qué marca?
+Alfajor Tri-Shot blanco,3,DUDA: lectura de "Trisnot"
+Alfajor Tri-Shot,8,DUDA: renglón con comillas; ¿mismo alfajor no blanco?
+Alfajor Fantoche,12,
+Matilda,10,
+Hershey's,10,
+Huevo Kinder,24,
+Bananita Dolca grande,16,
+Encendedor Bic Mini,12,
+Encendedor Bic Maxi,12,
+Edulcorante Hileret x100,3,DUDA: número sobreescrito (¿2 o 3?)
+Full Maní 90 g,5,
+Lamparita 10 W,6,
+Vauquita 25 g,18,
+Edulcorante Hileret x50,3,
+Papel OCB Expert,50,
+Paragüitas,40,
+Galletitas Mediatarde,6,
+Magdalenas,3,
+Gongys,10,
+Chicle Baby Doll,12,
+Medallones de menta,30,
+Feeling,30,
+Marroc,60,
+Misky choco negro,15,
+Azúcar Hileret 250 g,3,
+Rocklets grande,1,DUDA: "1¢" — ¿1 caja?
+Rocklets chico,1,DUDA: "1¢" — ¿1 caja?
+Gomitas Mogul Tiburones,1,DUDA: "1¢" — ¿1 caja?
+Gomitas Mogul Cerebros,1,DUDA: "1¢" — ¿1 caja?
+Mogul Extreme sandía,1,DUDA: "1¢" — ¿1 caja?
+Cereal pistacho,1,DUDA: "1¢" — ¿1 caja?
+Galletitas Criollitas,10,
+Pico Dulce,48,
+Skittles celestes,3,
+Alka x12,3,
+Mentho-Plus Zero x12,4,
+Integra dulce de leche,4,
+Integra maní,4,
+Mentho-Plus x12,5,
+Mentho-Plus Duo x12,2,
+Pop Evolution,3,
+Pop,1,
+Caramelos rellenos frutales,1,
+Caramelos menta choco duro,1,
+Caramelos gajito,1,
+Celosas 350 g,3,DUDA: ¿qué producto es?
+Nugatón,12,DUDA: número sobreescrito (¿11 o 12?)
+Vocación,6,
+Don Satur,30,
+Esponja de platos,10,
+Virulana,10,
+Broches para ropa,5,
+Rejillas,6,
+Misky choco blanco,15,
+Mini Fantoche x6,4,
+Jorgito x6,4,
+Mostaza Natura,6,DUDA: número sobreescrito (¿6 u 8?)
+Bubbaloo (caja),4,
+Bubble ¿?,1,DUDA: no se lee el nombre
+Lámpara 12 W,4,
+Preservativos Prime,24,DUDA: el dedo tapa el número
+Topline Seven (caja),1,DUDA: el dedo tapa el número
+Soda sifón,1,
+Flics menta,1,
+Saladix Cross 135 g,5,
+Azúcar (paquete),10,DUDA: ¿marca y tamaño?
+Jugo Baggio 1 L,1,
+Jugo Baggio 200 ml,1,
+Pack de agua,1,DUDA: ¿qué marca?
+Pack de agua Manaos,4,DUDA: "(1/c/c)" no se entiende
+Sky,4,
+Smirnoff,3,
+Frizze,4,
+Surtidas Bagley,5,
+Surtidas Diversión,5,
+Pack Coca-Cola 2,25 L,1,
+Krachitos,,DUDA: sin cantidad
