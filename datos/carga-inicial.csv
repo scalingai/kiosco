@@ -13,7 +13,6 @@ Almacén,Edulcorante Si Light,6,
 Almacén,Fideos Arcor (varios),15,un solo renglón; si querés cada tipo aparte decime cuáles
 Almacén,Ketchup Hellmann's 60 g,10,
 Almacén,Mate cocido Taragüí,4,
-Almacén,Mayonesa Natura 125 g,7,
 Almacén,Mostaza Natura,6,DUDA: número sobreescrito (¿6 u 8?)
 Almacén,Puré de tomate Arcor,12,
 Almacén,Sal fina Celusal,3,
@@ -226,13 +225,13 @@ Cigarrillos,Lucky Strike mentolado 10,5,
 Cigarrillos,Lucky Strike Paris box,5,
 Cigarrillos,Lucky Strike común 10,4,
 Bebidas,Gatorade Frutas Tropicales 1250 cc,6,Maxiconsumo 30/11
-Almacén,Azúcar Ledesma 1 kg,10,"Maxiconsumo 30/11. DUDA: ¿es el mismo que ""Azúcar (paquete) 10"" del cuaderno?"
+Almacén,Azúcar Ledesma 1 kg,10,Maxiconsumo 30/11 (aparte de los 10 del cuaderno)
 Bebidas,"Powerade manzana 1,5 L",4,Maxiconsumo 30/11
 Bebidas,Powerade manzana 500 cc,6,Maxiconsumo 30/11
 Almacén,Aceite de girasol Natura 900 cc,15,Maxiconsumo 30/11
 Almacén,Sal fina Dos Anclas 500 g,12,Maxiconsumo 30/11
 Almacén,Vinagre de alcohol Marolio 1 L,12,Maxiconsumo 30/11
-Almacén,Mayonesa Natura sachet 125 g,20,"Maxiconsumo 30/11. DUDA: ¿se suma a los 7 de ""Mayonesa Natura 125 g"" que ya estaban?"
+Almacén,Mayonesa Natura sachet 125 g,27,7 de antes + 20 de Maxiconsumo 30/11
 Almacén,Mayonesa Natura doypack 250 g,12,Maxiconsumo 30/11
 Almacén,Vinagre de alcohol Molto 500 cc,12,Maxiconsumo 30/11
 Almacén,Aceite de girasol Marolio 900 cc,15,Maxiconsumo 30/11
