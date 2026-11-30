@@ -3,12 +3,21 @@ Uso: python3 datos/armar-planilla.py [categoria] > salida.html"""
 import csv, html, sys
 filtro = sys.argv[1] if len(sys.argv) > 1 else None
 rows = [r for r in csv.DictReader(open('datos/carga-inicial.csv')) if not filtro or r['categoria'] == filtro]
+MARCAS_DOBLES = ("Philip Morris", "Red Point", "Lucky Strike")
+def marca(nombre):
+    for m in MARCAS_DOBLES:
+        if nombre.startswith(m): return m
+    return nombre.split()[0]
 grupos = {}
 for r in rows: grupos.setdefault(r['categoria'], []).append(r)
 tr = []
 for g, lst in grupos.items():
-    tr.append(f'<tr class="g"><td colspan="5">{g}</td></tr>')
-    for r in sorted(lst, key=lambda r: r['producto']):
+    if not filtro: tr.append(f'<tr class="g"><td colspan="5">{g}</td></tr>')
+    marca_ant = None
+    for r in sorted(lst, key=lambda r: (marca(r['producto']).lower(), r['producto'].lower())):
+        if filtro and marca(r['producto']) != marca_ant:
+            marca_ant = marca(r['producto'])
+            tr.append(f'<tr class="m"><td></td><td colspan="4">{html.escape(marca_ant)}</td></tr>')
         tr.append(f"<tr><td class=c>{r['cantidad'] or '—'}</td><td>{html.escape(r['producto'])}</td><td></td><td></td><td></td></tr>")
 titulo = f"{filtro} — costos y precios" if filtro else "Mercadería — costos y precios"
 ayuda = ("Cantidad en atados (1 cartón = 10 atados). Costo = lo que sale UN atado. El cigarrillo deja poco margen: el 1,4 no aplica, el precio lo marca la tabacalera."
@@ -25,6 +34,7 @@ thead{{display:table-header-group}} tr{{page-break-inside:avoid}}
 td.c{{text-align:center;width:11mm}}
 tr.g{{break-after:avoid}} tr.g td{{background:#eee;font-weight:bold;font-size:9.5pt}}
 col.m{{width:28mm}}
+tr.m{{break-after:avoid}} tr.m td{{font-weight:bold;font-size:9pt;border-top:2px solid #000;background:#f6f6f6}}
 </style></head><body>
 <h1>{titulo}</h1><p>{ayuda}</p>
 <table><colgroup><col><col><col class=m><col class=m><col class=m></colgroup>
