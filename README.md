@@ -41,6 +41,8 @@ panel de EasyPanel para producción. Están todas listadas en `.env.example`.
 | `DATABASE_URL` | En producción | La conexión al Postgres. **Vacía en local**: sin ella usa PGlite en `.data/pg`. |
 | `GROQ_MODELO_AUDIO` | No | Por defecto `whisper-large-v3-turbo`. |
 | `GROQ_MODELO_TEXTO` | No | Por defecto `openai/gpt-oss-120b`. |
+| `ALIAS_TRANSFERENCIA` | Para cobrar por transferencia | El alias de Mercado Pago de la caja (ej. `elosito.kiosco.mp`). Se muestra en el mostrador mientras una venta espera la transferencia. Sin él, el botón «Transferencia» anda igual pero no dice a qué alias. |
+| `MP_API_BASE` | No, nunca en producción | Sólo para probar la conciliación contra un Mercado Pago simulado en local. Vacía es la API real. |
 
 `.env.local` queda así:
 

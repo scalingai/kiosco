@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   altaPorCodigo,
   cobrarConQr,
+  cobrarPorTransferencia,
+  revisarTransferencia,
   editarProducto,
   guardarVenta,
   identificarCodigo,
@@ -131,7 +133,7 @@ export default function Mostrador({
    * así: un botón que lleva a "no está conectado" se aprieta con el cliente
    * esperando y es peor que no tenerlo.
    */
-  sucursalConQr: { id: string; nombre: string } | null;
+  sucursalConQr: { id: string; nombre: string; alias: string | null } | null;
   alGuardar?: () => void;
 }) {
   const router = useRouter();
@@ -165,6 +167,11 @@ export default function Mostrador({
   const [esperando, setEsperando] = useState<{
     ventaId: string;
     total: number;
+    tipo: "qr" | "transferencia";
+    /** cuando llegó: quién pagó, según Mercado Pago */
+    llego?: { pagador: string | null; cliente: string | null; nuevo: boolean };
+    /** pasaron muchos minutos sin novedad: se deja de preguntar sola */
+    cansada?: boolean;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -597,13 +604,123 @@ export default function Mostrador({
 
     // El carrito se vacía: la venta ya está anotada y lo que falta pasa del
     // otro lado del mostrador. Dejarlo cargado invitaría a cobrarlo dos veces.
-    setEsperando({ ventaId: espera.valor.datos.ventaId, total });
+    setEsperando({ ventaId: espera.valor.datos.ventaId, total, tipo: "qr" });
     setRenglones([]);
     setPrecios({});
     setMontos(montosVacios());
     setBusqueda("");
     router.refresh();
   }
+
+  /**
+   * Cobra esperando una transferencia al alias de la caja.
+   *
+   * La venta se anota pendiente y el carrito se vacía, igual que con el QR.
+   * Mientras tanto la pantalla le pregunta a Mercado Pago cada pocos segundos
+   * si entró un cobro de ESE monto; cuando entra, la venta se marca cobrada y
+   * queda a nombre de quien pagó, con los datos que manda Mercado Pago.
+   */
+  async function cobrarTransferencia() {
+    setError(null);
+    if (!sucursalConQr) return;
+    if (!renglones.length) {
+      setError("El carrito está vacío.");
+      return;
+    }
+    if (sinPrecio) {
+      setError(
+        sinPrecio === 1
+          ? "Hay un producto sin precio."
+          : `Hay ${sinPrecio} productos sin precio.`,
+      );
+      return;
+    }
+
+    setGuardando(true);
+    const espera = await conLimiteDeTiempo(
+      cobrarPorTransferencia({
+        fecha,
+        medio: "mercadopago",
+        items: renglones,
+        sucursalId: sucursalConQr.id,
+        clienteId,
+        nombreCliente: clienteId ? null : cliente.trim() || null,
+        telefonoCliente: clienteId ? null : telefono.trim() || null,
+      }),
+    );
+    setGuardando(false);
+
+    if (espera.venció) {
+      setError(AVISO_TARDANZA);
+      return;
+    }
+    if (!espera.valor.ok) {
+      setError(espera.valor.error);
+      return;
+    }
+
+    setEsperando({
+      ventaId: espera.valor.datos.ventaId,
+      total: espera.valor.datos.montoCentavos,
+      tipo: "transferencia",
+    });
+    setRenglones([]);
+    setPrecios({});
+    setMontos(montosVacios());
+    setBusqueda("");
+    router.refresh();
+  }
+
+  /*
+   * Mientras se espera una transferencia, se le pregunta a Mercado Pago cada
+   * 4 segundos. A los 15 minutos se deja de preguntar sola —nadie tarda tanto
+   * parado en el mostrador— y queda un botón para revisar a mano.
+   */
+  const esperandoId =
+    esperando?.tipo === "transferencia" && !esperando.llego && !esperando.cansada
+      ? esperando.ventaId
+      : null;
+  useEffect(() => {
+    if (!esperandoId) return;
+    const arranque = Date.now();
+    let vivo = true;
+    let enCurso = false;
+    const revisar = async () => {
+      if (enCurso) return;
+      if (Date.now() - arranque > 15 * 60_000) {
+        setEsperando((e) => (e ? { ...e, cansada: true } : e));
+        return;
+      }
+      enCurso = true;
+      const r = await revisarTransferencia(esperandoId);
+      enCurso = false;
+      if (!vivo || !r.ok) return;
+      if (r.datos.estado === "cobrada") {
+        setEsperando((e) =>
+          e
+            ? {
+                ...e,
+                llego: {
+                  pagador: r.datos.estado === "cobrada" ? r.datos.pagador : null,
+                  cliente:
+                    r.datos.estado === "cobrada" ? (r.datos.cliente?.nombre ?? null) : null,
+                  nuevo: r.datos.estado === "cobrada" ? !!r.datos.cliente?.nuevo : false,
+                },
+              }
+            : e,
+        );
+        router.refresh();
+      } else if (r.datos.estado === "cancelada") {
+        setEsperando(null);
+      }
+    };
+    const id = setInterval(revisar, 4000);
+    void revisar();
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [esperandoId, router]);
 
   /** El cliente se arrepintió: se saca el monto del QR y se anula la venta. */
   async function soltar(ventaId: string) {
@@ -1060,7 +1177,93 @@ export default function Mostrador({
           </button>
         )}
 
-        {esperando && (
+        {sucursalConQr && (
+          <button
+            type="button"
+            onClick={cobrarTransferencia}
+            disabled={guardando || renglones.length === 0}
+            className="flex w-full items-center justify-center gap-2 rounded-full border border-acento px-5 py-3 text-base font-medium text-acento disabled:opacity-45"
+          >
+            Transferencia
+          </button>
+        )}
+
+        {esperando?.tipo === "transferencia" && (
+          <div
+            role="status"
+            className={
+              "rounded-xl border px-4 py-3 " +
+              (esperando.llego ? "border-pago bg-pago-tenue" : "border-acento bg-acento-tenue")
+            }
+          >
+            {esperando.llego ? (
+              <>
+                <p className="text-sm font-medium text-pago">
+                  ✓ Llegó la transferencia de{" "}
+                  <span className="cifra">{formatearCentavos(esperando.total)}</span>
+                </p>
+                <p className="mt-1 text-xs text-tinta-suave">
+                  {esperando.llego.cliente
+                    ? esperando.llego.nuevo
+                      ? `Pagó ${esperando.llego.cliente}: es la primera vez, se le creó el perfil.`
+                      : `Pagó ${esperando.llego.cliente}.`
+                    : esperando.llego.pagador
+                      ? `Pagó ${esperando.llego.pagador}.`
+                      : "Mercado Pago no informó quién pagó."}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEsperando(null)}
+                  className="mt-2 text-xs text-tinta underline underline-offset-4"
+                >
+                  Listo
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-medium text-tinta">
+                  Esperando una transferencia de{" "}
+                  <span className="cifra text-lg">{formatearCentavos(esperando.total)}</span>
+                </p>
+                {sucursalConQr?.alias && (
+                  <p className="mt-1 text-sm">
+                    al alias{" "}
+                    <span className="cifra rounded bg-tarjeta px-1.5 py-0.5 font-medium">
+                      {sucursalConQr.alias}
+                    </span>
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-tinta-suave">
+                  {esperando.cansada
+                    ? "Hace 15 minutos que no llega. Revisá a mano o cancelala."
+                    : "Cuando llegue ese monto, la venta se marca cobrada sola y queda a nombre de quien pagó."}
+                </p>
+                <div className="mt-2 flex gap-4">
+                  {esperando.cansada && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEsperando((e) => (e ? { ...e, cansada: false } : e))
+                      }
+                      className="text-xs text-tinta underline underline-offset-4"
+                    >
+                      Revisar de nuevo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => soltar(esperando.ventaId)}
+                    className="text-xs text-deuda underline underline-offset-4"
+                  >
+                    No transfirió — cancelar
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {esperando?.tipo === "qr" && (
           <div className="rounded-xl border border-acento bg-acento-tenue px-4 py-3">
             <p className="text-sm font-medium text-pago">
               Esperando que pague{" "}

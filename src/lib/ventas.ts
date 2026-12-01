@@ -44,6 +44,8 @@ export type FilaVenta = {
   descuentoCentavos: number;
   porMedio: PorMedio;
   pendiente: boolean;
+  /** pendiente sin orden de QR: espera una transferencia al alias */
+  esperaTransferencia: boolean;
   anulada: boolean;
 };
 
@@ -114,6 +116,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       nota: ventas.nota,
       pendienteEn: ventas.pendienteEn,
       anuladoEn: ventas.anuladoEn,
+      mpOrderId: ventas.mpOrderId,
       clienteId: clientes.id,
       clienteNombre: clientes.nombre,
     })
@@ -190,6 +193,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       // medio, el de la propia venta, y ese medio se llevó todo el total.
       porMedio: pagosDe.get(v.id) ?? { [v.medio]: total },
       pendiente: v.pendienteEn !== null,
+      esperaTransferencia: v.pendienteEn !== null && v.mpOrderId === null,
       anulada: v.anuladoEn !== null,
     };
   });

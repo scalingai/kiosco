@@ -21,7 +21,11 @@ export default async function PanelLayout({
   let candidatos: { id: string; nombre: string }[] = [];
   let productos: ProductoVendible[] = [];
   let proveedores: { id: string; nombre: string }[] = [];
-  let sucursalConQr: { id: string; nombre: string } | null = null;
+  let sucursalConQr: {
+    id: string;
+    nombre: string;
+    alias: string | null;
+  } | null = null;
 
   /*
    * NADA de esto se carga sin sesión, y la razón no es obvia: `/entrar` está
@@ -51,7 +55,15 @@ export default async function PanelLayout({
       // en cada venta sería preguntar todo el día algo que no cambia.
       const locales = await listarSucursales();
       const conQr = locales.find((l) => l.conectada && l.qrImagen);
-      sucursalConQr = conQr ? { id: conQr.id, nombre: conQr.nombre } : null;
+      // El alias para transferencias es UNO para la caja y es de la cuenta de
+      // Mercado Pago: va en el entorno y no en la base porque no cambia nunca.
+      sucursalConQr = conQr
+        ? {
+            id: conQr.id,
+            nombre: conQr.nombre,
+            alias: process.env.ALIAS_TRANSFERENCIA?.trim() || null,
+          }
+        : null;
     } catch {
       // Si la base no contesta, el portón y la pantalla de sin conexión tienen
       // que seguir dibujándose igual.

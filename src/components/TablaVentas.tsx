@@ -146,7 +146,9 @@ export default function TablaVentas({
         f.anulada ? (
           <Pastilla tono="apagado">Anulada</Pastilla>
         ) : f.pendiente ? (
-          <Pastilla tono="espera">Esperando QR</Pastilla>
+          <Pastilla tono="espera">
+            {f.esperaTransferencia ? "Esperando transferencia" : "Esperando QR"}
+          </Pastilla>
         ) : (
           <Pastilla tono="pago" icono={<Tilde />}>
             Cobrada

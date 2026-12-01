@@ -221,6 +221,21 @@ proveedor. Copia las cantidades pero **no el importe**: el precio de la vez
 pasada no es el de hoy. Se muestra al lado («antes $7.000 el bulto») y un ▲
 marca cuando subió.
 
+**Una transferencia se cruza por MONTO y HORA, nunca por nombre.** La venta
+«por transferencia» queda pendiente (como la del QR) y el mostrador le pregunta
+a Mercado Pago cada 4 s si entró un cobro de ese monto exacto, aprobado, que no
+sea de un QR, no anterior a 5 min de la venta y no usado por otra
+(`elegirTransferencia()` en `src/lib/conciliacion.ts`; `cobros_mp.mp_id` es
+único). Mercado Pago NO tiene webhook para transferencias recibidas: por eso se
+consulta. Varias ventas esperando el mismo monto van en orden de llegada —para
+la caja da igual cuál es cuál—. El nombre de quien paga no se tipea en el
+mostrador: el cliente se descubre DESPUÉS, por el CUIT/DNI que manda Mercado
+Pago (`clientes.documento`, único). Si ya existe es él; si no, se le crea el
+perfil con el nombre que manda MP. Un homónimo con otro documento lleva los
+últimos 4 dígitos al lado: dos Juan Pérez no se fusionan. Sin documento no se
+asocia a nadie. Naranja X no tiene API pública para esto: el alias de la caja
+es el de Mercado Pago.
+
 **Toda escritura pasa por `src/app/acciones.ts`.** No agregar route handlers que
 inserten. Un solo lugar por donde entra todo.
 
