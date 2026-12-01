@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 /**
  * Hoja que sube desde abajo. Se usa para todo lo que antes eran secciones de la
  * página: en el mostrador la pantalla es chica y lo que importa es la lista.
  */
+const nadaQueEscuchar = () => () => {};
+
 export default function Hoja({
   abierta,
   titulo,
@@ -60,7 +62,19 @@ export default function Hoja({
     };
   }, [abierta]);
 
-  if (!abierta) return null;
+  /*
+   * El portal va al `document.body`, que en el servidor no existe. Una página
+   * que se abre con la hoja ya abierta (`/reponer?nueva=compra`) se dibujaba
+   * primero en el servidor y reventaba con 500. Esto da `false` en el
+   * servidor y durante la hidratación, y `true` ya en el navegador.
+   */
+  const enNavegador = useSyncExternalStore(
+    nadaQueEscuchar,
+    () => true,
+    () => false,
+  );
+
+  if (!abierta || !enNavegador) return null;
 
   /*
    * Al body, por portal. Dibujada donde se la llama, la hoja quedaba adentro
