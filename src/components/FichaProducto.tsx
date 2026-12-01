@@ -47,6 +47,7 @@ export default function FichaProducto({
   sugeridoCentavos,
   multiplicadorMilesimas,
   recargoMilesimas,
+  precioOtroMedioCentavos,
   costoRealCentavos,
   categoriaId,
   envase,
@@ -67,6 +68,8 @@ export default function FichaProducto({
   multiplicadorMilesimas: number | null;
   /** cuánto más sale con tarjeta; null = sin recargo */
   recargoMilesimas: number | null;
+  /** el precio fijo por transferencia/MP; le gana al recargo */
+  precioOtroMedioCentavos: number | null;
   /** el costo con IVA de una unidad, para recalcular mientras se escribe */
   costoRealCentavos: number | null;
   categoriaId: string | null;
@@ -97,6 +100,9 @@ export default function FichaProducto({
     recargoMilesimas != null
       ? String(Math.round((recargoMilesimas / MILESIMAS - 1) * 100))
       : "",
+  );
+  const [otroMedio, setOtroMedio] = useState(
+    precioOtroMedioCentavos != null ? String(centavosAPesos(precioOtroMedioCentavos)) : "",
   );
   const [rubro, setRubro] = useState(categoriaId ?? "");
   const [envasado, setEnvasado] = useState<Envase | "">(envase ?? "");
@@ -169,8 +175,18 @@ export default function FichaProducto({
         porciento > 0 ? Math.round(MILESIMAS * (1 + porciento / 100)) : null;
     }
 
+    let otroMedioCentavos: number | null = null;
+    if (otroMedio.trim()) {
+      otroMedioCentavos = parsearMonto(otroMedio.trim());
+      if (otroMedioCentavos == null || otroMedioCentavos <= 0) {
+        setError("El precio por transferencia/MP no se entiende.");
+        return;
+      }
+    }
+
     empezar(async () => {
       const resultado = await editarProducto(id, {
+        precioOtroMedioCentavos: otroMedioCentavos,
         nombre: nuevoNombre,
         marca: nuevaMarca.trim() || null,
         contenido: valor,
@@ -326,7 +342,21 @@ export default function FichaProducto({
           distinto según cómo se pague.
         */}
         <label className="block">
-          <span className="text-xs text-tinta-suave">Recargo con tarjeta</span>
+          <span className="text-xs text-tinta-suave">Precio por transferencia / MP</span>
+          <input
+            value={otroMedio}
+            inputMode="decimal"
+            placeholder="igual que efectivo"
+            onChange={(e) => setOtroMedio(e.target.value)}
+            className="cifra mt-1 w-32 rounded-lg border border-linea bg-white px-3 py-2 text-sm"
+          />
+          <span className="mt-1 block text-xs text-tinta-suave">
+            El de lista cuando no pagan en efectivo (el cigarrillo). Le gana al recargo.
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="text-xs text-tinta-suave">…o un recargo con tarjeta</span>
           <span className="mt-1 flex items-center gap-1.5">
             <input
               value={recargo}

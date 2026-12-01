@@ -25,12 +25,20 @@ export default function CeldaPrecio({
   nombre,
   precioCentavos,
   sugeridoCentavos,
+  campo = "precio",
 }: {
   id: string;
   nombre: string;
   precioCentavos: number | null;
   sugeridoCentavos: number | null;
+  /**
+   * «costo»: la misma celda para el costo a mano (`costoManualCentavos`), en
+   * los productos que no tienen una compra cargada. Enter recorre los costos
+   * entre sí y los precios entre sí: son dos pasadas distintas por la planilla.
+   */
+  campo?: "precio" | "costo";
 }) {
+  const esCosto = campo === "costo";
   const router = useRouter();
   const [texto, setTexto] = useState(
     precioCentavos != null ? String(centavosAPesos(precioCentavos)) : "",
@@ -57,16 +65,17 @@ export default function CeldaPrecio({
     const centavos = parsearMonto(limpio);
     if (centavos == null || centavos <= 0) {
       setEstado("error");
-      setError("Ese precio no se entiende.");
+      setError(esCosto ? "Ese costo no se entiende." : "Ese precio no se entiende.");
       return;
     }
     if (centavos === guardado.current) return;
 
     setEstado("guardando");
     setError(null);
-    const resultado = await editarProducto(id, {
-      precioVentaCentavos: centavos,
-    });
+    const resultado = await editarProducto(
+      id,
+      esCosto ? { costoManualCentavos: centavos } : { precioVentaCentavos: centavos },
+    );
     if (!resultado.ok) {
       setEstado("error");
       setError(resultado.error);
@@ -94,7 +103,9 @@ export default function CeldaPrecio({
     // Al de abajo, aunque esté en el rubro siguiente: la planilla se recorre
     // de corrido, las tablas por rubro son sólo cómo se dibuja.
     const todos = [
-      ...document.querySelectorAll<HTMLInputElement>("input[data-precio]"),
+      ...document.querySelectorAll<HTMLInputElement>(
+        esCosto ? "input[data-costo]" : "input[data-precio]",
+      ),
     ];
     const siguiente = todos[todos.indexOf(evento.currentTarget) + 1];
     if (siguiente) {
@@ -123,17 +134,20 @@ export default function CeldaPrecio({
         </span>
         <input
           value={texto}
-          data-precio
+          data-precio={esCosto ? undefined : ""}
+          data-costo={esCosto ? "" : undefined}
           inputMode="decimal"
           enterKeyHint="next"
           autoComplete="off"
-          aria-label={`Precio de venta de ${nombre}`}
+          aria-label={esCosto ? `Costo de ${nombre}` : `Precio de venta de ${nombre}`}
           aria-invalid={estado === "error"}
           title={error ?? undefined}
           placeholder={
-            sugeridoCentavos != null
-              ? `${centavosAPesos(sugeridoCentavos)} sug.`
-              : "sin precio"
+            esCosto
+              ? "sin costo"
+              : sugeridoCentavos != null
+                ? `${centavosAPesos(sugeridoCentavos)} sug.`
+                : "sin precio"
           }
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => {

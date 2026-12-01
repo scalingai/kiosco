@@ -176,18 +176,43 @@ export default function TablaStock({
       ancho: ANCHO.costo,
       ayuda: "por unidad",
       numerica: true,
+      // Con compra cargada, el de la última compra (no se edita: lo escribe
+      // la factura). Sin compra, se escribe acá a mano; en un fraccionado sale
+      // del origen y se corrige ahí.
       celda: (f) =>
-        f.costoRealCentavos != null ? (
+        f.costoDe === "compra" ? (
           <>
             <span className="font-medium">
-              {formatearCentavos(f.costoRealCentavos)}
+              {formatearCentavos(f.costoRealCentavos!)}
             </span>
             {f.enBlanco && (
               <span className="ml-1 text-[0.65rem] text-tinta-suave">+IVA</span>
             )}
           </>
+        ) : f.fraccion ? (
+          f.costoRealCentavos != null ? (
+            <span className="text-tinta-suave" title="Sale del costo del origen">
+              {formatearCentavos(f.costoRealCentavos)}
+            </span>
+          ) : (
+            <Nada />
+          )
         ) : (
-          <Nada />
+          <span className="flex items-center gap-1">
+            <CeldaPrecio
+              key={f.id + ":c:" + (f.costoManualCentavos ?? "")}
+              campo="costo"
+              id={f.id}
+              nombre={f.nombre}
+              precioCentavos={f.costoManualCentavos}
+              sugeridoCentavos={null}
+            />
+            {f.costoDe === "mano" && (
+              <span className="shrink-0 text-[0.6rem] text-tinta-suave" title="Escrito a mano: cuando cargues una compra, manda la factura">
+                mano
+              </span>
+            )}
+          </span>
         ),
     },
     {
@@ -315,7 +340,19 @@ export default function TablaStock({
         {editando && (
           <>
             {/* La cuenta abierta, para que el número de la tabla no sea magia. */}
-            {editando.costoCentavos != null &&
+            {editando.costoDe === "mano" && editando.costoRealCentavos != null && (
+              <p className="text-xs text-tinta-suave">
+                Costo escrito a mano:{" "}
+                <span className="cifra text-tinta">
+                  {formatearCentavos(editando.costoRealCentavos)}
+                </span>
+                {editando.costoManualEn &&
+                  ` (el ${new Date(editando.costoManualEn).toLocaleDateString("es-AR")})`}
+                . Cuando cargues una compra de este producto, manda la factura.
+              </p>
+            )}
+            {editando.costoDe === "compra" &&
+              editando.costoCentavos != null &&
               editando.costoRealCentavos != null && (
                 <p className="text-xs text-tinta-suave">
                   Factura{" "}
@@ -362,6 +399,7 @@ export default function TablaStock({
               sugeridoCentavos={editando.sugeridoCentavos}
               multiplicadorMilesimas={editando.multiplicadorMilesimas}
               recargoMilesimas={editando.recargoMilesimas}
+              precioOtroMedioCentavos={editando.precioOtroMedioCentavos}
               costoRealCentavos={editando.costoRealCentavos}
               categoriaId={editando.categoriaId}
               envase={editando.envase}
