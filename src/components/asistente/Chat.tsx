@@ -23,6 +23,32 @@ import {
   type Paso,
 } from "@/lib/charla";
 
+/** Lo que se ve cuando esta pestaña quedó con una versión vieja de la app. */
+const APP_ACTUALIZADA = "La app se actualizó mientras estaba abierta. Recargá para seguir: tu mensaje no se pierde.";
+const BORRADOR = "asistente:borrador";
+
+/**
+ * Las acciones del servidor tiran (en vez de devolver `{ ok: false }`) cuando la app se volvió a desplegar
+ * y esta pestaña tiene la versión anterior: Next no encuentra la acción vieja («Failed to find Server
+ * Action»). Sin esto el chat se quedaba en «Enviando…» para siempre (Agus, 01/12).
+ */
+async function seguro<R>(accion: () => Promise<R>): Promise<R | { ok: false; error: string }> {
+  try {
+    return await accion();
+  } catch {
+    return { ok: false, error: APP_ACTUALIZADA };
+  }
+}
+
+function recargarSinPerder(texto: string) {
+  try {
+    if (texto.trim()) sessionStorage.setItem(BORRADOR, texto);
+  } catch {
+    // sin sessionStorage (modo privado): se recarga igual
+  }
+  window.location.reload();
+}
+
 /**
  * El chat con el asistente del kiosco.
  *
@@ -417,7 +443,7 @@ export default function Chat({
     // Se engancha apenas se monta (en un callback: el stream es un sistema externo que va avisando)
     const arranque = setTimeout(() => {
       void seguir();
-      void comoEstaElAsistente().then((r) => {
+      void seguro(comoEstaElAsistente).then((r) => {
         if (r.ok) setAjustes({ modelo: r.datos.modelo, esfuerzo: r.datos.esfuerzo });
       });
     }, 0);
@@ -426,6 +452,20 @@ export default function Chat({
       corte.current?.abort();
     };
   }, [configurado, seguir]);
+
+  // Lo que estaba escrito antes de «Recargar» (APP_ACTUALIZADA) vuelve a la caja.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const b = sessionStorage.getItem(BORRADOR);
+        if (b) setTexto(b);
+        sessionStorage.removeItem(BORRADOR);
+      } catch {
+        // sin sessionStorage: nada que recuperar
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
 
   // Un solo scroll, el de la charla (Agus, 01/12: «hay como un doble scroll»). Si estás abajo
   // de todo, la charla te sigue; si subiste a leer, no te mueve.
@@ -474,7 +514,7 @@ export default function Chat({
     if (contenido === undefined) setTexto("");
     const enviadas = fotos;
     setFotos([]);
-    const r = await escribirAlAsistente(form);
+    const r = await seguro(() => escribirAlAsistente(form));
     if (!r.ok) {
       setPendiente(null);
       setError(r.error);
@@ -488,7 +528,7 @@ export default function Chat({
 
   async function frenar() {
     setFrenando(true);
-    const r = await frenarElAsistente();
+    const r = await seguro(frenarElAsistente);
     setFrenando(false);
     if (!r.ok) setError(r.error);
   }
@@ -504,7 +544,7 @@ export default function Chat({
 
   async function elegir(modelo?: string, esfuerzo?: string) {
     setAjustes((a) => ({ modelo: modelo ?? a.modelo, esfuerzo: esfuerzo ?? a.esfuerzo }));
-    const r = await ajustarElAsistente(modelo, esfuerzo);
+    const r = await seguro(() => ajustarElAsistente(modelo, esfuerzo));
     if (r.ok) setAjustes({ modelo: r.datos.modelo, esfuerzo: r.datos.esfuerzo });
     else setError(r.error);
   }
@@ -680,6 +720,18 @@ export default function Chat({
           {error && (
             <p role="alert" className="mb-2 rounded-xl bg-deuda-tenue px-3 py-2 text-sm text-deuda" onClick={() => setError(null)}>
               {error}
+              {error === APP_ACTUALIZADA && (
+                <button
+                  type="button"
+                  className="ml-2 font-semibold underline"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    recargarSinPerder(texto);
+                  }}
+                >
+                  Recargar
+                </button>
+              )}
             </p>
           )}
 
