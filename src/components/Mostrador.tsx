@@ -1183,6 +1183,7 @@ export default function Mostrador({
               montos={montos}
               alCambiar={setMontos}
               totalCentavos={total}
+              conVuelto
             />
           </>
         )}
