@@ -25,9 +25,13 @@ import {
   archivarProducto,
   archivarProductos,
   crearProducto,
+  darDeAltaProducto,
+  existeProducto,
+  siguienteCodigoPropio,
   marcarFalta,
   type FichaProducto,
 } from "@/lib/stock";
+import { codigoValido } from "@/lib/codigos";
 import {
   buscarParecidos,
   identificarEan,
@@ -225,13 +229,128 @@ export async function marcarQueFalta(
   }
 }
 
-export async function agregarProducto(
+/**
+ * El alta completa desde Stock: nombre y, si se sabe, precio, rubro, código,
+ * marca y tamaño, en un solo paso. Antes era sólo el nombre y después había
+ * que buscarlo en la lista y abrir la ficha para ponerle precio.
+ *
+ * Lo que se puede validar sin la base se valida ANTES de crear: un código que
+ * no cierra no tiene que dejar un producto a medio cargar.
+ */
+export async function altaDeProducto(
   nombre: string,
-): Promise<Resultado<{ id: string }>> {
+  ficha: Omit<FichaProducto, "nombre">,
+): Promise<Resultado<{ id: string; nombre: string; desarchivado: boolean }>> {
   try {
-    const producto = await crearProducto(nombre);
+    if (ficha.codigoBarras && !codigoValido(ficha.codigoBarras)) {
+      return {
+        ok: false,
+        error: "Ese código de barras no cierra: revisá los números.",
+      };
+    }
+    if (ficha.precioVentaCentavos != null && ficha.precioVentaCentavos <= 0) {
+      return { ok: false, error: "El precio tiene que ser mayor a cero." };
+    }
+    if (ficha.fraccionDeId != null) {
+      const rinde = ficha.fraccionRinde;
+      if (rinde == null || !Number.isInteger(rinde) || rinde < 1) {
+        return {
+          ok: false,
+          error: "Decí cuántos salen de uno: un número entero, 1 o más.",
+        };
+      }
+      if (!(await existeProducto(ficha.fraccionDeId))) {
+        return { ok: false, error: "El producto de origen no existe." };
+      }
+    }
+
+    const alta = await darDeAltaProducto(nombre);
+    if (alta.yaEstaba) {
+      return {
+        ok: false,
+        error: `Ya está en Stock como «${alta.producto.nombre}».`,
+      };
+    }
+
+    const conDatos = Object.values(ficha).some((v) => v != null && v !== "");
+    if (conDatos) {
+      try {
+        await actualizarProducto(alta.producto.id, ficha);
+      } catch (error) {
+        revalidatePath("/", "layout");
+        return {
+          ok: false,
+          error: `Se creó «${alta.producto.nombre}», pero no se pudieron guardar los datos: ${mensaje(error)}`,
+        };
+      }
+    }
+
     revalidatePath("/", "layout");
-    return { ok: true, datos: { id: producto.id } };
+    return {
+      ok: true,
+      datos: {
+        id: alta.producto.id,
+        nombre: alta.producto.nombre,
+        desarchivado: alta.desarchivado,
+      },
+    };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Un producto PROPIO: se arma partiendo otro que sí se compra. La bolsita de
+ * gomitas sale del bolsón, el cigarrillo suelto del atado.
+ *
+ * Lo va a usar sobre todo el asistente, que es el que sabe cuántas bolsitas
+ * rinde cada bolsón: por eso todo se valida acá y no en la pantalla.
+ *
+ * `rinde` es cuántas unidades de ÉSTE salen de UNA del origen. El costo no
+ * se manda ni se guarda: sale del origen ÷ rinde, siempre al día.
+ *
+ * Con `codigoPropio` se le asigna un código de barras del kiosco (200…), para
+ * los que se venden por precio —"gomitas $1.000"— y llevan etiqueta propia.
+ */
+export async function crearFraccionado(entrada: {
+  nombre: string;
+  origenId: string;
+  rinde: number;
+  precioVentaCentavos?: number | null;
+  categoriaId?: string | null;
+  imagenUrl?: string | null;
+  codigoPropio?: boolean;
+}): Promise<Resultado<{ id: string; nombre: string; codigoBarras: string | null }>> {
+  try {
+    const codigoBarras = entrada.codigoPropio
+      ? await siguienteCodigoPropio()
+      : null;
+    const alta = await altaDeProducto(entrada.nombre, {
+      fraccionDeId: entrada.origenId,
+      fraccionRinde: entrada.rinde,
+      precioVentaCentavos: entrada.precioVentaCentavos ?? undefined,
+      categoriaId: entrada.categoriaId ?? undefined,
+      imagenUrl: entrada.imagenUrl ?? undefined,
+      codigoBarras: codigoBarras ?? undefined,
+    });
+    if (!alta.ok) return alta;
+    return {
+      ok: true,
+      datos: { id: alta.datos.id, nombre: alta.datos.nombre, codigoBarras },
+    };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Un código de barras propio sin usar, para un producto que arma el kiosco.
+ * NO lo guarda: lo propone, y se guarda con el producto. Si dos lo piden a la
+ * vez, el índice único de la base frena al segundo al guardar.
+ */
+export async function proponerCodigoPropio(): Promise<Resultado<{ codigo: string }>> {
+  try {
+    return { ok: true, datos: { codigo: await siguienteCodigoPropio() } };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

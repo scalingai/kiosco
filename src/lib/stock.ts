@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, like, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type DB } from "@/db/client";
 import {
@@ -20,7 +20,7 @@ import {
   type Unidad,
 } from "@/lib/negocio";
 import { normalizarNombre } from "@/lib/nombres";
-import { codigoValido } from "@/lib/codigos";
+import { codigoPropio, codigoValido, PREFIJO_PROPIO } from "@/lib/codigos";
 
 // Se re-exporta para no romper lo que ya la importaba de acá. La definición
 // vive en `codigos.ts` porque el mostrador (cliente) también la necesita.
@@ -28,6 +28,7 @@ export { codigoValido, pareceCodigoDeBarras } from "@/lib/codigos";
 
 /** La misma tabla otra vez, para poder leer la categoría padre en la consulta. */
 const padre = alias(categorias, "categoria_padre");
+const origen = alias(productos, "producto_origen");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -191,6 +192,17 @@ export type FilaStock = {
   /** el margen que sale de verdad; sólo existe si hay precio de venta */
   margen: Margen | null;
   ultimaCompra: string | null;
+  /**
+   * Si es un producto propio: de qué sale y cuántos salen de uno. Su costo
+   * es el del origen dividido por el rendimiento (ver `listarStock`).
+   */
+  fraccion: {
+    origenId: string;
+    origen: string;
+    rinde: number;
+    /** lo que sale UNA unidad del origen, con IVA; null si no se compró */
+    costoOrigenCentavos: number | null;
+  } | null;
   /** cómo venía: 3 packs de 6 unidades, o 2 bolsas de 1000 gr */
   cantidad: number | null;
   unidadesPorBulto: number | null;
@@ -207,7 +219,7 @@ export type FilaStock = {
 export async function listarStock(): Promise<FilaStock[]> {
   const db = await getDb();
 
-  const [catalogo, renglones] = await Promise.all([
+  const [catalogo, renglones, fraccionados] = await Promise.all([
     db
       .select({
         id: productos.id,
@@ -230,8 +242,12 @@ export async function listarStock(): Promise<FilaStock[]> {
         precioVentaCentavos: productos.precioVentaCentavos,
         multiplicadorMilesimas: productos.multiplicadorMilesimas,
         recargoMilesimas: productos.recargoMilesimas,
+        fraccionDeId: productos.fraccionDeId,
+        rinde: productos.fraccionRinde,
+        origenNombre: origen.nombre,
       })
       .from(productos)
+      .leftJoin(origen, eq(origen.id, productos.fraccionDeId))
       .leftJoin(proveedores, eq(proveedores.id, productos.proveedorId))
       .leftJoin(marcas, eq(marcas.id, productos.marcaId))
       // La categoría del producto es la subcategoría; el rubro grande es su
@@ -258,6 +274,17 @@ export async function listarStock(): Promise<FilaStock[]> {
       .innerJoin(compras, eq(compras.id, comprasItems.compraId))
       .where(isNull(compras.anuladoEn))
       .orderBy(asc(compras.fecha), asc(compras.creadoEn)),
+
+    // Todos los vínculos de fraccionado, archivados incluidos: una cadena
+    // puede pasar por un producto que ya no se muestra.
+    db
+      .select({
+        id: productos.id,
+        fraccionDeId: productos.fraccionDeId,
+        rinde: productos.fraccionRinde,
+      })
+      .from(productos)
+      .where(isNotNull(productos.fraccionDeId)),
   ]);
 
   const ultima = new Map<string, (typeof renglones)[number]>();
@@ -265,15 +292,75 @@ export async function listarStock(): Promise<FilaStock[]> {
     if (renglon.productoId) ultima.set(renglon.productoId, renglon);
   }
 
+  const vinculos = new Map(
+    fraccionados.map((f) => [f.id, { origen: f.fraccionDeId!, rinde: f.rinde }]),
+  );
+  /**
+   * De un fraccionado hasta lo que se compra de verdad, multiplicando lo que
+   * rinde cada paso: la bolsita sale del bolsón (÷10), y si el bolsón a su vez
+   * saliera de una caja (÷6), la bolsita es la caja ÷60.
+   *
+   * Se divide UNA vez al final, sobre el total, y no paso por paso: redondear
+   * en cada escalón acumula centavos de error. Un ciclo —que la base no
+   * debería tener, `actualizarProducto` lo frena— corta en null: un costo
+   * dudoso se muestra como «—», no como un número.
+   */
+  function raizDe(id: string): { id: string; divisor: number } | null {
+    let actual = id;
+    let divisor = 1;
+    const vistos = new Set<string>();
+    for (let paso = 0; paso < 10; paso++) {
+      const vinculo = vinculos.get(actual);
+      if (!vinculo) return { id: actual, divisor };
+      if (!vinculo.rinde || vinculo.rinde < 1 || vistos.has(actual)) return null;
+      vistos.add(actual);
+      divisor *= vinculo.rinde;
+      actual = vinculo.origen;
+    }
+    return null;
+  }
+
   return catalogo.map((producto) => {
-    const compra = ultima.get(producto.id);
-    const costo = compra ? costoDeReferencia(compra) : null;
+    /*
+     * Un producto propio no se compra: su costo es el de lo que SÍ se compra,
+     * partido en lo que rinde. Se lee la última compra del ORIGEN —aunque el
+     * origen esté archivado, por eso sale de `ultima` y no del catálogo— y se
+     * divide al final, sobre el costo con IVA, igual que todo lo demás.
+     */
+    const vinculo =
+      producto.fraccionDeId && producto.rinde && producto.rinde > 0
+        ? {
+            origenId: producto.fraccionDeId,
+            origen: producto.origenNombre ?? "otro producto",
+            rinde: producto.rinde,
+          }
+        : null;
+    const raiz = vinculo ? raizDe(producto.id) : { id: producto.id, divisor: 1 };
+    const compra = raiz ? ultima.get(raiz.id) : undefined;
+    const costoDelBulto = compra ? costoDeReferencia(compra) : null;
+    const costo =
+      costoDelBulto && raiz && raiz.divisor > 1
+        ? {
+            centavos: Math.round(costoDelBulto.centavos / raiz.divisor),
+            porCada: "cada una",
+          }
+        : costoDelBulto;
     // La factura no dice lo que sale: comprando en blanco hay que sumarle el
     // IVA. Sobre ESE número se calcula el precio sugerido y el margen, porque
     // sacar el margen contra el importe de la factura infla la ganancia un 21%.
     const enBlanco = compra?.enBlanco ?? false;
     const costoReal =
       costo != null ? costoConIva(costo.centavos, enBlanco) : null;
+    // Lo que sale UNA unidad del origen directo, para la cuenta "por bolsón".
+    // En una cadena (caja → bolsón → bolsita) el origen directo es el bolsón:
+    // la raíz dividida por todo lo de arriba menos este último paso.
+    const costoOrigen =
+      vinculo && costoDelBulto && raiz
+        ? costoConIva(
+            Math.round(costoDelBulto.centavos / (raiz.divisor / vinculo.rinde)),
+            enBlanco,
+          )
+        : null;
 
     return {
       id: producto.id,
@@ -310,6 +397,7 @@ export async function listarStock(): Promise<FilaStock[]> {
       costoCentavos: costo?.centavos ?? null,
       porCada: costo?.porCada ?? null,
       ultimaCompra: compra?.fecha ?? null,
+      fraccion: vinculo ? { ...vinculo, costoOrigenCentavos: costoOrigen } : null,
       cantidad: compra?.cantidad ?? null,
       unidadesPorBulto: compra?.unidadesPorBulto ?? null,
       unidad: compra?.unidad ?? null,
@@ -334,6 +422,83 @@ export async function crearProducto(nombre: string) {
   const producto = await buscarOCrearProductoCon(db, nombre);
   if (!producto) throw new Error("El nombre del producto no puede estar vacío");
   return producto;
+}
+
+/**
+ * El alta a mano desde Stock. A diferencia de `crearProducto`, dice si el
+ * nombre ya existía: ahí devolver el existente en silencio hacía que "Agregar"
+ * pareciera andar y no pasara nada.
+ *
+ * Si existía ARCHIVADO, lo devuelve a la lista: darlo de alta otra vez es
+ * decir que se vende de nuevo, y su historial de compras sigue sirviendo.
+ */
+export async function darDeAltaProducto(nombre: string): Promise<{
+  producto: { id: string; nombre: string };
+  yaEstaba: boolean;
+  desarchivado: boolean;
+}> {
+  const limpio = nombre.trim();
+  const normalizado = normalizarNombre(limpio);
+  if (!normalizado) throw new Error("Poné el nombre del producto.");
+  const db = await getDb();
+
+  const [existente] = await db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      archivadoEn: productos.archivadoEn,
+    })
+    .from(productos)
+    .where(eq(productos.nombreNormalizado, normalizado))
+    .limit(1);
+
+  if (existente) {
+    if (existente.archivadoEn == null) {
+      return { producto: existente, yaEstaba: true, desarchivado: false };
+    }
+    await db
+      .update(productos)
+      .set({ archivadoEn: null })
+      .where(eq(productos.id, existente.id));
+    return { producto: existente, yaEstaba: false, desarchivado: true };
+  }
+
+  const producto = await crearProducto(limpio);
+  return { producto, yaEstaba: false, desarchivado: false };
+}
+
+/**
+ * El próximo código propio libre: el más alto que haya + 1.
+ *
+ * Mira también los archivados: un código que estuvo pegado en una bolsita
+ * puede seguir dando vueltas en la góndola, y reusarlo para otra cosa haría
+ * que esa bolsita escanee como lo que no es.
+ */
+export async function siguienteCodigoPropio(): Promise<string> {
+  const db = await getDb();
+  const [fila] = await db
+    .select({ mayor: sql<string | null>`max(${productos.codigoBarras})` })
+    .from(productos)
+    .where(
+      and(
+        like(productos.codigoBarras, `${PREFIJO_PROPIO}%`),
+        sql`length(${productos.codigoBarras}) = 13`,
+      ),
+    );
+  const ultimo = fila?.mayor ? Number(fila.mayor.slice(3, 12)) : 0;
+  return codigoPropio(ultimo + 1);
+}
+
+/** Si el id es de un producto que existe (archivado o no). */
+export async function existeProducto(id: string): Promise<boolean> {
+  if (!UUID.test(id)) return false;
+  const db = await getDb();
+  const [fila] = await db
+    .select({ id: productos.id })
+    .from(productos)
+    .where(eq(productos.id, id))
+    .limit(1);
+  return !!fila;
 }
 
 /** Sacarlo de la lista sin borrar el historial de compras que lo menciona. */
@@ -454,6 +619,12 @@ export type FichaProducto = {
   codigoBarras?: string | null;
   /** la foto; `null` la borra. Sólo http(s) */
   imagenUrl?: string | null;
+  /**
+   * Producto propio: de cuál sale y cuántos salen de uno. Van juntos; `null`
+   * en `fraccionDeId` lo vuelve un producto común.
+   */
+  fraccionDeId?: string | null;
+  fraccionRinde?: number | null;
 };
 
 /**
@@ -478,6 +649,8 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     envase?: Envase | null;
     codigoBarras?: string | null;
     imagenUrl?: string | null;
+    fraccionDeId?: string | null;
+    fraccionRinde?: number | null;
   } = {};
 
   if (ficha.nombre != null) {
@@ -552,6 +725,52 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
       );
     }
     cambios.codigoBarras = limpio || null;
+  }
+
+  if (ficha.fraccionDeId !== undefined) {
+    if (ficha.fraccionDeId === null) {
+      cambios.fraccionDeId = null;
+      cambios.fraccionRinde = null;
+    } else {
+      const rendimiento = ficha.fraccionRinde;
+      if (
+        rendimiento == null ||
+        !Number.isInteger(rendimiento) ||
+        rendimiento < 1 ||
+        rendimiento > 100_000
+      ) {
+        throw new Error("Decí cuántos salen de uno: un número entero, 1 o más.");
+      }
+      if (!UUID.test(ficha.fraccionDeId) || ficha.fraccionDeId === id) {
+        throw new Error("Elegí de qué producto sale.");
+      }
+      const [deDonde] = await db
+        .select({ id: productos.id })
+        .from(productos)
+        .where(eq(productos.id, ficha.fraccionDeId))
+        .limit(1);
+      if (!deDonde) throw new Error("Ese producto de origen no existe.");
+      // Fraccionado de fraccionado está bien (la caja → el bolsón → la
+      // bolsita); un ciclo no: A de B y B de A no tiene costo posible. Se sube
+      // por la cadena desde el origen nuevo: si se llega a este mismo
+      // producto, cerraría el círculo.
+      let paso: string | null = ficha.fraccionDeId;
+      for (let n = 0; paso && n < 20; n++) {
+        if (paso === id) {
+          throw new Error(
+            "Ese origen sale, a su vez, de este producto: sería un círculo.",
+          );
+        }
+        const [arriba] = await db
+          .select({ origen: productos.fraccionDeId })
+          .from(productos)
+          .where(eq(productos.id, paso))
+          .limit(1);
+        paso = arriba?.origen ?? null;
+      }
+      cambios.fraccionDeId = ficha.fraccionDeId;
+      cambios.fraccionRinde = rendimiento;
+    }
   }
 
   if (ficha.imagenUrl !== undefined) {

@@ -6,6 +6,7 @@ const SOLAPAS = [
   { ruta: "/ventas", etiqueta: "Ventas" },
   { ruta: "/fiado", etiqueta: "Fiado" },
   { ruta: "/historial", etiqueta: "Historial" },
+  { ruta: "/ventas/analisis", etiqueta: "Análisis" },
 ] as const;
 
 /**

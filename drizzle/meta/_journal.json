@@ -169,6 +169,20 @@
       "when": 1795038757347,
       "tag": "0023_worthless_wendell_rand",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796098486019,
+      "tag": "0024_illegal_miss_america",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796099890892,
+      "tag": "0025_tranquil_proudstar",
+      "breakpoints": true
     }
   ]
 }
