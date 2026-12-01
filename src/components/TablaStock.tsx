@@ -2,6 +2,7 @@
 
 import Foto from "@/components/Foto";
 import { useState } from "react";
+import CeldaPrecio from "@/components/CeldaPrecio";
 import { BotonArchivar, BotonFalta } from "@/components/AccionesStock";
 import FichaProducto from "@/components/FichaProducto";
 import Hoja from "@/components/Hoja";
@@ -32,8 +33,8 @@ type Marca = { id: string; nombre: string };
 const ANCHO = {
   envase: "w-20",
   proveedor: "w-28",
-  costo: "w-24",
-  precio: "w-24",
+  costo: "w-28",
+  precio: "w-28",
   margen: "w-40",
   ultima: "w-28",
 } as const;
@@ -121,28 +122,6 @@ export default function TablaStock({
       ),
     },
     {
-      clave: "envase",
-      titulo: "Envase",
-      ancho: ANCHO.envase,
-      celda: (f) =>
-        f.envase ? (
-          <span className="text-tinta-suave">{ETIQUETA_ENVASE[f.envase]}</span>
-        ) : (
-          <Nada />
-        ),
-    },
-    {
-      clave: "proveedor",
-      titulo: "Proveedor",
-      ancho: ANCHO.proveedor,
-      celda: (f) =>
-        f.proveedor ? (
-          <span className="block truncate">{f.proveedor}</span>
-        ) : (
-          <Nada />
-        ),
-    },
-    {
       // Lo que sale de verdad cada unidad: con el IVA ya sumado si la última
       // compra fue en blanco. El importe de la factura NO es el costo.
       clave: "costo",
@@ -170,19 +149,17 @@ export default function TablaStock({
       ancho: ANCHO.precio,
       ayuda: "de venta",
       numerica: true,
-      celda: (f) =>
-        f.precioVentaCentavos != null ? (
-          <span className="font-medium">
-            {formatearCentavos(f.precioVentaCentavos)}
-          </span>
-        ) : f.sugeridoCentavos != null ? (
-          <span className="text-tinta-suave">
-            {formatearCentavos(f.sugeridoCentavos)}
-            <span className="ml-1 text-[0.65rem]">sug.</span>
-          </span>
-        ) : (
-          <Nada />
-        ),
+      // Se escribe acá mismo: ver CeldaPrecio. La `key` con el precio hace que
+      // la celda se rearme con lo que contestó el servidor al guardar.
+      celda: (f) => (
+        <CeldaPrecio
+          key={f.id + ":" + (f.precioVentaCentavos ?? "")}
+          id={f.id}
+          nombre={f.nombre}
+          precioCentavos={f.precioVentaCentavos}
+          sugeridoCentavos={f.sugeridoCentavos}
+        />
+      ),
     },
     {
       clave: "margen",
@@ -232,6 +209,28 @@ export default function TablaStock({
           </span>
         );
       },
+    },
+    {
+      clave: "envase",
+      titulo: "Envase",
+      ancho: ANCHO.envase,
+      celda: (f) =>
+        f.envase ? (
+          <span className="text-tinta-suave">{ETIQUETA_ENVASE[f.envase]}</span>
+        ) : (
+          <Nada />
+        ),
+    },
+    {
+      clave: "proveedor",
+      titulo: "Proveedor",
+      ancho: ANCHO.proveedor,
+      celda: (f) =>
+        f.proveedor ? (
+          <span className="block truncate">{f.proveedor}</span>
+        ) : (
+          <Nada />
+        ),
     },
     {
       clave: "cuando",
