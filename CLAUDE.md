@@ -224,6 +224,15 @@ marca cuando subió.
 **Toda escritura pasa por `src/app/acciones.ts`.** No agregar route handlers que
 inserten. Un solo lugar por donde entra todo.
 
+La única excepción de forma es `/api/carga` (2026-12-01, pedido de Agus): una
+entrada por HTTPS para cargar catálogo y compras desde una sesión en la nube,
+que no puede abrir el túnel SSH. NO escribe por su cuenta: cada acción llama a
+la misma función de `acciones.ts` que usa la pantalla. Se protege con
+`CARGA_TOKEN` (Bearer, tiempo constante) y sin esa variable contesta 404. La
+lista de acciones es cerrada y no tiene borrar, anular ni nada del fiado o las
+ventas: si hace falta una acción nueva, se piensa antes de agregarla, porque
+cada una es una puerta a producción desde internet.
+
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas
 planas y el problema no era el largo: Fiado es una venta que todavía no se
