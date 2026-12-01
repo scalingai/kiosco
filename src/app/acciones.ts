@@ -25,6 +25,7 @@ import {
   archivarProducto,
   archivarProductos,
   crearProducto,
+  desarchivarProductos,
   marcarFalta,
   type FichaProducto,
 } from "@/lib/stock";
@@ -330,6 +331,19 @@ export async function archivarVarios(
     if (!archivados) return { ok: false, error: "No se archivó ninguno" };
     revalidatePath("/", "layout");
     return { ok: true, datos: { archivados } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Devolver a la lista productos archivados (con su historial intacto). */
+export async function desarchivarVarios(
+  ids: string[],
+): Promise<Resultado<{ desarchivados: number }>> {
+  try {
+    const desarchivados = await desarchivarProductos(ids);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { desarchivados } };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

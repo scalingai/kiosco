@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type DB } from "@/db/client";
 import {
@@ -364,6 +364,25 @@ export async function archivarProductos(ids: string[]): Promise<number> {
     .update(productos)
     .set({ archivadoEn: new Date() })
     .where(and(inArray(productos.id, validos), isNull(productos.archivadoEn)))
+    .returning({ id: productos.id });
+  return filas.length;
+}
+
+/**
+ * Lo contrario de archivar: el producto vuelve a la lista con todo su
+ * historial. Hace falta porque el alta busca por nombre normalizado y, si el
+ * que encuentra estaba archivado, lo devuelve tal cual —archivado, o sea
+ * invisible— en vez de crear un duplicado.
+ */
+export async function desarchivarProductos(ids: string[]): Promise<number> {
+  const validos = ids.filter((id) => UUID.test(id));
+  if (!validos.length) return 0;
+
+  const db = await getDb();
+  const filas = await db
+    .update(productos)
+    .set({ archivadoEn: null })
+    .where(and(inArray(productos.id, validos), isNotNull(productos.archivadoEn)))
     .returning({ id: productos.id });
   return filas.length;
 }
