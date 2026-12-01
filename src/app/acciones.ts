@@ -53,7 +53,23 @@ import type {
   MedioPago,
   VentaAGuardar,
 } from "@/lib/negocio";
-import { cancelarOrden, crearCaja, crearOrden } from "@/lib/mercadopago";
+import {
+  buscarPagosRecientes,
+  cancelarOrden,
+  crearCaja,
+  crearOrden,
+} from "@/lib/mercadopago";
+import {
+  cobrosYaUsados,
+  confirmarTransferencia,
+  lugarEnLaFila,
+  ventaQueEspera,
+} from "@/lib/cobros";
+import {
+  elegirTransferencia,
+  leerPagoMp,
+  TOLERANCIA_ANTES_MS,
+} from "@/lib/conciliacion";
 import {
   agregarSucursal,
   guardarCajaDeSucursal,
@@ -558,6 +574,104 @@ export async function soltarCobroQr(ventaId: string): Promise<Resultado> {
     await anularVenta(ventaId);
     revalidatePath("/", "layout");
     return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/* ── Cobrar por transferencia al alias ───────────────────────────────────── */
+
+/**
+ * Anota la venta esperando una transferencia por ese monto.
+ *
+ * Igual que el QR: la venta se guarda pendiente y NO cuenta en la caja hasta
+ * que llegue la plata. El medio es Mercado Pago porque el alias de la caja es
+ * de Mercado Pago. Quién es el cliente no se pregunta: lo dice Mercado Pago
+ * cuando llega la transferencia (ver `revisarTransferencia`).
+ */
+export async function cobrarPorTransferencia(
+  entrada: VentaAGuardar & { sucursalId: string },
+): Promise<Resultado<{ ventaId: string; montoCentavos: number }>> {
+  try {
+    const sucursal = await obtenerSucursal(entrada.sucursalId);
+    if (!sucursal?.mpAccessToken) {
+      return {
+        ok: false,
+        error: "Esta sucursal no está conectada a Mercado Pago: no puedo ver las transferencias.",
+      };
+    }
+    const venta = await registrarVenta({
+      ...entrada,
+      medio: "mercadopago",
+      pendiente: true,
+    });
+    revalidatePath("/", "layout");
+    return {
+      ok: true,
+      datos: { ventaId: venta.id, montoCentavos: venta.montoCentavos },
+    };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * ¿Llegó la transferencia de esta venta? La llama el mostrador cada pocos
+ * segundos mientras espera.
+ *
+ * Mercado Pago no avisa las transferencias que recibe una cuenta (no hay
+ * webhook para eso), así que se le pregunta. Se cruza por monto exacto y hora
+ * (`elegirTransferencia`) y, si aparece, se confirma y la venta queda a nombre
+ * de quien pagó con los datos que manda Mercado Pago.
+ */
+export async function revisarTransferencia(ventaId: string): Promise<
+  Resultado<
+    | { estado: "esperando" }
+    | { estado: "cancelada" }
+    | {
+        estado: "cobrada";
+        pagador: string | null;
+        cliente: { id: string; nombre: string; nuevo: boolean } | null;
+      }
+  >
+> {
+  try {
+    const venta = await ventaQueEspera(ventaId);
+    if (!venta || venta.anuladoEn) return { ok: true, datos: { estado: "cancelada" } };
+    if (!venta.pendienteEn) {
+      // Ya la cobró otra revisión (dos pestañas, un doble toque).
+      return { ok: true, datos: { estado: "cobrada", pagador: null, cliente: null } };
+    }
+    if (!venta.sucursalId) {
+      return { ok: false, error: "La venta no tiene sucursal: no sé en qué cuenta mirar." };
+    }
+
+    const crudos = await buscarPagosRecientes(
+      venta.sucursalId,
+      new Date(venta.creadoEn.getTime() - TOLERANCIA_ANTES_MS),
+    );
+    const pagos = crudos
+      .map(leerPagoMp)
+      .filter((p): p is NonNullable<typeof p> => p != null);
+    const [usados, fila] = await Promise.all([
+      cobrosYaUsados(pagos.map((p) => p.mpId)),
+      lugarEnLaFila(venta),
+    ]);
+    const cobro = elegirTransferencia(venta, pagos, usados, fila);
+    if (!cobro) return { ok: true, datos: { estado: "esperando" } };
+
+    const confirmacion = await confirmarTransferencia(venta, cobro);
+    if (!confirmacion.cobrada) return { ok: true, datos: { estado: "esperando" } };
+
+    revalidatePath("/", "layout");
+    return {
+      ok: true,
+      datos: {
+        estado: "cobrada",
+        pagador: cobro.pagadorNombre,
+        cliente: confirmacion.cliente,
+      },
+    };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

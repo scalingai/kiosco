@@ -44,6 +44,8 @@ panel de EasyPanel para producción. Están todas listadas en `.env.example`.
 | `AGENTS_URL` | No | Por defecto `https://agents.naviacloud.com`. |
 | `GROQ_MODELO_AUDIO` | No | Por defecto `whisper-large-v3-turbo`. |
 | `GROQ_MODELO_TEXTO` | No | Por defecto `openai/gpt-oss-120b`. |
+| `ALIAS_TRANSFERENCIA` | No | El alias de la caja que se muestra mientras una venta espera la transferencia. Por defecto `elosito.kiosco`. Tiene que ser de la MISMA cuenta de Mercado Pago que está conectada: si no, la app no ve las transferencias. |
+| `MP_API_BASE` | No, nunca en producción | Sólo para probar la conciliación contra un Mercado Pago simulado en local. Vacía es la API real. |
 
 `.env.local` queda así:
 

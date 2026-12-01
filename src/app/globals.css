@@ -60,6 +60,34 @@
   --color-deuda: #dc2626;
   --color-deuda-tenue: #fee2e2;
 
+  /*
+   * ── Proporciones ──────────────────────────────────────────────────────
+   *
+   * La misma disciplina que usan los sistemas de diseño grandes (el Andes
+   * de Mercado Libre, entre otros), con los colores del kiosco: pocas
+   * medidas, siempre las mismas. Antes había seis altos de botón distintos
+   * y cinco radios; el ojo no lo nombra, pero lo nota como "desprolijo".
+   *
+   * Tres alturas de control y nada más:
+   * - chico  32px: acciones dentro de una fila o una tabla
+   * - medio  40px: formularios en compu
+   * - grande 48px: el mostrador y el celular. Es el mínimo cómodo para un
+   *   dedo, y la acción principal de cada pantalla va siempre en grande.
+   *
+   * Se usan como `h-control-g`, `min-h-control-m`, etc. Los componentes de
+   * `src/components/ui/` ya las aplican: preferirlos a armar a mano.
+   */
+  --spacing-control-c: 2rem;
+  --spacing-control-m: 2.5rem;
+  --spacing-control-g: 3rem;
+
+  /*
+   * Dos radios: el de los controles (campos, chips cuadrados) y el de las
+   * superficies (tarjetas, hojas). Los botones de acción son píldora.
+   */
+  --radius-control: 0.75rem;
+  --radius-superficie: 1rem;
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   /*
@@ -131,6 +159,18 @@
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* El ✓ de un cobro que llegó: crece desde chico, una sola vez. */
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 

@@ -59,13 +59,25 @@ export const clientes = pgTable(
     /** nombre normalizado (sin acentos, minúsculas) para buscar y deduplicar */
     nombreNormalizado: text("nombre_normalizado").notNull(),
     telefono: text("telefono"),
+    /**
+     * El CUIT/DNI con el que paga, sólo dígitos. NO lo carga nadie: lo trae
+     * Mercado Pago cuando llega una transferencia, y es lo que identifica al
+     * cliente de ahí en más. El nombre no sirve para eso —hay dos Juan
+     * Pérez—; el documento sí.
+     */
+    documento: text("documento"),
     nota: text("nota"),
     archivadoEn: timestamp("archivado_en", { withTimezone: true }),
     creadoEn: timestamp("creado_en", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (t) => [uniqueIndex("clientes_nombre_normalizado_key").on(t.nombreNormalizado)],
+  (t) => [
+    uniqueIndex("clientes_nombre_normalizado_key").on(t.nombreNormalizado),
+    // Un documento es una persona. Los NULL no chocan entre sí en Postgres,
+    // así que los clientes cargados a mano sin documento conviven.
+    uniqueIndex("clientes_documento_key").on(t.documento),
+  ],
 );
 
 export const movimientos = pgTable(
@@ -1062,3 +1074,68 @@ export const reposicionesItems = pgTable(
 
 export type Reposicion = typeof reposiciones.$inferSelect;
 export type ReposicionItem = typeof reposicionesItems.$inferSelect;
+
+
+/**
+ * ── Cobros de Mercado Pago, para conciliar ──────────────────────────────────
+ *
+ * Todo lo que entró a la cuenta de Mercado Pago —QR, posnet Point,
+ * transferencias al alias— tal como lo informa la API, uno por pago.
+ *
+ * Es el lado "banco" de la conciliación: la venta es lo que se anotó en el
+ * mostrador, y esto es lo que de verdad llegó. Una venta "por transferencia"
+ * queda esperando y se une con el cobro del MISMO MONTO que entre después
+ * (`elegirTransferencia()`); el que atiende lo ve llegar en la pantalla.
+ *
+ * Con lo que trae el cobro —nombre y CUIT/DNI de quien pagó— la venta queda a
+ * nombre de ese cliente, y si es la primera vez que paga, se le crea el
+ * perfil. Nadie tipea el nombre en el mostrador.
+ */
+export const cobrosMp = pgTable(
+  "cobros_mp",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** el id del pago en Mercado Pago: lo que hace idempotente traerlos */
+    mpId: text("mp_id").notNull(),
+    sucursalId: uuid("sucursal_id").references(() => sucursales.id, {
+      onDelete: "set null",
+    }),
+    /** cuándo se acreditó (o se creó, si todavía no) */
+    fechaEn: timestamp("fecha_en", { withTimezone: true }).notNull(),
+    /** lo que pagó el cliente */
+    montoCentavos: bigint("monto_centavos", { mode: "number" }).notNull(),
+    /** lo que quedó después de la comisión; null si MP no lo informa */
+    netoCentavos: bigint("neto_centavos", { mode: "number" }),
+    /** `operation_type` de MP: regular_payment, money_transfer, pos_payment… */
+    tipo: text("tipo").notNull(),
+    /** con qué pagó: account_money, debit_card, credit_card, cvu… */
+    medio: text("medio"),
+    /** approved, refunded, cancelled… sólo `approved` se concilia */
+    estado: text("estado").notNull(),
+    pagadorNombre: text("pagador_nombre"),
+    /** CUIT/DNI de quien pagó, sólo dígitos, cuando MP lo informa */
+    pagadorDocumento: text("pagador_documento"),
+    descripcion: text("descripcion"),
+    /** lo que pusimos al crear la orden del QR: el id de la venta */
+    referenciaExterna: text("referencia_externa"),
+    ventaId: uuid("venta_id").references(() => ventas.id, {
+      onDelete: "set null",
+    }),
+    conciliadoEn: timestamp("conciliado_en", { withTimezone: true }),
+    /** no es una venta ni un fiado: una transferencia propia, un reintegro */
+    ignoradoEn: timestamp("ignorado_en", { withTimezone: true }),
+    motivo: text("motivo"),
+    creadoEn: timestamp("creado_en", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("cobros_mp_mp_id_key").on(t.mpId),
+    // Una venta se concilia con UN cobro: dos cobros contra la misma venta
+    // sería contar la plata dos veces.
+    uniqueIndex("cobros_mp_venta_key").on(t.ventaId),
+    index("cobros_mp_fecha_idx").on(t.fechaEn),
+  ],
+);
+
+export type CobroMp = typeof cobrosMp.$inferSelect;

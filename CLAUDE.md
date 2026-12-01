@@ -221,6 +221,21 @@ proveedor. Copia las cantidades pero **no el importe**: el precio de la vez
 pasada no es el de hoy. Se muestra al lado («antes $7.000 el bulto») y un ▲
 marca cuando subió.
 
+**Una transferencia se cruza por MONTO y HORA, nunca por nombre.** La venta
+«por transferencia» queda pendiente (como la del QR) y el mostrador le pregunta
+a Mercado Pago cada 4 s si entró un cobro de ese monto exacto, aprobado, que no
+sea de un QR, no anterior a 5 min de la venta y no usado por otra
+(`elegirTransferencia()` en `src/lib/conciliacion.ts`; `cobros_mp.mp_id` es
+único). Mercado Pago NO tiene webhook para transferencias recibidas: por eso se
+consulta. Varias ventas esperando el mismo monto van en orden de llegada —para
+la caja da igual cuál es cuál—. El nombre de quien paga no se tipea en el
+mostrador: el cliente se descubre DESPUÉS, por el CUIT/DNI que manda Mercado
+Pago (`clientes.documento`, único). Si ya existe es él; si no, se le crea el
+perfil con el nombre que manda MP. Un homónimo con otro documento lleva los
+últimos 4 dígitos al lado: dos Juan Pérez no se fusionan. Sin documento no se
+asocia a nadie. Naranja X no tiene API pública para esto: el alias de la caja
+es el de Mercado Pago.
+
 **Toda escritura pasa por `src/app/acciones.ts`.** No agregar route handlers que
 inserten. Un solo lugar por donde entra todo.
 
@@ -250,6 +265,18 @@ de la sección donde uno la iría a buscar (`Solapas.tsx`), no una entrada más.
 
 El ancho de la columna (96 px) depende de que la etiqueta vaya ABAJO del ícono
 y no al costado. Poner el texto al lado la vuelve a atar a la palabra más larga.
+
+**Las proporciones salen de `globals.css` y de `src/components/ui/`.** Tres
+alturas de control y ninguna más: `control-c` 32px (acciones dentro de una fila),
+`control-m` 40px (formularios en compu) y `control-g` 48px (el mostrador, el
+celular, y la acción principal de cada pantalla). Dos radios: `rounded-control`
+(campos, chips) y `rounded-superficie` (tarjetas, hojas); los botones de acción
+son píldora. Para un botón, un campo, elegir uno de pocos o un mensaje, usar
+`Boton`, `Campo`, `Segmentado` y `Aviso` en vez de armar las clases a mano:
+llegó a haber seis altos de botón distintos y cinco radios, y eso se ve
+desprolijo aunque nadie sepa nombrar por qué. Una sola acción `principal` por
+pantalla. Es la disciplina de un sistema como el Andes de Mercado Libre, con
+los colores del kiosco: el look de Mercado Libre NO se copia.
 
 **Las cuatro planillas comparten el mismo esqueleto**, en este orden:
 `BarraPeriodo` → `Solapas` → `Tira` de KPIs → `Tabla`. El período sale siempre

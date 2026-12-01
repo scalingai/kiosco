@@ -183,6 +183,13 @@
       "when": 1796099890892,
       "tag": "0025_tranquil_proudstar",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796100830118,
+      "tag": "0026_wise_sleeper",
+      "breakpoints": true
     }
   ]
 }

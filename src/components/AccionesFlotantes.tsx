@@ -62,7 +62,7 @@ export default function AccionesFlotantes({
   productos: ProductoVendible[];
   proveedores: { id: string; nombre: string }[];
   /** la sucursal con el QR listo, si hay alguna */
-  sucursalConQr: { id: string; nombre: string } | null;
+  sucursalConQr: { id: string; nombre: string; alias: string | null } | null;
 }) {
   const router = useRouter();
   const ruta = usePathname();

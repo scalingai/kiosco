@@ -1,17 +1,24 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   altaPorCodigo,
   cobrarConQr,
+  cobrarPorTransferencia,
+  revisarTransferencia,
   editarProducto,
   guardarVenta,
   identificarCodigo,
   soltarCobroQr,
 } from "@/app/acciones";
 import type { CandidatoEan, Parecido } from "@/lib/buscar-ean";
+import EsperaDeCobro, {
+  IconoTransferencia,
+  type Espera,
+} from "@/components/EsperaDeCobro";
 import SelectorNombre from "@/components/SelectorNombre";
+import Boton from "@/components/ui/Boton";
 import RepartoDePago, {
   mediosUsados,
   montoDe,
@@ -47,6 +54,9 @@ const MAXIMO = 8;
  * trabajo no es ajustar el precio sino cortar lo absurdo.
  */
 const TOPE_SUELTO = 100_000_000;
+
+/** La hora de ahora, para el reloj de una espera. Se llama en un evento. */
+const ahoraMs = () => Date.now();
 
 function IconoQr() {
   return (
@@ -131,7 +141,7 @@ export default function Mostrador({
    * así: un botón que lleva a "no está conectado" se aprieta con el cliente
    * esperando y es peor que no tenerlo.
    */
-  sucursalConQr: { id: string; nombre: string } | null;
+  sucursalConQr: { id: string; nombre: string; alias: string | null } | null;
   alGuardar?: () => void;
 }) {
   const router = useRouter();
@@ -162,10 +172,7 @@ export default function Mostrador({
    */
   const [conTarjeta, setConTarjeta] = useState(false);
   /** la venta que quedó esperando que el cliente escanee */
-  const [esperando, setEsperando] = useState<{
-    ventaId: string;
-    total: number;
-  } | null>(null);
+  const [esperando, setEsperando] = useState<Espera | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   /** un código que se escaneó y no es de ningún producto todavía */
@@ -181,7 +188,9 @@ export default function Mostrador({
   const total = totalDelCarrito(renglones);
   const unidades = unidadesDelCarrito(renglones);
   const ganancia = gananciaDelCarrito(renglones);
-  const sinPrecio = renglones.filter((r) => r.precioUnitarioCentavos <= 0).length;
+  const sinPrecio = renglones.filter(
+    (r) => r.precioUnitarioCentavos <= 0,
+  ).length;
 
   /** El código de barras es la llave más rápida: se arma una sola vez. */
   const porCodigo = useMemo(() => {
@@ -597,13 +606,137 @@ export default function Mostrador({
 
     // El carrito se vacía: la venta ya está anotada y lo que falta pasa del
     // otro lado del mostrador. Dejarlo cargado invitaría a cobrarlo dos veces.
-    setEsperando({ ventaId: espera.valor.datos.ventaId, total });
+    setEsperando({
+      ventaId: espera.valor.datos.ventaId,
+      total,
+      tipo: "qr",
+      desde: ahoraMs(),
+    });
     setRenglones([]);
     setPrecios({});
     setMontos(montosVacios());
     setBusqueda("");
     router.refresh();
   }
+
+  /**
+   * Cobra esperando una transferencia al alias de la caja.
+   *
+   * La venta se anota pendiente y el carrito se vacía, igual que con el QR.
+   * Mientras tanto la pantalla le pregunta a Mercado Pago cada pocos segundos
+   * si entró un cobro de ESE monto; cuando entra, la venta se marca cobrada y
+   * queda a nombre de quien pagó, con los datos que manda Mercado Pago.
+   */
+  async function cobrarTransferencia() {
+    setError(null);
+    if (!sucursalConQr) return;
+    if (!renglones.length) {
+      setError("El carrito está vacío.");
+      return;
+    }
+    if (sinPrecio) {
+      setError(
+        sinPrecio === 1
+          ? "Hay un producto sin precio."
+          : `Hay ${sinPrecio} productos sin precio.`,
+      );
+      return;
+    }
+
+    setGuardando(true);
+    const espera = await conLimiteDeTiempo(
+      cobrarPorTransferencia({
+        fecha,
+        medio: "mercadopago",
+        items: renglones,
+        sucursalId: sucursalConQr.id,
+        clienteId,
+        nombreCliente: clienteId ? null : cliente.trim() || null,
+        telefonoCliente: clienteId ? null : telefono.trim() || null,
+      }),
+    );
+    setGuardando(false);
+
+    if (espera.venció) {
+      setError(AVISO_TARDANZA);
+      return;
+    }
+    if (!espera.valor.ok) {
+      setError(espera.valor.error);
+      return;
+    }
+
+    setEsperando({
+      ventaId: espera.valor.datos.ventaId,
+      total: espera.valor.datos.montoCentavos,
+      tipo: "transferencia",
+      desde: ahoraMs(),
+    });
+    setRenglones([]);
+    setPrecios({});
+    setMontos(montosVacios());
+    setBusqueda("");
+    router.refresh();
+  }
+
+  /*
+   * Mientras se espera una transferencia, se le pregunta a Mercado Pago cada
+   * 4 segundos. A los 15 minutos se deja de preguntar sola —nadie tarda tanto
+   * parado en el mostrador— y queda un botón para revisar a mano.
+   */
+  const esperandoId =
+    esperando?.tipo === "transferencia" &&
+    !esperando.llego &&
+    !esperando.cansada
+      ? esperando.ventaId
+      : null;
+  useEffect(() => {
+    if (!esperandoId) return;
+    const arranque = Date.now();
+    let vivo = true;
+    let enCurso = false;
+    const revisar = async () => {
+      if (enCurso) return;
+      if (Date.now() - arranque > 15 * 60_000) {
+        setEsperando((e) => (e ? { ...e, cansada: true } : e));
+        return;
+      }
+      enCurso = true;
+      const r = await revisarTransferencia(esperandoId);
+      enCurso = false;
+      if (!vivo || !r.ok) return;
+      if (r.datos.estado === "cobrada") {
+        setEsperando((e) =>
+          e
+            ? {
+                ...e,
+                llego: {
+                  pagador:
+                    r.datos.estado === "cobrada" ? r.datos.pagador : null,
+                  cliente:
+                    r.datos.estado === "cobrada"
+                      ? (r.datos.cliente?.nombre ?? null)
+                      : null,
+                  nuevo:
+                    r.datos.estado === "cobrada"
+                      ? !!r.datos.cliente?.nuevo
+                      : false,
+                },
+              }
+            : e,
+        );
+        router.refresh();
+      } else if (r.datos.estado === "cancelada") {
+        setEsperando(null);
+      }
+    };
+    const id = setInterval(revisar, 4000);
+    void revisar();
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [esperandoId, router]);
 
   /** El cliente se arrepintió: se saca el monto del QR y se anula la venta. */
   async function soltar(ventaId: string) {
@@ -860,7 +993,9 @@ export default function Mostrador({
         {renglones.map((renglon, i) => (
           <li
             key={llaveDe(renglon)}
-            className="flex items-center gap-2.5 px-3 py-2.5"
+            /* Se parte en dos cuando no entra (el celular): el nombre
+               entero arriba y los controles abajo, en vez de un "Va…". */
+            className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5"
           >
             <Miniatura
               producto={{
@@ -868,7 +1003,7 @@ export default function Mostrador({
                 imagenUrl: renglon.imagenUrl,
               }}
             />
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-40">
               <span className="block truncate text-sm">
                 {renglon.descripcion}
               </span>
@@ -889,52 +1024,56 @@ export default function Mostrador({
               )}
             </span>
 
-            {/* El más y el menos son de dedo: en el mostrador se corrige una
+            {/* Cantidad, importe y sacar van juntos: si el renglón se parte,
+                bajan los tres a la derecha y no queda el precio suelto. */}
+            <span className="ml-auto flex shrink-0 items-center gap-2.5">
+              {/* El más y el menos son de dedo: en el mostrador se corrige una
                 cantidad sin mirar, y un campo de texto obliga a apuntar. */}
-            <span className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                aria-label={"Uno menos de " + renglon.descripcion}
-                onClick={() =>
-                  setRenglones((p) =>
-                    cambiarCantidad(p, i, renglon.cantidad - 1),
-                  )
-                }
-                className="h-8 w-8 rounded-lg border border-linea text-base leading-none"
-              >
-                −
-              </button>
-              <span className="cifra w-7 text-center text-sm">
-                {renglon.cantidad}
+              <span className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  aria-label={"Uno menos de " + renglon.descripcion}
+                  onClick={() =>
+                    setRenglones((p) =>
+                      cambiarCantidad(p, i, renglon.cantidad - 1),
+                    )
+                  }
+                  className="h-8 w-8 rounded-lg border border-linea text-base leading-none"
+                >
+                  −
+                </button>
+                <span className="cifra w-7 text-center text-sm">
+                  {renglon.cantidad}
+                </span>
+                <button
+                  type="button"
+                  aria-label={"Uno más de " + renglon.descripcion}
+                  onClick={() =>
+                    setRenglones((p) =>
+                      cambiarCantidad(p, i, renglon.cantidad + 1),
+                    )
+                  }
+                  className="h-8 w-8 rounded-lg border border-linea text-base leading-none"
+                >
+                  +
+                </button>
               </span>
+
+              <span className="cifra w-24 shrink-0 text-right text-sm font-medium">
+                {formatearCentavos(
+                  renglon.precioUnitarioCentavos * renglon.cantidad,
+                )}
+              </span>
+
               <button
                 type="button"
-                aria-label={"Uno más de " + renglon.descripcion}
-                onClick={() =>
-                  setRenglones((p) =>
-                    cambiarCantidad(p, i, renglon.cantidad + 1),
-                  )
-                }
-                className="h-8 w-8 rounded-lg border border-linea text-base leading-none"
+                aria-label={"Sacar " + renglon.descripcion}
+                onClick={() => setRenglones((p) => sacar(p, i))}
+                className="shrink-0 px-1 text-lg leading-none text-tinta-suave"
               >
-                +
+                ×
               </button>
             </span>
-
-            <span className="cifra w-24 shrink-0 text-right text-sm font-medium">
-              {formatearCentavos(
-                renglon.precioUnitarioCentavos * renglon.cantidad,
-              )}
-            </span>
-
-            <button
-              type="button"
-              aria-label={"Sacar " + renglon.descripcion}
-              onClick={() => setRenglones((p) => sacar(p, i))}
-              className="shrink-0 px-1 text-lg leading-none text-tinta-suave"
-            >
-              ×
-            </button>
           </li>
         ))}
       </ul>
@@ -948,13 +1087,38 @@ export default function Mostrador({
      * En el celular se apilan, con el buscador arriba porque es donde está la
      * mano.
      */
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className="space-y-3">
+    /*
+     * `grid-cols-1` y `min-w-0` explícitos: sin ellos, en el celular la
+     * columna se estiraba al ancho del renglón más largo del carrito y la hoja
+     * entera se corría de costado.
+     */
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/*
+        Una venta esperando un cobro y nada más en curso: eso es lo único que
+        hay que mirar, así que va arriba de todo y a lo ancho, no abajo de un
+        carrito vacío.
+      */}
+      {esperando && renglones.length === 0 && (
+        <div className="min-w-0 lg:col-span-2">
+          <EsperaDeCobro
+            espera={esperando}
+            alias={sucursalConQr?.alias ?? null}
+            compacta={false}
+            onCancelar={() => soltar(esperando.ventaId)}
+            onSeguirEsperando={() =>
+              setEsperando((e) => (e ? { ...e, cansada: false } : e))
+            }
+            onListo={() => setEsperando(null)}
+          />
+        </div>
+      )}
+
+      <div className="min-w-0 space-y-3">
         {buscador}
         {fichaCliente}
       </div>
 
-      <div className="space-y-3">
+      <div className="min-w-0 space-y-3">
         {carrito}
 
         {renglones.length > 0 && (
@@ -1020,6 +1184,7 @@ export default function Mostrador({
               montos={montos}
               alCambiar={setMontos}
               totalCentavos={total}
+              conVuelto
             />
           </>
         )}
@@ -1030,54 +1195,69 @@ export default function Mostrador({
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={cobrar}
-          disabled={guardando || renglones.length === 0}
-          className="w-full rounded-full bg-acento px-5 py-3 text-base font-medium text-white disabled:opacity-45"
-        >
-          {guardando
-            ? "Cobrando…"
-            : total > 0
-              ? `Cobrar ${formatearCentavos(total)}`
-              : "Cobrar"}
-        </button>
-
         {/*
-          El QR sólo aparece si ESTA sucursal lo tiene creado. Un botón que
-          lleva a "no está conectado" es peor que no tenerlo: se aprieta con el
-          cliente esperando.
+          Una venta esperando y otra en curso: la espera se achica a una franja
+          arriba y sigue revisando sola. Esperar no frena la cola.
         */}
-        {sucursalConQr && (
-          <button
-            type="button"
-            onClick={cobrarQr}
-            disabled={guardando || renglones.length === 0}
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-acento px-5 py-3 text-base font-medium text-acento disabled:opacity-45"
-          >
-            <IconoQr />
-            Que lo escanee
-          </button>
+        {esperando && renglones.length > 0 && (
+          <EsperaDeCobro
+            espera={esperando}
+            alias={sucursalConQr?.alias ?? null}
+            compacta
+            onCancelar={() => soltar(esperando.ventaId)}
+            onSeguirEsperando={() =>
+              setEsperando((e) => (e ? { ...e, cansada: false } : e))
+            }
+            onListo={() => setEsperando(null)}
+          />
         )}
 
-        {esperando && (
-          <div className="rounded-xl border border-acento bg-acento-tenue px-4 py-3">
-            <p className="text-sm font-medium text-pago">
-              Esperando que pague{" "}
-              <span className="cifra">{formatearCentavos(esperando.total)}</span>
-            </p>
-            <p className="mt-1 text-xs text-tinta-suave">
-              El monto ya está en el QR del mostrador. Cuando pague, la venta se
-              marca cobrada sola.
-            </p>
-            <button
-              type="button"
-              onClick={() => soltar(esperando.ventaId)}
-              className="mt-2 text-xs text-deuda underline underline-offset-4"
+        {esperando && renglones.length === 0 ? null : (
+          <>
+            <Boton
+              tamano="grande"
+              ancho
+              onClick={cobrar}
+              cargando={guardando}
+              disabled={renglones.length === 0}
             >
-              No pagó — cancelar
-            </button>
-          </div>
+              {guardando
+                ? "Cobrando…"
+                : total > 0
+                  ? `Cobrar ${formatearCentavos(total)}`
+                  : "Cobrar"}
+            </Boton>
+
+            {/*
+              QR y transferencia sólo aparecen si ESTA sucursal está conectada
+              a Mercado Pago. Un botón que lleva a "no está conectado" es peor
+              que no tenerlo: se aprieta con el cliente esperando. Van lado a
+              lado y por debajo del principal: son la otra forma de cobrar, no
+              la primera.
+            */}
+            {sucursalConQr && (
+              <div className="grid grid-cols-2 gap-2">
+                <Boton
+                  variante="secundario"
+                  tamano="grande"
+                  icono={<IconoQr />}
+                  onClick={cobrarQr}
+                  disabled={guardando || renglones.length === 0}
+                >
+                  QR
+                </Boton>
+                <Boton
+                  variante="secundario"
+                  tamano="grande"
+                  icono={<IconoTransferencia />}
+                  onClick={cobrarTransferencia}
+                  disabled={guardando || renglones.length === 0}
+                >
+                  Transferencia
+                </Boton>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

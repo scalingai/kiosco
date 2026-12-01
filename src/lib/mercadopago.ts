@@ -21,7 +21,12 @@ import { sucursales, type Sucursal } from "@/db/schema";
  * `/v1/orders`, que es la vigente.
  */
 
-const MP = "https://api.mercadopago.com";
+/*
+ * `MP_API_BASE` existe para probar contra un Mercado Pago simulado en local
+ * (la conciliación no se puede probar con plata de verdad). En producción no
+ * se define y es la API real.
+ */
+const MP = process.env.MP_API_BASE?.trim() || "https://api.mercadopago.com";
 
 /** Margen para renovar antes de que venza. Un día, igual que en AppGenda. */
 const MARGEN_RENOVACION_MS = 24 * 60 * 60 * 1000;
@@ -334,4 +339,33 @@ export async function consultarOrden(
 /** Una orden pagada y acreditada de verdad. */
 export function estaPagada(estado: string, detalle: string | null): boolean {
   return estado === "processed" && detalle === "accredited";
+}
+
+/**
+ * Los cobros que entraron a la cuenta de esa sucursal desde `desde`, los más
+ * nuevos primero: QR, posnet y transferencias al alias.
+ *
+ * Mercado Pago no tiene aviso (webhook) para las transferencias que recibe una
+ * cuenta: por eso esto se consulta mientras una venta espera, en vez de
+ * esperar que nos avisen. Devuelve los pagos tal cual vienen; leerlos es de
+ * `leerPagoMp()` en `conciliacion.ts`.
+ */
+export async function buscarPagosRecientes(
+  sucursalId: string,
+  desde: Date,
+): Promise<unknown[]> {
+  const token = await tokenDeSucursal(sucursalId);
+  if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
+  const parametros = new URLSearchParams({
+    sort: "date_created",
+    criteria: "desc",
+    range: "date_created",
+    begin_date: desde.toISOString(),
+    end_date: new Date(Date.now() + 60_000).toISOString(),
+    limit: "50",
+  });
+  const datos = await pedir(token, `/v1/payments/search?${parametros}`, {
+    metodo: "GET",
+  });
+  return Array.isArray(datos.results) ? datos.results : [];
 }
