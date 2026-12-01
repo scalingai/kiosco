@@ -966,6 +966,12 @@ export const productos = pgTable(
       { onDelete: "set null" },
     ),
     fraccionRinde: integer("fraccion_rinde"),
+    /**
+     * Por debajo de cuántas unidades hay que pedir. En null no tiene mínimo,
+     * que es lo normal hasta que alguien lo decida: un mínimo inventado
+     * llenaría la lista de «hay que pedir» de cosas que nadie pidió.
+     */
+    stockMinimo: integer("stock_minimo"),
     /** marcado a mano cuando se ve el hueco en la góndola */
     falta: boolean("falta").notNull().default(false),
     archivadoEn: timestamp("archivado_en", { withTimezone: true }),
@@ -989,6 +995,77 @@ export const productos = pgTable(
     ),
   ],
 );
+
+/**
+ * ── Existencias: cuánto hay de cada cosa ──────────────────────────────────
+ *
+ * Lo que hay NO se guarda: se calcula, igual que el saldo del fiado. Sale de
+ *
+ *   el último conteo  +  lo que entró por compras después
+ *                     −  lo que salió por ventas después
+ *                     ±  los ajustes de después (rotura, vencido, consumo…)
+ *
+ * Una columna `stock` en `productos` sería un número que cada venta, cada
+ * compra y cada anulación tiene que acordarse de tocar, y el día que una se
+ * olvida queda mal para siempre sin que nadie sepa desde cuándo. Así, anular
+ * una venta devuelve la mercadería sola, sin código aparte.
+ *
+ * Esta tabla guarda lo único que no se puede deducir: lo que se vio con los
+ * ojos (el conteo) y lo que se fue sin pasar por la caja (el ajuste).
+ *
+ * - `conteo`: `cantidad` es lo que HAY, contado. Pisa todo lo anterior: es el
+ *   punto de partida de la cuenta. Así se corrige cualquier diferencia sin
+ *   tener que explicarla.
+ * - los demás: `cantidad` es lo que CAMBIÓ, con signo (−3 por tres latas
+ *   rotas). El motivo queda porque «faltan 3» y «se rompieron 3» se ven igual
+ *   en el número y no son lo mismo.
+ *
+ * Nada se borra: un conteo mal tipeado se anula y se cuenta de nuevo.
+ */
+export const tipoAjusteStock = pgEnum("tipo_ajuste_stock", [
+  "conteo",
+  "rotura",
+  "vencido",
+  "consumo",
+  "robo",
+  "otro",
+]);
+
+export const stockAjustes = pgTable(
+  "stock_ajustes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /**
+     * `restrict`: un producto con conteos encima no se borra (se archiva). Si
+     * se pudiera, desaparecería la explicación de por qué había lo que había.
+     */
+    productoId: uuid("producto_id")
+      .notNull()
+      .references(() => productos.id, { onDelete: "restrict" }),
+    tipo: tipoAjusteStock("tipo").notNull(),
+    /** conteo: cuántas hay. El resto: cuánto cambió, con signo. Siempre unidades. */
+    cantidad: integer("cantidad").notNull(),
+    nota: text("nota"),
+    /**
+     * Cuándo vale. Es lo que ordena la cuenta: una venta de antes del conteo
+     * ya está adentro de lo que se contó, y una de después no.
+     */
+    en: timestamp("en", { withTimezone: true }).notNull().defaultNow(),
+    anuladoEn: timestamp("anulado_en", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("stock_ajustes_producto_idx").on(t.productoId, t.en),
+    check(
+      "stock_ajustes_conteo_no_negativo",
+      sql`${t.tipo} <> 'conteo' or ${t.cantidad} >= 0`,
+    ),
+  ],
+);
+
+export type StockAjuste = typeof stockAjustes.$inferSelect;
 
 export type Categoria = typeof categorias.$inferSelect;
 export type Marca = typeof marcas.$inferSelect;

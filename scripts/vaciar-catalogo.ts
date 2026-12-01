@@ -8,7 +8,7 @@
  * Saca TODOS los productos activos, no un rubro. Mismo criterio que
  * `db:limpiar`:
  *
- * - Sin historia (ninguna compra, venta ni pedido de fiado lo menciona): se
+ * - Sin historia (ninguna compra, venta, pedido ni conteo lo menciona): se
  *   borra.
  * - Con historia: se ARCHIVA. Borrarlo dejaría esas ventas y compras con
  *   `producto_id` en null, o sea plata que ya no se puede explicar.
@@ -27,6 +27,7 @@ import {
   pedidosItems,
   productos,
   reposicionesItems,
+  stockAjustes,
   ventasItems,
 } from "../src/db/schema.ts";
 
@@ -50,7 +51,7 @@ async function main() {
   const conHistoria = new Set<string>();
 
   if (ids.length) {
-    for (const tabla of [comprasItems, ventasItems, pedidosItems]) {
+    for (const tabla of [comprasItems, ventasItems, pedidosItems, stockAjustes]) {
       const filas = await db
         .selectDistinct({ id: tabla.productoId })
         .from(tabla)

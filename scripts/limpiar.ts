@@ -21,6 +21,7 @@ import { abrirBase } from "./lib/base.ts";
 import {
   categorias,
   comprasItems,
+  stockAjustes,
   marcas,
   productos,
 } from "../src/db/schema.ts";
@@ -164,8 +165,14 @@ async function main() {
         .from(comprasItems)
         .where(eq(comprasItems.productoId, producto.id))
         .limit(1);
+      // Un producto contado tampoco: la base no deja (el conteo explica qué había).
+      const [contado] = await db
+        .select({ id: stockAjustes.id })
+        .from(stockAjustes)
+        .where(eq(stockAjustes.productoId, producto.id))
+        .limit(1);
 
-      if (usado) {
+      if (usado || contado) {
         archivadosAca += 1;
         if (aplicar) {
           await db

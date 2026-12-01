@@ -22,6 +22,16 @@
  *     tiene compras o ventas sigue explicándolas.
  *  4. Carga las compras de Maxiconsumo y MDB del 30/11, salvo que ya estén
  *     (mismo proveedor, fecha y total).
+ *  5. Sólo con `--stock-inicial`: anota la columna `cantidad` de la lista como
+ *     el PRIMER CONTEO de cada producto (a los que ya tienen un conteo no los
+ *     toca), con la hora de la carga.
+ *
+ *     La lista YA TRAE ADENTRO lo comprado el 30/11: 46 de los 47 renglones de
+ *     Maxiconsumo y MDB están con la misma cantidad que la factura, y el que
+ *     no (Mayonesa Natura sachet: 20 comprados, 27 en la lista) es el que Agus
+ *     dijo que «se suma» a lo que había. Por eso el conteo vale DESPUÉS de las
+ *     compras y no se les suman encima. Contarlo antes duplicaba toda la
+ *     mercadería de esas dos facturas.
  *
  * Los rubros NO se asignan acá: los nombres de las categorías del kiosco no
  * coinciden 1 a 1 con las de la lista, y un rubro mal puesto se ve igual que
@@ -30,6 +40,7 @@
 import { readFileSync, existsSync } from "node:fs";
 
 const APLICAR = process.argv.includes("--aplicar");
+const STOCK_INICIAL = process.argv.includes("--stock-inicial");
 
 function variable(nombre) {
   if (process.env[nombre]?.trim()) return process.env[nombre].trim();
@@ -221,7 +232,44 @@ async function main() {
     }
   }
 
+  // ── 5. El stock inicial: la lista dictada como primer conteo ──
+  let stock = "no se tocó (para cargarlo: --stock-inicial)";
+  if (STOCK_INICIAL) {
+    const ahora = await api("leer.stock.listarStock");
+    const porNombreAhora = new Map(ahora.map((p) => [normalizar(p.nombre), p]));
+    const cantidades = new Map();
+    for (const f of catalogo) {
+      const n = Number(String(f.cantidad).replace(",", "."));
+      if (!f.cantidad || !Number.isInteger(n) || n < 0) continue;
+      const k = normalizar(f.producto);
+      cantidades.set(k, (cantidades.get(k) ?? 0) + n);
+    }
+    const conteos = [];
+    let yaContados = 0, sinProducto = 0, fraccionados = 0;
+    for (const [k, cantidad] of cantidades) {
+      const p = porNombreAhora.get(k);
+      if (!p) { sinProducto++; continue; }
+      if (p.hayDeOrigen) { fraccionados++; continue; }
+      if (p.hayBase === "conteo") { yaContados++; continue; }
+      conteos.push({ productoId: p.id, cantidad, nota: "Stock inicial: la lista dictada" });
+    }
+    // Vale ahora: las compras del 30/11 ya están adentro de lo contado.
+    if (APLICAR && conteos.length) {
+      try {
+        const r = await api("contarStock", [conteos]);
+        stock = `${r.contados} productos contados`;
+      } catch (e) {
+        errores.push(`stock inicial: ${e.message}`);
+        stock = "falló";
+      }
+    } else {
+      stock = `se contarían ${conteos.length} productos`;
+    }
+    stock += `; ya contados antes: ${yaContados}; sin producto activo: ${sinProducto}; fraccionados (se cuenta el origen): ${fraccionados}`;
+  }
+
   console.log(`Lista: ${unicos.size} productos (de ${catalogo.length} renglones).`);
+  console.log(`Stock inicial: ${stock}.`);
   console.log(`Activos hoy: ${activos.length}. Quedan los de la lista; se archivan ${aArchivar.length}.`);
   console.log(`Nuevos: ${nuevos.length}. Renombrados por código: ${renombrados.length}.`);
   for (const r of renombrados) console.log(`  · ${r}`);
