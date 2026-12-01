@@ -30,6 +30,29 @@ leído como número de JS. Las únicas conversiones viven en `src/lib/plata.ts`.
 `clientes` "para que sea más rápido". Si hay un problema de performance, se
 resuelve con un índice o una vista materializada, no desnormalizando la verdad.
 
+**El stock también se calcula, no se guarda** (2026-12-01). Lo que hay de un
+producto es: el último conteo + unidades compradas después − vendidas después
+± ajustes después (`src/lib/existencias.ts`, función pura, y `leerExistencias()`
+en `stock.ts`). No agregar una columna `stock` a `productos`: cada venta, compra
+y anulación tendría que acordarse de tocarla, y anular una venta hoy devuelve
+la mercadería sola. Lo único que se guarda es lo que no se puede deducir, en
+`stock_ajustes`: el conteo (`tipo = 'conteo'`, `cantidad` = lo que HAY, pisa la
+cuenta) y lo que se fue sin pasar por la caja (rotura, vencido, consumo,
+faltante, otro: `cantidad` con signo). Se anulan, no se borran.
+
+- Lo que no se sabe se dice: nunca contado ni comprado es `null` («—»), no cero.
+- Una compra entra DESPUÉS de un conteo si su fecha de factura es posterior al
+  día del conteo, o si es del mismo día y se cargó después.
+- Un renglón de compra viejo en `gr`/`ml` cuenta bultos, no gramos.
+- Un fraccionado no tiene stock propio: vender una bolsita descuenta 1/rinde de
+  la RAÍZ, y lo que muestra es cuántas se pueden armar con lo que queda. No se
+  cuenta ni se ajusta el fraccionado: se cuenta el origen (la acción lo rechaza).
+- Las ventas por total suelto (sin ítems) y el fiado no descuentan nada: no
+  dicen qué se llevó. Las diferencias las corrige el próximo conteo.
+- El stock inicial de la lista dictada se carga con `node scripts/cargar-catalogo.mjs
+  --aplicar --stock-inicial`. Esa lista YA incluye las compras del 30/11, por eso
+  el conteo vale después de ellas.
+
 **Los movimientos no se borran.** `anulado_en` y listo. Un `DELETE` sobre
 `movimientos` hace desaparecer la explicación de una deuda.
 

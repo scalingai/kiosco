@@ -97,6 +97,12 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
 
   const arbol = armarArbol(filas);
   const faltantes = filas.filter((f) => f.falta);
+  // Lo que bajó del mínimo y nadie marcó a mano: la app lo ve sola.
+  const aPedir = filas.filter((f) => f.bajoMinimo && !f.falta);
+  // Contables: los que se compran (un fraccionado se cuenta en su origen).
+  const contables = filas.filter((f) => !f.hayDeOrigen);
+  const sinContar = contables.filter((f) => f.hayBase !== "conteo").length;
+  const negativos = contables.filter((f) => f.hay != null && f.hay < 0).length;
 
   const conPrecio = filas.filter((f) => f.precioVentaCentavos != null).length;
   const sinPrecio = filas.length - conPrecio;
@@ -113,11 +119,9 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
   ).length;
 
   /*
-   * El número grande es el margen real promedio y NO el valor del catálogo a
-   * costo. Ese valor sería costo × existencias, y la app no lleva existencias
-   * (ver CLAUDE.md: lo único que se marca a mano es lo que falta). Sumar el
-   * costo de una unidad de cada producto daría una cifra con pinta de
-   * inventario que no lo es.
+   * El número grande es el margen real promedio y NO el valor del inventario a
+   * costo: mientras la mayoría de los productos no esté contada, costo ×
+   * existencias daría una cifra con pinta de inventario que no lo es.
    *
    * Es un promedio SIMPLE entre los productos que tienen precio y costo; no
    * está ponderado por ventas y la pantalla lo dice.
@@ -172,6 +176,12 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
               pie: "nunca se compraron",
             },
             {
+              etiqueta: "Sin contar",
+              valor: sinContar,
+              tono: sinContar > 0 ? "deuda" : "suave",
+              pie: negativos > 0 ? `${negativos} dan negativo` : "el stock sale sólo de compras",
+            },
+            {
               etiqueta: "Sin foto",
               valor: sinFoto,
               tono: sinFoto > 0 ? "deuda" : "suave",
@@ -206,6 +216,19 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
             </span>
             <span className="min-w-0">
               {faltantes.map((f) => f.nombre).join(" · ")}
+            </span>
+          </div>
+        )}
+
+        {aPedir.length > 0 && (
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-xl border border-linea bg-deuda-tenue px-4 py-2.5 text-sm">
+            <span className="font-medium text-deuda">
+              Bajo el mínimo ({aPedir.length})
+            </span>
+            <span className="min-w-0">
+              {aPedir
+                .map((f) => `${f.nombre} (${f.hay != null ? Math.round(f.hay * 10) / 10 : "—"})`)
+                .join(" · ")}
             </span>
           </div>
         )}

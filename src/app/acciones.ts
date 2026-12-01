@@ -30,7 +30,14 @@ import {
   existeProducto,
   siguienteCodigoPropio,
   marcarFalta,
+  registrarConteos,
+  registrarAjuste,
+  anularAjuste,
+  historialDeStock,
+  type ConteoACargar,
+  type MovimientoDeStock,
   type FichaProducto,
+  type TipoAjuste,
 } from "@/lib/stock";
 import { codigoValido } from "@/lib/codigos";
 import {
@@ -479,6 +486,93 @@ export async function desarchivarVarios(
     const desarchivados = await desarchivarProductos(ids);
     revalidatePath("/", "layout");
     return { ok: true, datos: { desarchivados } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/* ── Existencias: contar y ajustar ───────────────────────────────────────── */
+
+/**
+ * Lo que se contó en la góndola. Uno solo (la celda «Hay» de la planilla) o
+ * todos de una (el recuento del local, la carga inicial del asistente): van
+ * con el MISMO momento, porque es una sola foto.
+ *
+ * Contar pisa la cuenta: lo que había antes deja de importar. Es como se
+ * corrige una diferencia sin tener que explicarla.
+ */
+export async function contarStock(
+  lista: ConteoACargar[],
+  /**
+   * Cuándo se contó, si no fue recién (ISO). Para el recuento que se anotó en
+   * papel y se carga después: las ventas del medio ya están descontadas en lo
+   * que se contó, y si el conteo quedara con la hora de la carga se
+   * descontarían dos veces.
+   */
+  cuando?: string,
+): Promise<Resultado<{ contados: number }>> {
+  try {
+    if (!lista.length) return { ok: false, error: "No hay nada contado" };
+    let en: Date | undefined;
+    if (cuando) {
+      en = new Date(cuando);
+      if (Number.isNaN(en.getTime())) return { ok: false, error: "Esa fecha no se entiende." };
+      if (en.getTime() > Date.now() + 60_000) {
+        return { ok: false, error: "No se puede contar en el futuro." };
+      }
+      if (en.getTime() < Date.now() - 90 * 24 * 3600_000) {
+        return { ok: false, error: "Un conteo de hace más de 90 días ya no dice cuánto hay." };
+      }
+    }
+    const filas = await registrarConteos(lista, en);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { contados: filas.length } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Lo que se fue sin pasar por la caja: se rompió, se venció, se lo comió
+ * alguien de la casa. `cantidad` es cuántas (positivo); con «otro» el signo
+ * es el que digas y la nota es obligatoria.
+ */
+export async function ajustarStock(entrada: {
+  productoId: string;
+  tipo: TipoAjuste;
+  cantidad: number;
+  nota?: string | null;
+}): Promise<Resultado> {
+  try {
+    await registrarAjuste(entrada);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * La historia de un producto para su ficha (sólo lee). Va como acción porque
+ * la ficha es un componente de cliente que se abre sobre la planilla.
+ */
+export async function historialDelProducto(
+  id: string,
+): Promise<Resultado<MovimientoDeStock[]>> {
+  try {
+    return { ok: true, datos: await historialDeStock(id) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Un conteo o ajuste mal cargado: se anula (la fila queda) y se vuelve a contar. */
+export async function anularAjusteDeStock(id: string): Promise<Resultado> {
+  try {
+    const fila = await anularAjuste(id);
+    if (!fila) return { ok: false, error: "Ese ajuste ya estaba anulado" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

@@ -10,7 +10,20 @@ import {
   marcas,
   productos,
   proveedores,
+  stockAjustes,
+  ventas,
+  ventasItems,
 } from "@/db/schema";
+import {
+  calcularExistencias,
+  existenciaDe,
+  fechaArgentina,
+  raizDe as raizDeExistencias,
+  MOTIVOS_AJUSTE,
+  type Existencia,
+  type TipoAjuste,
+  type Vinculo,
+} from "@/lib/existencias";
 import {
   calcularMargen,
   costoConIva,
@@ -203,6 +216,18 @@ export type FilaStock = {
     /** lo que sale UNA unidad del origen, con IVA; null si no se compró */
     costoOrigenCentavos: number | null;
   } | null;
+  /**
+   * Cuántas hay, calculado (ver `src/lib/existencias.ts`). null = no se sabe:
+   * nunca se contó ni se compró. En un fraccionado es cuántos se pueden armar
+   * con lo que queda del origen (`hayDeOrigen`).
+   */
+  hay: number | null;
+  hayBase: "conteo" | "compras" | null;
+  hayDeOrigen: boolean;
+  contadoEn: string | null;
+  stockMinimo: number | null;
+  /** hay un mínimo y lo que hay está por debajo (o en cero) */
+  bajoMinimo: boolean;
   /** cómo venía: 3 packs de 6 unidades, o 2 bolsas de 1000 gr */
   cantidad: number | null;
   unidadesPorBulto: number | null;
@@ -219,7 +244,7 @@ export type FilaStock = {
 export async function listarStock(): Promise<FilaStock[]> {
   const db = await getDb();
 
-  const [catalogo, renglones, fraccionados] = await Promise.all([
+  const [catalogo, renglones, fraccionados, existencias] = await Promise.all([
     db
       .select({
         id: productos.id,
@@ -245,6 +270,7 @@ export async function listarStock(): Promise<FilaStock[]> {
         fraccionDeId: productos.fraccionDeId,
         rinde: productos.fraccionRinde,
         origenNombre: origen.nombre,
+        stockMinimo: productos.stockMinimo,
       })
       .from(productos)
       .leftJoin(origen, eq(origen.id, productos.fraccionDeId))
@@ -285,6 +311,8 @@ export async function listarStock(): Promise<FilaStock[]> {
       })
       .from(productos)
       .where(isNotNull(productos.fraccionDeId)),
+
+    leerExistencias(),
   ]);
 
   const ultima = new Map<string, (typeof renglones)[number]>();
@@ -398,6 +426,18 @@ export async function listarStock(): Promise<FilaStock[]> {
       porCada: costo?.porCada ?? null,
       ultimaCompra: compra?.fecha ?? null,
       fraccion: vinculo ? { ...vinculo, costoOrigenCentavos: costoOrigen } : null,
+      ...(() => {
+        const e = existenciaDe(producto.id, existencias.porRaiz, existencias.vinculos);
+        return {
+          hay: e.hay,
+          hayBase: e.base,
+          hayDeOrigen: e.deOrigen,
+          contadoEn: e.contadoEn?.toISOString() ?? null,
+          stockMinimo: producto.stockMinimo,
+          bajoMinimo:
+            producto.stockMinimo != null && e.hay != null && e.hay <= producto.stockMinimo,
+        };
+      })(),
       cantidad: compra?.cantidad ?? null,
       unidadesPorBulto: compra?.unidadesPorBulto ?? null,
       unidad: compra?.unidad ?? null,
@@ -644,6 +684,8 @@ export type FichaProducto = {
    */
   fraccionDeId?: string | null;
   fraccionRinde?: number | null;
+  /** por debajo de cuántas hay que pedir; null lo saca */
+  stockMinimo?: number | null;
 };
 
 /**
@@ -670,6 +712,7 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     imagenUrl?: string | null;
     fraccionDeId?: string | null;
     fraccionRinde?: number | null;
+    stockMinimo?: number | null;
   } = {};
 
   if (ficha.nombre != null) {
@@ -792,6 +835,14 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     }
   }
 
+  if (ficha.stockMinimo !== undefined) {
+    const m = ficha.stockMinimo;
+    if (m != null && (!Number.isInteger(m) || m < 0 || m > 100_000)) {
+      throw new Error("El mínimo tiene que ser un número entero, 0 o más.");
+    }
+    cambios.stockMinimo = m;
+  }
+
   if (ficha.imagenUrl !== undefined) {
     const limpio = ficha.imagenUrl?.trim() ?? "";
     /*
@@ -842,4 +893,287 @@ export async function listarSubcategorias(): Promise<OpcionCategoria[]> {
     .innerJoin(padre, eq(padre.id, categorias.padreId))
     .orderBy(asc(padre.nombre), asc(categorias.nombre));
   return filas.map((f) => ({ ...f, padre: f.padre ?? "" }));
+}
+
+/* ── Existencias: cuánto hay ─────────────────────────────────────────────── */
+
+/**
+ * Lee los hechos y hace la cuenta (la cuenta en sí vive en
+ * `src/lib/existencias.ts`, que es pura). Cuatro consultas planas y la suma en
+ * memoria: un kiosco tiene cientos de productos y miles de renglones, no
+ * millones, y así la regla está escrita una sola vez y se puede probar.
+ */
+export async function leerExistencias(): Promise<{
+  porRaiz: Map<string, Existencia>;
+  vinculos: Map<string, Vinculo>;
+}> {
+  const db = await getDb();
+  const [conteos, entradas, salidas, ajustes, fraccionados] = await Promise.all([
+    db
+      .select({ productoId: stockAjustes.productoId, cantidad: stockAjustes.cantidad, en: stockAjustes.en })
+      .from(stockAjustes)
+      .where(and(eq(stockAjustes.tipo, "conteo"), isNull(stockAjustes.anuladoEn))),
+    db
+      .select({
+        productoId: comprasItems.productoId,
+        cantidad: comprasItems.cantidad,
+        unidadesPorBulto: comprasItems.unidadesPorBulto,
+        unidad: comprasItems.unidad,
+        fecha: compras.fecha,
+        creadoEn: compras.creadoEn,
+      })
+      .from(comprasItems)
+      .innerJoin(compras, eq(compras.id, comprasItems.compraId))
+      .where(and(isNull(compras.anuladoEn), isNotNull(comprasItems.productoId))),
+    // Las ventas pendientes (esperando el QR o la transferencia) también
+    // cuentan: la mercadería ya se fue del mostrador. Si no se cobra, se anula
+    // y vuelve sola.
+    db
+      .select({ productoId: ventasItems.productoId, cantidad: ventasItems.cantidad, en: ventas.creadoEn })
+      .from(ventasItems)
+      .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
+      .where(and(isNull(ventas.anuladoEn), isNotNull(ventasItems.productoId))),
+    db
+      .select({ productoId: stockAjustes.productoId, cantidad: stockAjustes.cantidad, en: stockAjustes.en })
+      .from(stockAjustes)
+      .where(and(sql`${stockAjustes.tipo} <> 'conteo'`, isNull(stockAjustes.anuladoEn))),
+    db
+      .select({ id: productos.id, origen: productos.fraccionDeId, rinde: productos.fraccionRinde })
+      .from(productos)
+      .where(isNotNull(productos.fraccionDeId)),
+  ]);
+
+  const vinculos = new Map<string, Vinculo>(
+    fraccionados.map((f) => [f.id, { origen: f.origen!, rinde: f.rinde }]),
+  );
+
+  return {
+    vinculos,
+    porRaiz: calcularExistencias({
+      conteos,
+      entradas: entradas.map((e) => ({
+        productoId: e.productoId!,
+        unidades: unidadesDelRenglon(e),
+        fecha: e.fecha,
+        creadoEn: e.creadoEn,
+      })),
+      salidas: salidas.map((s) => ({ productoId: s.productoId!, cantidad: s.cantidad, en: s.en })),
+      ajustes,
+      vinculos,
+    }),
+  };
+}
+
+export type { TipoAjuste } from "@/lib/existencias";
+
+/**
+ * Cuántas unidades para vender trajo un renglón de compra. Hoy el renglón va
+ * siempre en unidades (3 packs × 6). Las compras viejas llegaron a anotar
+ * gramos o mililitros por bulto («2 bolsas de 1000 gr»): ahí lo que se vende
+ * es la bolsa, así que cuentan los bultos. Sumar los 1000 gr como unidades
+ * daría «hay 2.000 yerbas».
+ */
+function unidadesDelRenglon(r: { cantidad: number; unidadesPorBulto: number | null; unidad: string | null }) {
+  return r.unidad && r.unidad !== "un" ? r.cantidad : r.cantidad * (r.unidadesPorBulto ?? 1);
+}
+
+/**
+ * A qué producto se le anota un conteo o un ajuste. Un fraccionado no tiene
+ * stock propio: se cuenta la bolsa, no las bolsitas. Pedirlo sobre el
+ * fraccionado es un error que conviene decir y no corregir en silencio.
+ */
+async function productoQueSeCuenta(id: string) {
+  if (!UUID.test(id)) throw new Error("Ese producto no existe.");
+  const db = await getDb();
+  const [p] = await db
+    .select({ id: productos.id, nombre: productos.nombre, origen: productos.fraccionDeId })
+    .from(productos)
+    .where(eq(productos.id, id))
+    .limit(1);
+  if (!p) throw new Error("Ese producto no existe.");
+  if (p.origen) {
+    const [o] = await db
+      .select({ nombre: productos.nombre })
+      .from(productos)
+      .where(eq(productos.id, p.origen))
+      .limit(1);
+    throw new Error(
+      `«${p.nombre}» se arma de «${o?.nombre ?? "otro producto"}»: contá ese, no éste.`,
+    );
+  }
+  return p;
+}
+
+export type ConteoACargar = { productoId: string; cantidad: number; nota?: string | null };
+
+/**
+ * Anota lo que se contó. Varios de una (el recuento de toda la góndola), todos
+ * con el mismo momento: es UNA foto del local, no cuarenta.
+ */
+export async function registrarConteos(lista: ConteoACargar[], en?: Date) {
+  if (!lista.length) return [];
+  for (const c of lista) {
+    if (!Number.isInteger(c.cantidad) || c.cantidad < 0 || c.cantidad > 1_000_000) {
+      throw new Error("Lo contado tiene que ser un número entero, 0 o más.");
+    }
+    await productoQueSeCuenta(c.productoId);
+  }
+  const momento = en ?? new Date();
+  const db = await getDb();
+  return db
+    .insert(stockAjustes)
+    .values(
+      lista.map((c) => ({
+        productoId: c.productoId,
+        tipo: "conteo" as const,
+        cantidad: c.cantidad,
+        nota: c.nota?.trim() || null,
+        en: momento,
+      })),
+    )
+    .returning({ id: stockAjustes.id });
+}
+
+/**
+ * Lo que se fue sin pasar por la caja. `cantidad` es lo que se fue (positivo):
+ * el signo lo pone el motivo, salvo «otro», que puede sumar o restar.
+ */
+export async function registrarAjuste(entrada: {
+  productoId: string;
+  tipo: TipoAjuste;
+  cantidad: number;
+  nota?: string | null;
+}) {
+  if (!(entrada.tipo in MOTIVOS_AJUSTE)) throw new Error("Ese motivo no existe.");
+  if (!Number.isInteger(entrada.cantidad) || entrada.cantidad === 0 || Math.abs(entrada.cantidad) > 100_000) {
+    throw new Error("Decí cuántas: un número entero distinto de cero.");
+  }
+  if (entrada.tipo === "otro" && !entrada.nota?.trim()) {
+    throw new Error("Con «otro», escribí qué pasó: es lo único que lo explica después.");
+  }
+  await productoQueSeCuenta(entrada.productoId);
+  const cantidad = entrada.tipo === "otro" ? entrada.cantidad : -Math.abs(entrada.cantidad);
+  const db = await getDb();
+  const [fila] = await db
+    .insert(stockAjustes)
+    .values({
+      productoId: entrada.productoId,
+      tipo: entrada.tipo,
+      cantidad,
+      nota: entrada.nota?.trim() || null,
+    })
+    .returning();
+  return fila;
+}
+
+/** Un conteo o ajuste mal cargado se anula; la fila queda. */
+export async function anularAjuste(id: string) {
+  if (!UUID.test(id)) return null;
+  const db = await getDb();
+  const [fila] = await db
+    .update(stockAjustes)
+    .set({ anuladoEn: new Date() })
+    .where(and(eq(stockAjustes.id, id), isNull(stockAjustes.anuladoEn)))
+    .returning();
+  return fila ?? null;
+}
+
+export type MovimientoDeStock = {
+  /** el id del ajuste, para poder anularlo; null en compras y ventas */
+  id: string | null;
+  tipo: "conteo" | TipoAjuste | "compra" | "venta";
+  /** conteo: lo que había. El resto: lo que cambió, con signo */
+  cantidad: number;
+  en: string;
+  detalle: string | null;
+  anulado: boolean;
+};
+
+/**
+ * De dónde sale el número: los movimientos de un producto, del más nuevo al
+ * más viejo. Sin esto «hay 7» es un número que hay que creer.
+ */
+export async function historialDeStock(productoId: string, limite = 40): Promise<MovimientoDeStock[]> {
+  if (!UUID.test(productoId)) return [];
+  const db = await getDb();
+  // Las ventas de los fraccionados descuentan de éste: se traen también.
+  const hijos = await db
+    .select({ id: productos.id, nombre: productos.nombre, origen: productos.fraccionDeId, rinde: productos.fraccionRinde })
+    .from(productos)
+    .where(isNotNull(productos.fraccionDeId));
+  const vinculos = new Map<string, Vinculo>(hijos.map((h) => [h.id, { origen: h.origen!, rinde: h.rinde }]));
+  const divisorDe = new Map<string, number>([[productoId, 1]]);
+  for (const h of hijos) {
+    const r = raizDeExistencias(h.id, vinculos);
+    if (r && r.id === productoId) divisorDe.set(h.id, r.divisor);
+  }
+  const nombreDe = new Map(hijos.map((h) => [h.id, h.nombre]));
+  const ids = [...divisorDe.keys()];
+
+  const [ajustes, entradas, salidas] = await Promise.all([
+    db
+      .select()
+      .from(stockAjustes)
+      .where(eq(stockAjustes.productoId, productoId))
+      .orderBy(sql`${stockAjustes.en} desc`)
+      .limit(limite),
+    db
+      .select({
+        cantidad: comprasItems.cantidad,
+        unidadesPorBulto: comprasItems.unidadesPorBulto,
+        unidad: comprasItems.unidad,
+        fecha: compras.fecha,
+        creadoEn: compras.creadoEn,
+        proveedor: proveedores.nombre,
+      })
+      .from(comprasItems)
+      .innerJoin(compras, eq(compras.id, comprasItems.compraId))
+      .leftJoin(proveedores, eq(proveedores.id, compras.proveedorId))
+      .where(and(eq(comprasItems.productoId, productoId), isNull(compras.anuladoEn)))
+      .orderBy(sql`${compras.fecha} desc`)
+      .limit(limite),
+    db
+      .select({ productoId: ventasItems.productoId, cantidad: ventasItems.cantidad, en: ventas.creadoEn })
+      .from(ventasItems)
+      .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
+      .where(and(inArray(ventasItems.productoId, ids), isNull(ventas.anuladoEn)))
+      .orderBy(sql`${ventas.creadoEn} desc`)
+      .limit(limite),
+  ]);
+
+  const todos: MovimientoDeStock[] = [
+    ...ajustes.map((a) => ({
+      id: a.id,
+      tipo: a.tipo,
+      cantidad: a.cantidad,
+      en: a.en.toISOString(),
+      detalle: a.nota,
+      anulado: a.anuladoEn != null,
+    })),
+    ...entradas.map((e) => ({
+      id: null,
+      tipo: "compra" as const,
+      cantidad: unidadesDelRenglon(e),
+      // La compra tiene fecha y no hora: si se cargó ese mismo día vale la
+      // hora de carga; si se cargó después, el mediodía de la factura.
+      en:
+        fechaArgentina(e.creadoEn) === e.fecha
+          ? e.creadoEn.toISOString()
+          : new Date(`${e.fecha}T12:00:00-03:00`).toISOString(),
+      detalle: e.proveedor,
+      anulado: false,
+    })),
+    ...salidas.map((v) => {
+      const divisor = divisorDe.get(v.productoId!) ?? 1;
+      return {
+        id: null,
+        tipo: "venta" as const,
+        cantidad: -Math.round((v.cantidad / divisor) * 1000) / 1000,
+        en: v.en.toISOString(),
+        detalle: divisor > 1 ? `${v.cantidad} × ${nombreDe.get(v.productoId!) ?? "fraccionado"}` : null,
+        anulado: false,
+      };
+    }),
+  ];
+  return todos.sort((a, b) => b.en.localeCompare(a.en)).slice(0, limite);
 }

@@ -3,6 +3,8 @@
 import Foto from "@/components/Foto";
 import { useState } from "react";
 import CeldaPrecio from "@/components/CeldaPrecio";
+import CeldaConteo from "@/components/CeldaConteo";
+import StockDelProducto from "@/components/StockDelProducto";
 import ProductoPropio from "@/components/ProductoPropio";
 import { BotonArchivar, BotonFalta } from "@/components/AccionesStock";
 import FichaProducto from "@/components/FichaProducto";
@@ -32,6 +34,7 @@ type Marca = { id: string; nombre: string };
  * «Producto» no lleva ancho: se queda con lo que sobra.
  */
 const ANCHO = {
+  hay: "w-20",
   envase: "w-20",
   proveedor: "w-28",
   costo: "w-28",
@@ -130,6 +133,11 @@ export default function TablaStock({
                 falta
               </span>
             )}
+            {f.bajoMinimo && !f.falta && (
+              <span className="ml-1.5 rounded bg-deuda-tenue px-1 py-px text-[0.6rem] font-medium text-deuda">
+                pedir
+              </span>
+            )}
           </span>
         </span>
       ),
@@ -137,6 +145,27 @@ export default function TablaStock({
         <span className="text-xs font-normal text-tinta-suave">
           {filas.length === 1 ? "1 producto" : `${filas.length} productos`}
         </span>
+      ),
+    },
+    {
+      // Cuánto hay, calculado. Se escribe acá mismo para contar: ver CeldaConteo.
+      // La `key` con lo que hay la rearma con lo que contestó el servidor.
+      clave: "hay",
+      titulo: "Hay",
+      ancho: ANCHO.hay,
+      ayuda: "unidades",
+      numerica: true,
+      celda: (f) => (
+        <CeldaConteo
+          key={f.id + ":" + (f.hay ?? "")}
+          id={f.id}
+          nombre={f.nombre}
+          hay={f.hay}
+          deOrigen={f.hayDeOrigen}
+          origen={f.fraccion?.origen ?? null}
+          bajoMinimo={f.bajoMinimo}
+          stockMinimo={f.stockMinimo}
+        />
       ),
     },
     {
@@ -267,7 +296,7 @@ export default function TablaStock({
         aparece en todos o en ninguno— y fija la columna de casillas, que no
         tiene `ancho` propio y si no se llevaría la mitad de lo que sobra.
       */}
-      <div className="[&_table]:min-w-[58rem] [&_table]:table-fixed [&_thead_th:first-child]:w-9">
+      <div className="[&_table]:min-w-[63rem] [&_table]:table-fixed [&_thead_th:first-child]:w-9">
       <Tabla
         columnas={columnas}
         filas={filas}
@@ -319,6 +348,9 @@ export default function TablaStock({
                   )}
                 </p>
               )}
+
+            {/* Lo primero que se mira de un producto en la góndola: cuánto hay. */}
+            <StockDelProducto fila={editando} />
 
             <FichaProducto
               id={editando.id}

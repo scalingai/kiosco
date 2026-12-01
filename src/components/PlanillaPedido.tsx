@@ -11,6 +11,7 @@ import {
 } from "@/app/acciones";
 import SelectorNombre from "@/components/SelectorNombre";
 import { importeBultoDesdeCosto, importeBultoDesdeTotal } from "@/lib/negocio";
+import { formatearExistencia } from "@/lib/existencias";
 import { formatearCentavos, parsearMonto } from "@/lib/plata";
 import type { PedidoDeReposicion, RenglonDePedido } from "@/lib/reposicion";
 
@@ -280,9 +281,21 @@ function Fila({
     <tr className="border-b border-linea last:border-0 hover:bg-papel-hondo/50">
       <td className="px-3 py-1.5 align-middle">
         <span className="block leading-tight">{r.nombre}</span>
-        {r.importeBultoAnteriorCentavos != null && (
+        {(r.importeBultoAnteriorCentavos != null || r.hay != null) && (
           <span className="block text-[10px] text-tinta-suave">
-            antes {formatearCentavos(r.importeBultoAnteriorCentavos)}
+            {r.hay != null && (
+              <span
+                className={
+                  r.stockMinimo != null && r.hay <= r.stockMinimo ? "text-deuda" : ""
+                }
+              >
+                hay {formatearExistencia(r.hay)}
+                {r.stockMinimo != null && ` (mín. ${r.stockMinimo})`}
+              </span>
+            )}
+            {r.hay != null && r.importeBultoAnteriorCentavos != null && " · "}
+            {r.importeBultoAnteriorCentavos != null &&
+              `antes ${formatearCentavos(r.importeBultoAnteriorCentavos)}`}
           </span>
         )}
       </td>

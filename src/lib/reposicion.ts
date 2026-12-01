@@ -2,6 +2,8 @@ import "server-only";
 
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { leerExistencias } from "@/lib/stock";
+import { existenciaDe } from "@/lib/existencias";
 import {
   compras,
   comprasItems,
@@ -51,6 +53,10 @@ export type RenglonDePedido = {
   margenRealPorciento: number | null;
   /** lo que salía el bulto la última vez que se compró, para ver si subió */
   importeBultoAnteriorCentavos: number | null;
+  /** cuántas unidades hay hoy (calculado); null = no se sabe */
+  hay: number | null;
+  /** el mínimo del producto, si alguien lo puso */
+  stockMinimo: number | null;
 };
 
 export type PedidoDeReposicion = {
@@ -182,6 +188,7 @@ export async function leerPedido(
       importeBulto: reposicionesItems.importeBultoCentavos,
       precioVenta: productos.precioVentaCentavos,
       multiplicador: productos.multiplicadorMilesimas,
+      stockMinimo: productos.stockMinimo,
       posicion: reposicionesItems.posicion,
     })
     .from(reposicionesItems)
@@ -189,7 +196,10 @@ export async function leerPedido(
     .where(eq(reposicionesItems.reposicionId, id))
     .orderBy(reposicionesItems.posicion);
 
-  const anteriores = await ultimosImportes(cabecera.proveedorId);
+  const [anteriores, existencias] = await Promise.all([
+    ultimosImportes(cabecera.proveedorId),
+    leerExistencias(),
+  ]);
 
   let total = 0;
   let sinPrecio = 0;
@@ -216,6 +226,8 @@ export async function leerPedido(
       importeBultoCentavos: f.importeBulto,
       precioVentaCentavos: f.precioVenta,
       importeBultoAnteriorCentavos: anteriores.get(f.productoId) ?? null,
+      hay: existenciaDe(f.productoId, existencias.porRaiz, existencias.vinculos).hay,
+      stockMinimo: f.stockMinimo,
       ...cuentas,
     };
   });

@@ -22,6 +22,7 @@ import { abrirBase } from "./lib/base.ts";
 import {
   categorias,
   comprasItems,
+  stockAjustes,
   marcas,
   productos,
   proveedores,
@@ -909,7 +910,19 @@ async function main() {
         .from(comprasItems)
         .where(eq(comprasItems.productoId, producto.id))
         .limit(1);
-      if (usado) continue;
+
+      // Un producto contado tampoco: la base no deja (el conteo explica qué había).
+
+      const [contado] = await db
+
+        .select({ id: stockAjustes.id })
+
+        .from(stockAjustes)
+
+        .where(eq(stockAjustes.productoId, producto.id))
+
+        .limit(1);
+      if (usado || contado) continue;
 
       await db.delete(productos).where(eq(productos.id, producto.id));
       sobrantes += 1;
