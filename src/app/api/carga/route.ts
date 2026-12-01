@@ -1,70 +1,126 @@
 import { NextResponse } from "next/server";
-import {
-  agregarProducto,
-  archivarVarios,
-  editarProducto,
-  guardarCompra,
-} from "@/app/acciones";
-import { listarProveedores } from "@/lib/caja";
-import { listarStock, listarSubcategorias } from "@/lib/stock";
+import * as acciones from "@/app/acciones";
+import { buscarParecidos } from "@/lib/buscar-ean";
+import * as caja from "@/lib/caja";
+import * as compras from "@/lib/compras";
+import * as consultas from "@/lib/consultas";
+import * as finanzas from "@/lib/finanzas";
+import * as inversion from "@/lib/inversion";
+import * as pedidos from "@/lib/pedidos";
+import * as periodo from "@/lib/periodo";
+import * as reposicion from "@/lib/reposicion";
+import * as stock from "@/lib/stock";
+import * as sucursales from "@/lib/sucursales";
+import * as tienda from "@/lib/tienda";
+import * as ventas from "@/lib/ventas";
 import { cargaAutorizada, tokenDeCarga } from "@/lib/sesion";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /**
- * Carga remota: el catálogo y las compras desde fuera de la app.
+ * La API del agente: todo lo que la app sabe hacer, por HTTPS.
  *
  * Existe porque la base de producción sólo se alcanza por un túnel SSH desde
- * la compu de Agus, y la carga grande (la lista inicial, las facturas del
- * mayorista) se arma desde una sesión en la nube que no puede abrir SSH. Esto
- * le da a esa sesión una puerta por HTTPS. (Decisión de Agus, 2026-12-01.)
+ * la compu de Agus, y el agente que hace las compras y la carga trabaja desde
+ * una sesión en la nube que no puede abrir SSH. (Decisión de Agus,
+ * 2026-12-01: acceso completo, es una herramienta interna.)
  *
- * Lo que NO es, y no tiene que llegar a ser:
+ *   POST /api/carga
+ *   Authorization: Bearer <CARGA_TOKEN>
+ *   { "accion": "guardarCompra", "args": [ {...} ] }
+ *   { "accion": "leer.ventas.listarVentas", "args": [ ... ] }
+ *   { "accion": "listarAcciones" }
  *
- * - NO escribe por su cuenta. Cada acción llama a la MISMA función de
- *   `src/app/acciones.ts` que usa la pantalla, así que la regla «toda
- *   escritura pasa por acciones.ts» se sigue cumpliendo: esto es otra entrada
- *   a esa puerta, no una puerta nueva.
- * - NO borra. No hay acción de borrar ni de anular: vaciar el catálogo es
- *   archivar, igual que desde la pantalla. Un token filtrado puede ensuciar el
- *   catálogo, pero no hacer desaparecer la historia.
- * - NO toca el fiado ni las ventas. La lista de acciones es cerrada: lo que no
- *   está en ACCIONES contesta 400.
+ * Dos familias, y la diferencia importa:
  *
- * Autenticación: `Authorization: Bearer <CARGA_TOKEN>`, comparado en tiempo
- * constante. Sin la variable, el endpoint contesta 404.
+ * - ESCRITURA: cualquier función exportada de `src/app/acciones.ts`, por su
+ *   nombre. Es la misma puerta que usa la pantalla, así que la regla «toda
+ *   escritura pasa por acciones.ts» se sigue cumpliendo: esto no agrega
+ *   caminos, agrega un cliente. Una acción nueva en acciones.ts aparece acá
+ *   sola.
+ * - LECTURA: `leer.<módulo>.<función>`, de una lista explícita de consultas
+ *   que NO escriben. Es explícita a propósito: varios módulos de `src/lib`
+ *   mezclan lecturas con `buscarOCrear…` y escrituras que se saltean
+ *   acciones.ts, y esas no se exponen.
+ *
+ * Lo que sigue sin existir, porque tampoco existe en la app: borrar. Anular le
+ * pone fecha de baja a la fila y la deja ahí.
+ *
+ * Sin `CARGA_TOKEN` (o con menos de 32 caracteres) el endpoint contesta 404.
  */
 
-type Pedido = { accion?: unknown; datos?: unknown };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- cada función valida lo suyo
+type Funcion = (...args: any[]) => Promise<unknown> | unknown;
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- la forma la valida cada acción */
-const ACCIONES: Record<string, (datos: any) => Promise<unknown>> = {
-  // ── lectura ──
-  listarProductos: async () => {
-    const filas = await listarStock();
-    return filas.map((f) => ({
-      id: f.id,
-      nombre: f.nombre,
-      marca: f.marca,
-      categoria: f.categoria,
-      subcategoria: f.subcategoria,
-      costoRealCentavos: f.costoRealCentavos,
-      precioVentaCentavos: f.precioVentaCentavos,
-      ultimaCompra: f.ultimaCompra,
-    }));
-  },
-  listarSubcategorias: () => listarSubcategorias(),
-  listarProveedores: () => listarProveedores(),
-
-  // ── escritura: siempre por acciones.ts ──
-  agregarProducto: (d: { nombre: string }) => agregarProducto(String(d?.nombre ?? "")),
-  editarProducto: (d: { id: string; ficha: object }) => editarProducto(String(d?.id ?? ""), d?.ficha ?? {}),
-  archivarVarios: (d: { ids: string[] }) =>
-    archivarVarios(Array.isArray(d?.ids) ? d.ids.map(String) : []),
-  guardarCompra: (d: Parameters<typeof guardarCompra>[0]) => guardarCompra(d),
+const LECTURAS: Record<string, Funcion> = {
+  "caja.listarProveedores": caja.listarProveedores,
+  "caja.balanceDelDia": caja.balanceDelDia,
+  "caja.deudaProveedores": caja.deudaProveedores,
+  "caja.resumenDelMes": caja.resumenDelMes,
+  "caja.ventasPorDia": caja.ventasPorDia,
+  "compras.historialDeCompras": compras.historialDeCompras,
+  "compras.primeraCompra": compras.primeraCompra,
+  "compras.obtenerProveedor": compras.obtenerProveedor,
+  "compras.deudaDelProveedor": compras.deudaDelProveedor,
+  "compras.mesesConCompras": compras.mesesConCompras,
+  "consultas.listarClientes": consultas.listarClientes,
+  "consultas.obtenerCliente": consultas.obtenerCliente,
+  "consultas.listarCandidatos": consultas.listarCandidatos,
+  "consultas.listarHistorial": consultas.listarHistorial,
+  "finanzas.totalesDelPeriodo": finanzas.totalesDelPeriodo,
+  "finanzas.planillaDelPeriodo": finanzas.planillaDelPeriodo,
+  "finanzas.repartoAcumulado": finanzas.repartoAcumulado,
+  "inversion.listarSocios": inversion.listarSocios,
+  "inversion.estadoDeLaInversion": inversion.estadoDeLaInversion,
+  "inversion.totalInvertido": inversion.totalInvertido,
+  "pedidos.listarPedidos": pedidos.listarPedidos,
+  "pedidos.listarPedidosDelPeriodo": pedidos.listarPedidosDelPeriodo,
+  "pedidos.pedidosNuevos": pedidos.pedidosNuevos,
+  "periodo.hoy": periodo.hoy,
+  "periodo.leerPeriodo": periodo.leerPeriodo,
+  "periodo.leerFecha": periodo.leerFecha,
+  "periodo.resolverRango": periodo.resolverRango,
+  "reposicion.leerPedido": reposicion.leerPedido,
+  "reposicion.listarPedidos": reposicion.listarPedidos,
+  "reposicion.contarPedidosAbiertos": reposicion.contarPedidosAbiertos,
+  "stock.listarStock": stock.listarStock,
+  "stock.listarNombresDeProductos": stock.listarNombresDeProductos,
+  "stock.listarParaVender": stock.listarParaVender,
+  "stock.listarFaltantes": stock.listarFaltantes,
+  "stock.contarFaltantes": stock.contarFaltantes,
+  "stock.listarMarcas": stock.listarMarcas,
+  "stock.listarSubcategorias": stock.listarSubcategorias,
+  "stock.buscarParecidos": buscarParecidos,
+  "sucursales.listarSucursales": sucursales.listarSucursales,
+  "sucursales.obtenerSucursal": sucursales.obtenerSucursal,
+  "sucursales.obtenerVentaPendiente": sucursales.obtenerVentaPendiente,
+  "tienda.listarVidriera": tienda.listarVidriera,
+  "ventas.resumenDeVentas": ventas.resumenDeVentas,
+  "ventas.listarVentas": ventas.listarVentas,
+  "ventas.resumenDeMovimientos": ventas.resumenDeMovimientos,
+  "ventas.listarMovimientos": ventas.listarMovimientos,
+  "ventas.contarDeudores": ventas.contarDeudores,
 };
-/* eslint-enable @typescript-eslint/no-explicit-any */
+
+const ESCRITURAS: Record<string, Funcion> = Object.fromEntries(
+  Object.entries(acciones).filter(([, f]) => typeof f === "function"),
+) as Record<string, Funcion>;
+
+function buscar(nombre: string): Funcion | null {
+  if (nombre.startsWith("leer.")) {
+    const clave = nombre.slice(5);
+    return Object.hasOwn(LECTURAS, clave) ? LECTURAS[clave] : null;
+  }
+  return Object.hasOwn(ESCRITURAS, nombre) ? ESCRITURAS[nombre] : null;
+}
+
+function catalogo() {
+  return {
+    escritura: Object.keys(ESCRITURAS).sort(),
+    lectura: Object.keys(LECTURAS).map((n) => `leer.${n}`).sort(),
+  };
+}
 
 function esResultado(
   x: unknown,
@@ -72,45 +128,63 @@ function esResultado(
   return typeof x === "object" && x !== null && "ok" in x && typeof x.ok === "boolean";
 }
 
+/** Un bigint rompe JSON.stringify; las fechas salen en ISO. */
+function responder(cuerpo: unknown, status = 200) {
+  const texto = JSON.stringify(cuerpo, (_, v) =>
+    typeof v === "bigint" ? Number(v) : v,
+  );
+  return new NextResponse(texto, {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
 export async function POST(request: Request) {
   const token = tokenDeCarga();
   if (!token) return new NextResponse(null, { status: 404 });
 
   if (!cargaAutorizada(request.headers.get("authorization"), token)) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    return responder({ error: "No autorizado" }, 401);
   }
 
-  let pedido: Pedido;
+  let pedido: { accion?: unknown; args?: unknown };
   try {
-    pedido = (await request.json()) as Pedido;
+    pedido = await request.json();
   } catch {
-    return NextResponse.json({ error: "El cuerpo no es JSON" }, { status: 400 });
+    return responder({ error: "El cuerpo no es JSON" }, 400);
   }
 
   const nombre = typeof pedido.accion === "string" ? pedido.accion : "";
-  const accion = Object.hasOwn(ACCIONES, nombre) ? ACCIONES[nombre] : null;
-  if (!accion) {
-    return NextResponse.json(
-      { error: `Acción desconocida. Las que hay: ${Object.keys(ACCIONES).join(", ")}` },
-      { status: 400 },
+  if (nombre === "listarAcciones") return responder({ ok: true, resultado: catalogo() });
+
+  const funcion = buscar(nombre);
+  if (!funcion) {
+    return responder(
+      { error: `Acción desconocida: «${nombre}». Pedí «listarAcciones» para ver las que hay.` },
+      400,
     );
   }
 
+  const args = pedido.args === undefined ? [] : pedido.args;
+  if (!Array.isArray(args)) {
+    return responder({ error: "«args» tiene que ser una lista: los argumentos en orden" }, 400);
+  }
+
   try {
-    const resultado = await accion(pedido.datos);
-    // Las acciones de acciones.ts no tiran: devuelven { ok: false, error }.
-    // Acá eso tiene que salir como error HTTP, no como un 200 que dice "falló".
+    const resultado = await funcion(...args);
+    // Las acciones no tiran: devuelven { ok: false, error }. Acá eso sale como
+    // error HTTP, no como un 200 que dice "falló" adentro.
     if (esResultado(resultado)) {
       return resultado.ok
-        ? NextResponse.json({ ok: true, resultado: resultado.datos })
-        : NextResponse.json({ error: resultado.error }, { status: 422 });
+        ? responder({ ok: true, resultado: resultado.datos })
+        : responder({ error: resultado.error }, 422);
     }
-    return NextResponse.json({ ok: true, resultado });
+    return responder({ ok: true, resultado: resultado ?? null });
   } catch (error) {
     console.error(`[carga] ${nombre}:`, error);
-    return NextResponse.json(
+    return responder(
       { error: error instanceof Error ? error.message : "Algo salió mal" },
-      { status: 500 },
+      500,
     );
   }
 }
