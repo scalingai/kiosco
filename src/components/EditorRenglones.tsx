@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import {
   contenidoTotal,
   costoConIva,
@@ -77,6 +78,83 @@ export default function EditorRenglones({
   function sacar(indice: number) {
     const quedan = renglones.filter((_, n) => n !== indice);
     onCambio(quedan.length ? quedan : [renglonVacio()]);
+  }
+
+  /*
+   * El teclado. Una factura de treinta renglones se carga con Enter, no con
+   * el dedo: Enter pasa al próximo campo que importa (producto → bultos →
+   * trae → precio → venta) y desde la venta abre el renglón siguiente con el
+   * foco en el producto.
+   *
+   * Sin esto, Enter MANDABA LA COMPRA ENTERA: en el teclado numérico del
+   * celular la tecla de abajo a la derecha es "Ir", y se tocaba buscando pasar
+   * al campo de al lado. La compra salía con la mitad de los renglones.
+   *
+   * El descuento, el multiplicador y el "por bulto / total" quedan fuera del
+   * recorrido a propósito: se usan en un renglón de cada diez y pasar por
+   * ellos en los otros nueve es tocar Enter de más. Se llega con Tab o tocando.
+   */
+  const raiz = useRef<HTMLDivElement>(null);
+  const focoPendiente = useRef<{ indice: number; enTabla: boolean } | null>(
+    null,
+  );
+
+  // Después de agregar un renglón, el foco va a su producto. Tiene que ser
+  // después del render: antes el input todavía no existe.
+  useEffect(() => {
+    const pendiente = focoPendiente.current;
+    if (!pendiente || !raiz.current) return;
+    focoPendiente.current = null;
+    enfocarRenglon(pendiente.indice, pendiente.enTabla);
+  });
+
+  /** La tabla y las tarjetas están las dos en el DOM; se enfoca la que se ve. */
+  function enfocarRenglon(indice: number, enTabla: boolean) {
+    const fila = raiz.current?.querySelector<HTMLElement>(
+      `${enTabla ? "tr" : "li"}[data-renglon="${indice}"]`,
+    );
+    fila?.querySelector<HTMLInputElement>("input")?.focus();
+  }
+
+  function agregarRenglon(enTabla: boolean) {
+    focoPendiente.current = { indice: renglones.length, enTabla };
+    onCambio([...renglones, renglonVacio()]);
+  }
+
+  function alTeclear(evento: React.KeyboardEvent<HTMLDivElement>) {
+    // El selector de producto usa el Enter para elegir de su lista: si ya lo
+    // atendió, no es nuestro.
+    if (evento.key !== "Enter" || evento.defaultPrevented) return;
+    const campo = evento.target as HTMLElement;
+    if (campo.tagName !== "INPUT") return;
+    const fila = campo.closest<HTMLElement>("[data-renglon]");
+    if (!fila) return;
+    evento.preventDefault();
+
+    const pasos = [
+      ...fila.querySelectorAll<HTMLInputElement>("input[data-paso]"),
+    ];
+    const siguiente = pasos.find(
+      (p) =>
+        campo.compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    if (siguiente) {
+      siguiente.focus();
+      siguiente.select();
+      return;
+    }
+
+    const indice = Number(fila.dataset.renglon);
+    const enTabla = fila.tagName === "TR";
+    if (indice + 1 < renglones.length) {
+      enfocarRenglon(indice + 1, enTabla);
+      return;
+    }
+    // En el último renglón vacío, Enter no agrega otro vacío más: la factura
+    // se terminó, y apilar renglones en blanco no ayuda a nadie.
+    const actual = renglones[indice];
+    if (!actual.descripcion.trim() && !actual.importe.trim()) return;
+    agregarRenglon(enTabla);
   }
 
   /*
@@ -178,10 +256,6 @@ export default function EditorRenglones({
   }
 
   const cargados = renglonesCargados(renglones);
-  const suma = cargados.reduce(
-    (total, r) => total + (cuentas(r).netoCentavos ?? 0),
-    0,
-  );
   const sinImporte = cargados.filter((r) => !r.importe.trim()).length;
 
   /*
@@ -268,6 +342,8 @@ export default function EditorRenglones({
       value={renglones[i].precioVenta}
       inputMode="decimal"
       aria-label="A cuánto lo vendés"
+      data-paso
+      enterKeyHint="next"
       /*
        * Primero lo que sugiere el costo de HOY, y si todavía no cargaste el
        * importe, lo que ese producto vale hoy en la góndola. Un "—" no dice
@@ -309,11 +385,60 @@ export default function EditorRenglones({
     );
   };
 
+  /**
+   * Debajo del precio de venta: qué va a pasar con lo que hay escrito.
+   *
+   * El campo vacío muestra el sugerido como placeholder, y un placeholder se
+   * confunde con un valor: parecía que el precio ya estaba puesto y no lo
+   * estaba. Ahora lo dice —"queda en $X" o "sin precio"— y el sugerido se
+   * pone con un toque en vez de tipearlo.
+   */
+  const ayudaPrecio = (i: number, c: Cuentas) => {
+    if (renglones[i].precioVenta.trim()) return avisoDeCambio(i, c);
+    const usarSugerido =
+      c.sugerido != null && c.sugerido !== c.precioAnterior ? (
+        <button
+          type="button"
+          onClick={() =>
+            editar(i, { precioVenta: String(centavosAPesos(c.sugerido!)) })
+          }
+          className="text-acento underline underline-offset-2"
+        >
+          usar {formatearCentavos(c.sugerido)}
+        </button>
+      ) : null;
+    return (
+      <span className="mt-0.5 flex flex-wrap justify-end gap-x-2 text-right text-[0.7rem] text-tinta-suave">
+        <span>
+          {c.precioAnterior != null
+            ? `queda en ${formatearCentavos(c.precioAnterior)}`
+            : renglones[i].descripcion.trim()
+              ? "sin precio"
+              : null}
+        </span>
+        {usarSugerido}
+      </span>
+    );
+  };
+
+  /** Un campo con su nombre arriba, chiquito: para las tarjetas del celular. */
+  const rotulo = (texto: string, campo: React.ReactNode) => (
+    <label className="block min-w-0">
+      <span className="mb-0.5 block truncate text-[0.65rem] text-tinta-suave">
+        {texto}
+      </span>
+      {campo}
+    </label>
+  );
+
   const campoBultos = (i: number) => (
     <input
       value={renglones[i].cantidad}
       inputMode="numeric"
       aria-label="Cuántos bultos"
+      data-paso
+      enterKeyHint="next"
+      onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => editar(i, { cantidad: e.target.value })}
       className={CAMPO + " cifra w-full text-center"}
     />
@@ -324,6 +449,9 @@ export default function EditorRenglones({
       value={renglones[i].unidadesPorBulto}
       inputMode="numeric"
       aria-label="Cuánto trae cada bulto"
+      data-paso
+      enterKeyHint="next"
+      onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => editar(i, { unidadesPorBulto: e.target.value })}
       className={CAMPO + " cifra w-full text-center"}
     />
@@ -355,6 +483,8 @@ export default function EditorRenglones({
       inputMode="decimal"
       placeholder={renglones[i].modo === "bulto" ? "precio" : "total"}
       aria-label="Importe del renglón"
+      data-paso
+      enterKeyHint="next"
       onChange={(e) => editar(i, { importe: e.target.value })}
       className={CAMPO + " cifra w-full text-right"}
     />
@@ -406,17 +536,7 @@ export default function EditorRenglones({
   const encabezado = "px-1 pb-1 text-left text-xs font-normal text-tinta-suave";
 
   return (
-    <div>
-      {/* Sin rótulo: los encabezados de la tabla ya dicen qué es cada cosa, y
-          "Qué trajo" encima de una columna que dice "Producto" era ruido. */}
-      <div className="flex items-baseline justify-end">
-        {cargados.length > 0 && (
-          <span className="cifra text-xs text-tinta-suave">
-            {suma > 0 ? "suman " + formatearCentavos(suma) : "sin importes"}
-          </span>
-        )}
-      </div>
-
+    <div ref={raiz} onKeyDown={alTeclear}>
       {/* ── Pantalla grande: la factura tal como está escrita ── */}
       <table className="mt-1 hidden w-full border-collapse sm:table">
         <thead>
@@ -424,13 +544,18 @@ export default function EditorRenglones({
             <th className={encabezado}>Producto</th>
             <th className={encabezado + " w-14 text-center"}>Bultos</th>
             <th className={encabezado + " w-16 text-center"}>Trae</th>
-            <th className={encabezado + " w-24"}>Precio</th>
+            <th className={encabezado + " w-28"}>Precio</th>
             <th className={encabezado + " w-24 text-right"}>Importe</th>
             <th className={encabezado + " w-20 text-right"}>Desc.</th>
             <th className={encabezado + " w-24 text-right"}>
               {enBlanco ? "Costo c/IVA" : "Costo"}
             </th>
-            <th className={encabezado + " w-14 text-center"}>×</th>
+            <th
+              className={encabezado + " w-14 text-center"}
+              title="Por cuánto se multiplica el costo para sugerir el precio"
+            >
+              Mult.
+            </th>
             <th className={encabezado + " w-28 text-right"}>Venta</th>
             <th className="w-8" />
           </tr>
@@ -440,7 +565,7 @@ export default function EditorRenglones({
             const c = cuentas(renglon);
             const nuevo = esNuevo(renglon.descripcion);
             return (
-              <tr key={i} className="align-top">
+              <tr key={i} data-renglon={i} className="align-top">
                 <td className="p-1">
                   {campoProducto(i)}
                   {nuevo && (
@@ -472,7 +597,7 @@ export default function EditorRenglones({
                 </td>
                 <td className="p-1">
                   {campoPrecioVenta(i, c)}
-                  {avisoDeCambio(i, c)}
+                  {ayudaPrecio(i, c)}
                 </td>
                 <td className="p-1 text-right">
                   {botonSacar(i)}
@@ -488,9 +613,11 @@ export default function EditorRenglones({
         {renglones.map((renglon, i) => {
           const c = cuentas(renglon);
           const nuevo = esNuevo(renglon.descripcion);
+          const porBulto = (Number(renglon.unidadesPorBulto) || 1) > 1;
           return (
             <li
               key={i}
+              data-renglon={i}
               className="rounded-xl border border-linea bg-tarjeta px-2.5 py-2"
             >
               <div className="flex items-start gap-2">
@@ -508,61 +635,85 @@ export default function EditorRenglones({
                 </span>
               </div>
 
-              {/* En 375px los cinco campos en una fila no entran y el importe
-                  se sale de la pantalla. Va en su propio renglón. */}
-              <div className="mt-2 flex items-center gap-1.5">
-                <span className="w-12 shrink-0">{campoBultos(i)}</span>
-                <span className="shrink-0 text-xs text-tinta-suave">×</span>
-                <span className="w-16 shrink-0">{campoPorBulto(i)}</span>
-                <span className="min-w-0 flex-1">{campoModo(i)}</span>
+              {/*
+                Cada campo con su rótulo. En la tarjeta no hay encabezado de
+                columna arriba, y sin rótulo un "1" y otro "1" uno al lado del
+                otro no dicen cuál es el bulto y cuál lo que trae.
+              */}
+              <div className="mt-2 grid grid-cols-[3.5rem_auto_4rem_minmax(0,1fr)] items-end gap-x-1.5">
+                {rotulo("Bultos", campoBultos(i))}
+                <span className="pb-2.5 text-xs text-tinta-suave">×</span>
+                {rotulo("Trae c/u", campoPorBulto(i))}
+                {rotulo("El precio es", campoModo(i))}
               </div>
 
-              <div className="mt-1.5 flex items-start gap-1.5">
-                <span className="min-w-0 flex-1">{campoImporte(i)}</span>
-                <span className="w-24 shrink-0">{campoDescuento(i)}</span>
+              <div className="mt-1.5 grid grid-cols-[minmax(0,1fr)_6rem] items-start gap-x-1.5">
+                {rotulo(
+                  renglon.modo === "total"
+                    ? "Total del renglón"
+                    : porBulto
+                      ? "Precio del bulto"
+                      : "Precio de la unidad",
+                  campoImporte(i),
+                )}
+                {rotulo("Descuento", campoDescuento(i))}
               </div>
+
+              {/* La cuenta que importa, grande: lo que sale UNA unidad. */}
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 rounded-lg bg-papel-hondo px-2 py-1.5 text-xs text-tinta-suave">
+                {c.costo && c.real != null ? (
+                  <>
+                    <span>Cada una sale</span>
+                    <span className="cifra text-sm font-medium text-tinta">
+                      {formatearCentavos(c.real)}
+                    </span>
+                    <span>
+                      {enBlanco
+                        ? `con IVA (factura ${formatearCentavos(c.costo.centavos)})`
+                        : "en negro, sin IVA"}
+                    </span>
+                    <span className="basis-full">
+                      {formatearContenido(c.total, "un")}
+                      {renglon.modo === "bulto" &&
+                        c.importeCentavos != null &&
+                        (Number(renglon.cantidad) || 1) > 1 && (
+                          <>
+                            {" · renglón "}
+                            <span className="cifra">
+                              {formatearCentavos(c.importeCentavos)}
+                            </span>
+                          </>
+                        )}
+                      {c.descuentoCentavos != null && c.netoCentavos != null && (
+                        <>
+                          {" · con descuento "}
+                          <span className="cifra text-pago">
+                            {formatearCentavos(c.netoCentavos)}
+                          </span>
+                        </>
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    {formatearContenido(c.total, "un")} · poné el precio y te
+                    digo a cuánto sale cada una
+                  </span>
+                )}
+              </p>
 
               {/* El precio se decide con la mercadería en la mano, así que en
                   el celular también tiene que estar acá y no en otra pantalla. */}
-              <div className="mt-1.5 flex items-center gap-1.5">
-                <span className="shrink-0 text-xs text-tinta-suave">×</span>
-                <span className="w-16 shrink-0">{campoMultiplicador(i, c)}</span>
-                <span className="shrink-0 text-xs text-tinta-suave">vendo a</span>
-                <span className="min-w-0 flex-1">{campoPrecioVenta(i, c)}</span>
+              <div className="mt-1.5 grid grid-cols-[4rem_minmax(0,1fr)] items-start gap-x-1.5">
+                {rotulo("Mult.", campoMultiplicador(i, c))}
+                {rotulo(
+                  "Lo vendo a",
+                  <>
+                    {campoPrecioVenta(i, c)}
+                    {ayudaPrecio(i, c)}
+                  </>,
+                )}
               </div>
-              {avisoDeCambio(i, c)}
-
-              <p className="mt-1.5 text-xs text-tinta-suave">
-                {formatearContenido(c.total, "un")}
-                {c.costo && renglon.modo === "bulto" && c.importeCentavos != null && (Number(renglon.cantidad) || 1) > 1 && (
-                  <>
-                    {" · total "}
-                    <span className="cifra">
-                      {formatearCentavos(c.importeCentavos)}
-                    </span>
-                  </>
-                )}
-                {c.costo ? (
-                  <>
-                    {" · factura "}
-                    <span className="cifra">
-                      {formatearCentavos(c.costo.centavos)}
-                    </span>{" "}
-                    {c.costo.porCada}
-                  </>
-                ) : (
-                  " · poné el importe y te digo a cuánto sale"
-                )}
-              </p>
-              {enBlanco && c.real != null && c.costo && (
-                <p className="text-xs text-tinta-suave">
-                  {"con IVA "}
-                  <span className="cifra text-tinta">
-                    {formatearCentavos(c.real)}
-                  </span>{" "}
-                  {c.costo.porCada}
-                </p>
-              )}
             </li>
           );
         })}
@@ -573,7 +724,9 @@ export default function EditorRenglones({
           y con una caja en la otra mano. */}
       <button
         type="button"
-        onClick={() => onCambio([...renglones, renglonVacio()])}
+        onClick={() =>
+          agregarRenglon(window.matchMedia("(min-width: 640px)").matches)
+        }
         className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-linea bg-white px-3.5 py-2 text-sm text-acento transition-colors hover:border-acento hover:bg-papel-hondo"
       >
         <span aria-hidden className="text-base leading-none">

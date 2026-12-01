@@ -474,6 +474,9 @@ export default function AccionesFlotantes({
 
       <Hoja
         abierta={compraAbierta}
+        /* Ancha: adentro hay una factura con nueve columnas. En la angosta el
+           producto quedaba en 50px y se leía "proc". */
+        ancha
         titulo="Nueva compra"
         onCerrar={cerrarCompra}
       >
