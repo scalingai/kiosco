@@ -336,6 +336,49 @@ export async function crearProducto(nombre: string) {
   return producto;
 }
 
+/**
+ * El alta a mano desde Stock. A diferencia de `crearProducto`, dice si el
+ * nombre ya existía: ahí devolver el existente en silencio hacía que "Agregar"
+ * pareciera andar y no pasara nada.
+ *
+ * Si existía ARCHIVADO, lo devuelve a la lista: darlo de alta otra vez es
+ * decir que se vende de nuevo, y su historial de compras sigue sirviendo.
+ */
+export async function darDeAltaProducto(nombre: string): Promise<{
+  producto: { id: string; nombre: string };
+  yaEstaba: boolean;
+  desarchivado: boolean;
+}> {
+  const limpio = nombre.trim();
+  const normalizado = normalizarNombre(limpio);
+  if (!normalizado) throw new Error("Poné el nombre del producto.");
+  const db = await getDb();
+
+  const [existente] = await db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      archivadoEn: productos.archivadoEn,
+    })
+    .from(productos)
+    .where(eq(productos.nombreNormalizado, normalizado))
+    .limit(1);
+
+  if (existente) {
+    if (existente.archivadoEn == null) {
+      return { producto: existente, yaEstaba: true, desarchivado: false };
+    }
+    await db
+      .update(productos)
+      .set({ archivadoEn: null })
+      .where(eq(productos.id, existente.id));
+    return { producto: existente, yaEstaba: false, desarchivado: true };
+  }
+
+  const producto = await crearProducto(limpio);
+  return { producto, yaEstaba: false, desarchivado: false };
+}
+
 /** Sacarlo de la lista sin borrar el historial de compras que lo menciona. */
 export async function archivarProducto(id: string) {
   if (!UUID.test(id)) return null;

@@ -25,9 +25,11 @@ import {
   archivarProducto,
   archivarProductos,
   crearProducto,
+  darDeAltaProducto,
   marcarFalta,
   type FichaProducto,
 } from "@/lib/stock";
+import { codigoValido } from "@/lib/codigos";
 import {
   buscarParecidos,
   identificarEan,
@@ -225,13 +227,59 @@ export async function marcarQueFalta(
   }
 }
 
-export async function agregarProducto(
+/**
+ * El alta completa desde Stock: nombre y, si se sabe, precio, rubro, código,
+ * marca y tamaño, en un solo paso. Antes era sólo el nombre y después había
+ * que buscarlo en la lista y abrir la ficha para ponerle precio.
+ *
+ * Lo que se puede validar sin la base se valida ANTES de crear: un código que
+ * no cierra no tiene que dejar un producto a medio cargar.
+ */
+export async function altaDeProducto(
   nombre: string,
-): Promise<Resultado<{ id: string }>> {
+  ficha: Omit<FichaProducto, "nombre">,
+): Promise<Resultado<{ id: string; nombre: string; desarchivado: boolean }>> {
   try {
-    const producto = await crearProducto(nombre);
+    if (ficha.codigoBarras && !codigoValido(ficha.codigoBarras)) {
+      return {
+        ok: false,
+        error: "Ese código de barras no cierra: revisá los números.",
+      };
+    }
+    if (ficha.precioVentaCentavos != null && ficha.precioVentaCentavos <= 0) {
+      return { ok: false, error: "El precio tiene que ser mayor a cero." };
+    }
+
+    const alta = await darDeAltaProducto(nombre);
+    if (alta.yaEstaba) {
+      return {
+        ok: false,
+        error: `Ya está en Stock como «${alta.producto.nombre}».`,
+      };
+    }
+
+    const conDatos = Object.values(ficha).some((v) => v != null && v !== "");
+    if (conDatos) {
+      try {
+        await actualizarProducto(alta.producto.id, ficha);
+      } catch (error) {
+        revalidatePath("/", "layout");
+        return {
+          ok: false,
+          error: `Se creó «${alta.producto.nombre}», pero no se pudieron guardar los datos: ${mensaje(error)}`,
+        };
+      }
+    }
+
     revalidatePath("/", "layout");
-    return { ok: true, datos: { id: producto.id } };
+    return {
+      ok: true,
+      datos: {
+        id: alta.producto.id,
+        nombre: alta.producto.nombre,
+        desarchivado: alta.desarchivado,
+      },
+    };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

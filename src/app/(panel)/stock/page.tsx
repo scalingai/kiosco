@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import CabeceraStock, { rangoDeLaUrl } from "@/components/CabeceraStock";
 import Foto from "@/components/Foto";
-import { FormProducto } from "@/components/AccionesStock";
+import AltaProducto from "@/components/AltaProducto";
 import SeleccionStock from "@/components/SeleccionStock";
 import TablaStock from "@/components/TablaStock";
 import Tira from "@/components/Tira";
@@ -144,9 +144,15 @@ export default async function Stock({ searchParams }: PageProps<"/stock">) {
           base="/stock"
           pedidosAbiertos={pedidosAbiertos}
         >
-          <div className="w-64">
-            <FormProducto />
-          </div>
+          <AltaProducto
+            existentes={filas.map((f) => ({
+              id: f.id,
+              nombre: f.nombre,
+              precioVentaCentavos: f.precioVentaCentavos,
+            }))}
+            categorias={categorias}
+            marcas={marcas}
+          />
         </CabeceraStock>
 
         <Tira
