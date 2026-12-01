@@ -58,12 +58,14 @@ export default async function PanelLayout({
       const locales = await listarSucursales();
       const conQr = locales.find((l) => l.conectada && l.qrImagen);
       // El alias para transferencias es UNO para la caja y es de la cuenta de
-      // Mercado Pago: va en el entorno y no en la base porque no cambia nunca.
+      // Mercado Pago conectada: si fuera de otra cuenta, la app no vería las
+      // transferencias. No es secreto, así que tiene su valor acá; la variable
+      // de entorno queda para cambiarlo sin tocar el código.
       sucursalConQr = conQr
         ? {
             id: conQr.id,
             nombre: conQr.nombre,
-            alias: process.env.ALIAS_TRANSFERENCIA?.trim() || null,
+            alias: process.env.ALIAS_TRANSFERENCIA?.trim() || "elosito.kiosco",
           }
         : null;
     } catch {
