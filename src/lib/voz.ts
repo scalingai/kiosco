@@ -25,15 +25,26 @@ function cliente() {
   return new Groq({ apiKey });
 }
 
-export async function transcribir(audio: File): Promise<string> {
+/** El vocabulario del mostrador: sin esto Whisper escribe "Luca" como nombre. */
+export const VOCABULARIO_FIADO =
+  "Anotaciones de fiado de un kiosco argentino. Nombres de clientes, montos en pesos, productos como gaseosa, cigarrillos, alfajor, pan, yerba, cerveza.";
+
+/** Lo que se le dicta al asistente: pedidos del negocio, marcas y proveedores. */
+export const VOCABULARIO_ASISTENTE =
+  "Pedidos al asistente de un maxikiosco argentino: compras a Maxiconsumo, MDB y distribuidoras, precios en pesos, " +
+  "productos y marcas como Coca-Cola, Manaos, Speed, Marlboro, Philip Morris, Red Point, Mogul, Misky, Pitusas, " +
+  "Guaymallén, Fantoche, Saladix, Krachitos, Taragüí, fraccionados, código de barras.";
+
+export async function transcribir(
+  audio: File,
+  vocabulario: string = VOCABULARIO_FIADO,
+): Promise<string> {
   const respuesta = await cliente().audio.transcriptions.create({
     file: audio,
     model: MODELO_AUDIO,
     language: "es",
     temperature: 0,
-    // El vocabulario del mostrador: sin esto Whisper escribe "Luca" como nombre.
-    prompt:
-      "Anotaciones de fiado de un kiosco argentino. Nombres de clientes, montos en pesos, productos como gaseosa, cigarrillos, alfajor, pan, yerba, cerveza.",
+    prompt: vocabulario,
   });
   return respuesta.text.trim();
 }

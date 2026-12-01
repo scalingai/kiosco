@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { escribirAlAsistente, frenarElAsistente } from "@/app/acciones";
 import Markdown from "@/components/asistente/Markdown";
+import { useDictado } from "@/components/asistente/useDictado";
 import {
   armarCharla,
   botonesFinales,
@@ -257,6 +258,11 @@ export default function Chat({ configurado }: { configurado: boolean }) {
   const camaraRef = useRef<HTMLInputElement>(null);
   const galeriaRef = useRef<HTMLInputElement>(null);
   const pegado = useRef(true);
+
+  const dictado = useDictado(
+    useCallback((t: string) => setTexto((previo) => (previo.trim() ? `${previo.trimEnd()} ${t}` : t)), []),
+    useCallback((e: string) => setError(e), []),
+  );
 
   const charla = useMemo(() => armarCharla(eventos), [eventos]);
   const ultimo = charla[charla.length - 1];
@@ -552,7 +558,7 @@ export default function Chat({ configurado }: { configurado: boolean }) {
       {configurado && (
         <div className="sticky bottom-0 z-20 -mx-4 border-t border-linea/70 bg-papel/95 px-4 pb-3 pt-3 backdrop-blur sm:-mx-6 sm:px-6">
           {botones.length > 0 && (
-            <div className="mb-2.5 flex flex-wrap gap-2 pr-14 escritorio:pr-0">
+            <div className="mb-2.5 flex flex-wrap gap-2">
               {botones.map((b) => (
                 <button
                   key={b.texto}
@@ -577,7 +583,7 @@ export default function Chat({ configurado }: { configurado: boolean }) {
             </p>
           )}
 
-          <div className="mr-14 rounded-3xl border border-linea-fuerte bg-tarjeta shadow-lg focus-within:border-acento escritorio:mr-0">
+          <div className="rounded-3xl border border-linea-fuerte bg-tarjeta shadow-lg focus-within:border-acento">
             {fotos.length > 0 && (
               <div className="flex gap-2 overflow-x-auto px-3 pt-3">
                 {fotos.map((f) => (
@@ -628,25 +634,53 @@ export default function Chat({ configurado }: { configurado: boolean }) {
                 onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={alTeclear}
                 rows={1}
-                placeholder={fotos.length ? "Contale qué es (opcional)" : "Escribile al asistente…"}
+                placeholder={dictado.estado === "grabando" ? "Te escucho…" : fotos.length ? "Contale qué es (opcional)" : "Escribile o dictale…"}
                 aria-label="Mensaje para el asistente"
                 className="max-h-44 min-h-10 flex-1 resize-none bg-transparent px-2 py-2.5 text-[0.95rem] text-tinta outline-none placeholder:text-tinta-suave/70"
               />
-              <button
-                type="button"
-                onClick={() => void enviar()}
-                disabled={(!texto.trim() && !fotos.length) || Boolean(pendiente)}
-                aria-label="Mandar"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-acento text-white shadow-sm transition-all hover:bg-marca active:scale-95 disabled:bg-linea-fuerte disabled:shadow-none"
-              >
-                {pendiente ? (
+              {dictado.estado === "grabando" ? (
+                <button
+                  type="button"
+                  onClick={dictado.parar}
+                  aria-label="Terminar de dictar"
+                  className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-deuda px-3.5 text-sm text-white shadow-sm"
+                >
+                  <span className="grabando block h-2.5 w-2.5 rounded-sm bg-white" aria-hidden="true" />
+                  <span className="cifra">{Math.floor(dictado.segundos / 60)}:{String(dictado.segundos % 60).padStart(2, "0")}</span>
+                </button>
+              ) : dictado.estado === "escribiendo" ? (
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-papel-hondo text-tinta-suave" aria-label="Pasando a texto">
                   <Girando className="h-4 w-4" />
-                ) : (
-                  <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                    <path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" strokeLinecap="round" strokeLinejoin="round" />
+                </span>
+              ) : !texto.trim() && !fotos.length && !pendiente ? (
+                <button
+                  type="button"
+                  onClick={() => void dictado.arrancar()}
+                  aria-label="Dictar"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-acento text-white shadow-sm transition-all hover:bg-marca active:scale-95"
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+                    <rect x="9" y="2.5" width="6" height="11" rx="3" />
+                    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
                   </svg>
-                )}
-              </button>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void enviar()}
+                  disabled={(!texto.trim() && !fotos.length) || Boolean(pendiente)}
+                  aria-label="Mandar"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-acento text-white shadow-sm transition-all hover:bg-marca active:scale-95 disabled:bg-linea-fuerte disabled:shadow-none"
+                >
+                  {pendiente ? (
+                    <Girando className="h-4 w-4" />
+                  ) : (
+                    <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                      <path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </button>
+              )}
             </div>
           </div>
         </div>
