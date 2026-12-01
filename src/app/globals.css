@@ -187,3 +187,36 @@
 .grabando {
   animation: pulso-grabando 1.1s ease-in-out infinite;
 }
+
+/* La lava del globito del asistente: las mismas animaciones que el de AppGenda
+   (naviacloud globals.css, lava-1..4), para que la burbuja se mueva igual. */
+@keyframes lava-1 {
+  0%   { transform: translate(0%, 0%) scale(1); }
+  25%  { transform: translate(30%, 40%) scale(1.15); }
+  50%  { transform: translate(10%, 80%) scale(0.9); }
+  75%  { transform: translate(-20%, 50%) scale(1.1); }
+  100% { transform: translate(0%, 0%) scale(1); }
+}
+@keyframes lava-2 {
+  0%   { transform: translate(0%, 0%) scale(1.1); }
+  25%  { transform: translate(-25%, 30%) scale(0.85); }
+  50%  { transform: translate(20%, 60%) scale(1.2); }
+  75%  { transform: translate(35%, 20%) scale(0.95); }
+  100% { transform: translate(0%, 0%) scale(1.1); }
+}
+@keyframes lava-3 {
+  0%   { transform: translate(0%, 0%) scale(0.95); }
+  33%  { transform: translate(20%, -30%) scale(1.2); }
+  66%  { transform: translate(-15%, 40%) scale(0.85); }
+  100% { transform: translate(0%, 0%) scale(0.95); }
+}
+@keyframes lava-4 {
+  0%   { transform: translate(0%, 0%) scale(1); }
+  20%  { transform: translate(-30%, 50%) scale(1.1); }
+  60%  { transform: translate(25%, 20%) scale(0.9); }
+  100% { transform: translate(0%, 0%) scale(1); }
+}
+.lava-blob-1 { animation: lava-1 18s ease-in-out infinite; }
+.lava-blob-2 { animation: lava-2 22s ease-in-out infinite; }
+.lava-blob-3 { animation: lava-3 26s ease-in-out infinite; }
+.lava-blob-4 { animation: lava-4 20s ease-in-out infinite; }

@@ -1,5 +1,6 @@
 import AccionesFlotantes from "@/components/AccionesFlotantes";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
+import { asistenteConfigurado } from "@/lib/asistente";
 import FondoMarca from "@/components/Lava";
 import RegistrarSW from "@/components/RegistrarSW";
 import { listarProveedores } from "@/lib/caja";
@@ -126,7 +127,7 @@ export default async function PanelLayout({
         proveedores={proveedores}
         sucursalConQr={sucursalConQr}
       />
-      {haySesionAbierta && <BurbujaAsistente />}
+      {haySesionAbierta && <BurbujaAsistente configurado={asistenteConfigurado()} />}
       <RegistrarSW />
     </>
   );

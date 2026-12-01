@@ -288,7 +288,18 @@ function Icono({ cual }: { cual: string }) {
 
 /* ── El chat ────────────────────────────────────────────────────────────── */
 
-export default function Chat({ configurado }: { configurado: boolean }) {
+export default function Chat({
+  configurado,
+  onCerrar,
+  grande,
+  onGrande,
+}: {
+  configurado: boolean;
+  onCerrar?: () => void;
+  /** en la compu: el panel ocupa todo el alto y hasta 960 px de ancho */
+  grande?: boolean;
+  onGrande?: () => void;
+}) {
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [conexion, setConexion] = useState<Conexion>("conectando");
   const [trabajandoRemoto, setTrabajandoRemoto] = useState(false);
@@ -416,17 +427,16 @@ export default function Chat({ configurado }: { configurado: boolean }) {
     };
   }, [configurado, seguir]);
 
-  // Si estás abajo de todo, la charla te sigue; si subiste a leer, no te mueve.
+  // Un solo scroll, el de la charla (Agus, 01/12: «hay como un doble scroll»). Si estás abajo
+  // de todo, la charla te sigue; si subiste a leer, no te mueve.
+  const listaRef = useRef<HTMLDivElement>(null);
+  function alScrollear() {
+    const l = listaRef.current;
+    if (l) pegado.current = l.scrollHeight - l.scrollTop - l.clientHeight < 120;
+  }
   useEffect(() => {
-    const alScrollear = () => {
-      pegado.current = window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
-    };
-    window.addEventListener("scroll", alScrollear, { passive: true });
-    return () => window.removeEventListener("scroll", alScrollear);
-  }, []);
-  useEffect(() => {
-    // Al fondo de la PÁGINA, no del último mensaje: la caja de escribir es sticky y taparía el final.
-    if (pegado.current) window.scrollTo({ top: document.documentElement.scrollHeight });
+    const l = listaRef.current;
+    if (l && pegado.current) l.scrollTop = l.scrollHeight;
   }, [charla, pendiente, botones.length]);
 
   // La caja de texto crece con lo que escribís (hasta un tope).
@@ -518,9 +528,9 @@ export default function Chat({ configurado }: { configurado: boolean }) {
   const vacio = configurado && conexion !== "conectando" && !charla.length && !pendiente;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
-      {/* Cabecera: quién es y cómo está */}
-      <div className="sticky top-14 z-20 -mx-4 mb-4 flex items-center gap-3 border-b border-linea bg-papel/95 px-4 py-3 backdrop-blur escritorio:top-0 sm:-mx-6 sm:px-6">
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Cabecera: quién es, cómo está y cerrar */}
+      <div className="flex shrink-0 items-center gap-3 border-b border-linea bg-tarjeta/90 px-4 py-2.5 backdrop-blur">
         <Avatar />
         <div className="min-w-0 flex-1">
           <h1 className="text-base leading-tight text-tinta">Asistente</h1>
@@ -539,8 +549,34 @@ export default function Chat({ configurado }: { configurado: boolean }) {
             {estadoTexto}
           </p>
         </div>
+        {onGrande && (
+          <button
+            type="button"
+            onClick={onGrande}
+            aria-label={grande ? "Achicar" : "Agrandar"}
+            className="hidden h-9 w-9 items-center justify-center rounded-xl text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta escritorio:flex"
+          >
+            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {grande ? <path d="M14 10l6-6M20 10h-6V4M10 14l-6 6M4 14h6v6" /> : <path d="M20 4l-6 6M14 4h6v6M4 20l6-6M10 20H4v-6" />}
+            </svg>
+          </button>
+        )}
+        {onCerrar && (
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar el asistente"
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
       </div>
 
+      <div ref={listaRef} onScroll={alScrollear} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="mx-auto w-full max-w-3xl px-4 pt-4">
       {!configurado && (
         <div className="rounded-2xl border border-linea bg-tarjeta p-6 text-sm text-tinta-suave">
           <p className="font-medium text-tinta">El asistente todavía no está conectado.</p>
@@ -615,10 +651,12 @@ export default function Chat({ configurado }: { configurado: boolean }) {
         )}
         <div ref={finRef} />
       </div>
+      </div>
+      </div>
 
       {/* Abajo: los botones del siguiente paso y la caja para escribir */}
       {configurado && (
-        <div className="sticky bottom-0 z-20 -mx-4 border-t border-linea/70 bg-papel/95 px-4 pb-3 pt-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
           {botones.length > 0 && (
             <div className="mb-2.5 flex flex-wrap gap-2">
               {botones.map((b) => (
