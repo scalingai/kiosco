@@ -12,6 +12,9 @@ import RepartoDePago, {
   type MontosPorMedio,
 } from "@/components/RepartoDePago";
 import SelectorNombre from "@/components/SelectorNombre";
+import Aviso from "@/components/ui/Aviso";
+import Boton from "@/components/ui/Boton";
+import Segmentado from "@/components/ui/Segmentado";
 import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
 import {
   aRenglonesAGuardar,
@@ -170,7 +173,8 @@ export default function FormCompra({
           montoDe(montos, m) > montoDe(montos, mayor) ? m : mayor,
         );
         try {
-          reparto = repartirPago(montosComoPagos(montos), totalReal) ?? undefined;
+          reparto =
+            repartirPago(montosComoPagos(montos), totalReal) ?? undefined;
         } catch (problema) {
           setError(
             problema instanceof Error ? problema.message : "Revisá el reparto.",
@@ -279,12 +283,16 @@ export default function FormCompra({
         : null;
     }
     if (declarado === calculado) {
-      return { tono: "pago", texto: "Cuadra: los renglones dan lo mismo que la factura." };
+      return {
+        tono: "pago",
+        texto: "Cuadra: los renglones dan lo mismo que la factura.",
+      };
     }
     if (enBlanco && Math.abs(declarado - conIva) <= tolerancia) {
       return {
         tono: "pago",
-        texto: "Cuadra: los renglones más el 21% de IVA dan lo que dice la factura.",
+        texto:
+          "Cuadra: los renglones más el 21% de IVA dan lo que dice la factura.",
       };
     }
     const diferencia = declarado - calculado;
@@ -300,7 +308,8 @@ export default function FormCompra({
     };
   })();
 
-  const CAMPO = "mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm";
+  const CAMPO =
+    "mt-1 min-h-control-m w-full rounded-control border border-linea bg-white px-3 text-sm";
 
   return (
     <form
@@ -378,26 +387,17 @@ export default function FormCompra({
         aria-label="Cómo se compró"
         className="flex flex-wrap items-center gap-x-3 gap-y-1.5"
       >
-        <div className="inline-flex rounded-lg bg-papel-hondo p-0.5">
-          {[
-            { valor: true, texto: "En blanco" },
-            { valor: false, texto: "En negro" },
-          ].map((o) => (
-            <button
-              key={o.texto}
-              type="button"
-              aria-pressed={enBlanco === o.valor}
-              onClick={() => setEnBlanco(o.valor)}
-              className={
-                "rounded-md px-4 py-1.5 text-sm transition-colors " +
-                (enBlanco === o.valor
-                  ? "bg-acento font-medium text-white shadow-sm"
-                  : "text-tinta-suave hover:text-tinta")
-              }
-            >
-              {o.texto}
-            </button>
-          ))}
+        <div className="w-60 shrink-0">
+          <Segmentado
+            etiqueta="Cómo se compró"
+            tamano="medio"
+            opciones={[
+              { valor: "blanco", texto: "En blanco" },
+              { valor: "negro", texto: "En negro" },
+            ]}
+            valor={enBlanco ? "blanco" : "negro"}
+            alCambiar={(v) => setEnBlanco(v === "blanco")}
+          />
         </div>
         <span className="text-xs text-tinta-suave">
           {enBlanco
@@ -434,8 +434,12 @@ export default function FormCompra({
           </div>
           {descuentosDeRenglon > 0 && (
             <div className="flex justify-between gap-3">
-              <dt className="font-sans text-tinta-suave">Descuentos de renglón</dt>
-              <dd className="text-pago">−{formatearCentavos(descuentosDeRenglon)}</dd>
+              <dt className="font-sans text-tinta-suave">
+                Descuentos de renglón
+              </dt>
+              <dd className="text-pago">
+                −{formatearCentavos(descuentosDeRenglon)}
+              </dd>
             </div>
           )}
           <div className="flex items-start justify-between gap-3">
@@ -490,7 +494,11 @@ export default function FormCompra({
               <input
                 value={monto}
                 inputMode="decimal"
-                placeholder={calculado > 0 ? String(centavosAPesos(calculado)) : "lo que dice el papel"}
+                placeholder={
+                  calculado > 0
+                    ? String(centavosAPesos(calculado))
+                    : "lo que dice el papel"
+                }
                 aria-label="Total de la factura"
                 onChange={(e) => setMonto(e.target.value)}
                 className="cifra w-full rounded-lg border border-linea-fuerte bg-white px-2 py-1.5 text-right text-base font-medium"
@@ -509,20 +517,18 @@ export default function FormCompra({
         </dl>
 
         {veredicto && (
-          <p
-            role="status"
-            className={
-              "mt-2 rounded-lg px-3 py-2 text-sm " +
-              (veredicto.tono === "pago"
-                ? "bg-pago-tenue text-pago"
+          <Aviso
+            className="mt-2"
+            tono={
+              veredicto.tono === "pago"
+                ? "exito"
                 : veredicto.tono === "deuda"
-                  ? "bg-deuda-tenue text-deuda"
-                  : "bg-amber-100 text-amber-800")
+                  ? "error"
+                  : "atencion"
             }
           >
-            {veredicto.tono === "pago" && "✓ "}
             {veredicto.texto}
-          </p>
+          </Aviso>
         )}
       </section>
 
@@ -552,7 +558,9 @@ export default function FormCompra({
         {pago === "ahora" ? (
           <div className="mt-2 space-y-2">
             <label className="block">
-              <span className="text-xs text-tinta-suave">Día en que se pagó</span>
+              <span className="text-xs text-tinta-suave">
+                Día en que se pagó
+              </span>
               <input
                 type="date"
                 value={fechaPago}
@@ -564,6 +572,7 @@ export default function FormCompra({
               montos={montos}
               alCambiar={setMontos}
               totalCentavos={totalDeLaCompra}
+              tamano="medio"
             />
           </div>
         ) : (
@@ -587,29 +596,26 @@ export default function FormCompra({
       </div>
 
       {sinPrecioYSinTotal && (
-        <p className="rounded-lg bg-deuda-tenue px-3 py-2 text-sm text-deuda">
+        <Aviso tono="atencion">
           Hay renglones sin importe y no pusiste el total de la factura: quedan
           anotados, pero ese total todavía no es el total.
-        </p>
+        </Aviso>
       )}
 
-      {error && (
-        <p className="rounded-lg bg-deuda-tenue px-3 py-2 text-sm text-deuda">
-          {error}
-        </p>
-      )}
+      {error && <Aviso tono="error">{error}</Aviso>}
 
-      <button
+      <Boton
         type="submit"
-        disabled={guardando}
-        className="w-full rounded-full bg-acento px-5 py-3 text-sm font-medium text-white disabled:opacity-45 sm:w-auto"
+        tamano="grande"
+        cargando={guardando}
+        className="w-full sm:w-auto"
       >
         {guardando
           ? "Anotando…"
           : totalDeLaCompra > 0
             ? `Anotar compra · ${formatearCentavos(totalDeLaCompra)}`
             : "Anotar compra"}
-      </button>
+      </Boton>
     </form>
   );
 }

@@ -333,7 +333,7 @@ export default function SelectorNombre({
         onKeyDown={alTeclear}
         className={
           className ??
-          "w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
+          "min-h-control-m w-full rounded-control border border-linea bg-white px-3 text-sm"
         }
       />
 

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Boton, { type TamanoControl } from "@/components/ui/Boton";
+import Segmentado from "@/components/ui/Segmentado";
 import { ETIQUETA_MEDIO, MEDIOS, type MedioPago } from "@/lib/negocio";
 import { centavosAPesos, formatearCentavos, parsearMonto } from "@/lib/plata";
 
@@ -71,6 +73,7 @@ export default function RepartoDePago({
   alCambiar,
   totalCentavos,
   conVuelto = false,
+  tamano = "grande",
 }: {
   montos: MontosPorMedio;
   alCambiar: (montos: MontosPorMedio) => void;
@@ -78,6 +81,8 @@ export default function RepartoDePago({
   totalCentavos: number;
   /** pagando en efectivo, preguntar con cuánto paga y decir el vuelto */
   conVuelto?: boolean;
+  /** grande en el mostrador (dedo); medio en los formularios de compu */
+  tamano?: TamanoControl;
 }) {
   const lineas = MEDIOS.filter((m) => montos[m] !== "");
   const dividido = lineas.length >= 2;
@@ -149,46 +154,31 @@ export default function RepartoDePago({
       pagaConCentavos != null ? pagaConCentavos - totalCentavos : null;
     return (
       <div className="space-y-2.5">
-        <div role="radiogroup" aria-label="Con qué paga" className="grid grid-cols-3 gap-1.5">
-          {MEDIOS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="radio"
-              aria-checked={elegido === m}
-              onClick={() => elegirUno(m)}
-              className={
-                "rounded-xl border px-2 py-2.5 text-sm transition-colors " +
-                (elegido === m
-                  ? "border-tinta bg-tinta font-medium text-white"
-                  : "border-linea bg-tarjeta text-tinta hover:border-tinta-suave")
-              }
-            >
-              {CORTO[m]}
-            </button>
-          ))}
-        </div>
+        <Segmentado
+          etiqueta="Con qué paga"
+          opciones={MEDIOS.map((m) => ({ valor: m, texto: CORTO[m] }))}
+          valor={elegido}
+          alCambiar={elegirUno}
+          tamano={tamano}
+        />
 
         {conVuelto && elegido === "efectivo" && totalCentavos > 0 && (
-          <div className="rounded-xl bg-papel-hondo px-3 py-2.5">
+          <div className="rounded-control bg-papel-hondo px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs text-tinta-suave">Paga con</span>
-              <button
-                type="button"
-                onClick={() => setPagaCon(aTexto(totalCentavos))}
-                className="rounded-full border border-linea bg-tarjeta px-2.5 py-1 text-xs"
-              >
+              <Boton variante="secundario" tamano="chico" onClick={() => setPagaCon(aTexto(totalCentavos))}>
                 Justo
-              </button>
+              </Boton>
               {billetesProbables(totalCentavos).map((b) => (
-                <button
+                <Boton
                   key={b}
-                  type="button"
+                  variante="secundario"
+                  tamano="chico"
                   onClick={() => setPagaCon(String(b))}
-                  className="cifra rounded-full border border-linea bg-tarjeta px-2.5 py-1 text-xs"
+                  className="cifra"
                 >
                   {formatearCentavos(b * 100)}
-                </button>
+                </Boton>
               ))}
               <input
                 value={pagaCon}
@@ -196,7 +186,7 @@ export default function RepartoDePago({
                 placeholder="otro"
                 aria-label="Con cuánto paga"
                 onChange={(e) => setPagaCon(e.target.value)}
-                className="cifra w-20 min-w-0 flex-1 rounded-full border border-linea bg-white px-2.5 py-1 text-xs"
+                className="cifra min-h-control-c w-20 min-w-0 flex-1 rounded-full border border-linea bg-white px-3 text-xs"
               />
             </div>
             {vuelto != null && (
@@ -217,14 +207,9 @@ export default function RepartoDePago({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={dividir}
-          disabled={totalCentavos <= 0}
-          className="text-sm text-acento underline-offset-4 hover:underline disabled:opacity-40"
-        >
+        <Boton variante="texto" tamano="chico" onClick={dividir} disabled={totalCentavos <= 0} className="-ml-3">
           + Pagar con dos medios
-        </button>
+        </Boton>
       </div>
     );
   }
@@ -240,7 +225,7 @@ export default function RepartoDePago({
         {lineas.map((m, i) => (
           <li key={m} className="flex items-center gap-2">
             <span className="w-28 shrink-0 text-sm font-medium">{CORTO[m]}</span>
-            <div className="flex min-w-0 flex-1 items-center rounded-xl border border-linea bg-white px-3 focus-within:border-acento">
+            <div className="flex min-h-control-g min-w-0 flex-1 items-center rounded-control border border-linea bg-white px-3 focus-within:border-acento focus-within:ring-1 focus-within:ring-acento">
               <span className="cifra text-sm text-tinta-suave">$</span>
               <input
                 value={montos[m] === "0" ? "" : montos[m]}
@@ -250,14 +235,14 @@ export default function RepartoDePago({
                 aria-label={"Cuánto por " + ETIQUETA_MEDIO[m]}
                 onChange={(e) => escribir(m, e.target.value)}
                 onFocus={(e) => e.currentTarget.select()}
-                className="cifra min-w-0 flex-1 bg-transparent px-2 py-2.5 text-right text-base outline-none"
+                className="cifra min-w-0 flex-1 bg-transparent px-2 text-right text-base outline-none"
               />
             </div>
             <button
               type="button"
               onClick={() => sacar(m)}
               aria-label={"Sacar " + ETIQUETA_MEDIO[m]}
-              className="shrink-0 rounded-lg px-1.5 py-2 text-lg leading-none text-tinta-suave"
+              className="flex h-control-g w-control-c shrink-0 items-center justify-center rounded-control text-lg leading-none text-tinta-suave hover:bg-papel-hondo"
             >
               ×
             </button>
@@ -267,13 +252,9 @@ export default function RepartoDePago({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {libres.length > 0 ? (
-          <button
-            type="button"
-            onClick={agregar}
-            className="text-sm text-acento underline-offset-4 hover:underline"
-          >
+          <Boton variante="texto" tamano="chico" onClick={agregar} className="-ml-3">
             + Otro medio
-          </button>
+          </Boton>
         ) : (
           <span />
         )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Boton from "@/components/ui/Boton";
 import { formatearCentavos } from "@/lib/plata";
 
 export type Espera = {
@@ -121,7 +122,7 @@ export default function EsperaDeCobro({
       );
     }
     return (
-      <div role="status" className="rounded-2xl border border-pago/30 bg-pago-tenue px-5 py-6 text-center">
+      <div role="status" className="rounded-superficie border border-pago/30 bg-pago-tenue px-5 py-6 text-center">
         <span
           aria-hidden
           className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-pago text-3xl text-white shadow-sm [animation:aparecer_.35s_ease-out]"
@@ -148,14 +149,9 @@ export default function EsperaDeCobro({
             "Mercado Pago no informó quién pagó."
           )}
         </p>
-        <button
-          type="button"
-          onClick={onListo}
-          autoFocus
-          className="mt-5 w-full rounded-full bg-pago px-5 py-3 text-base font-medium text-white"
-        >
+        <Boton variante="exito" tamano="grande" ancho autoFocus onClick={onListo} className="mt-5">
           Listo
-        </button>
+        </Boton>
       </div>
     );
   }
@@ -183,7 +179,7 @@ export default function EsperaDeCobro({
 
   /* ── Esperando, ocupando el lugar de los botones ──────────────────── */
   return (
-    <div role="status" className="overflow-hidden rounded-2xl border border-linea bg-tarjeta shadow-sm">
+    <div role="status" className="overflow-hidden rounded-superficie border border-linea bg-tarjeta shadow-sm">
       <div className="px-5 pb-4 pt-5 text-center">
         <p className="flex items-center justify-center gap-2 text-sm text-tinta-suave">
           {espera.cansada ? (
@@ -205,24 +201,20 @@ export default function EsperaDeCobro({
         </p>
 
         {esTransferencia && alias && (
-          <div className="mt-4 rounded-xl bg-papel-hondo p-3">
+          <div className="mt-4 rounded-control bg-papel-hondo p-3">
             <p className="text-xs text-tinta-suave">Que transfiera al alias</p>
             <div className="mt-1 flex items-center justify-center gap-2">
               <span className="cifra select-all break-all text-xl font-semibold text-tinta">
                 {alias}
               </span>
-              <button
-                type="button"
+              <Boton
+                variante={copiado ? "exito" : "secundario"}
+                tamano="chico"
                 onClick={copiar}
-                className={
-                  "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
-                  (copiado
-                    ? "border-pago bg-pago text-white"
-                    : "border-linea bg-tarjeta text-acento hover:border-acento")
-                }
+                className="shrink-0"
               >
                 {copiado ? "✓ Copiado" : "Copiar"}
-              </button>
+              </Boton>
             </div>
           </div>
         )}
@@ -246,20 +238,12 @@ export default function EsperaDeCobro({
           <>
             <span className="text-sm">¿Cancelar la venta?</span>
             <span className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmando(false)}
-                className="rounded-full px-3 py-1.5 text-sm text-tinta-suave"
-              >
+              <Boton variante="texto" tamano="chico" onClick={() => setConfirmando(false)}>
                 No
-              </button>
-              <button
-                type="button"
-                onClick={onCancelar}
-                className="rounded-full bg-deuda px-3 py-1.5 text-sm font-medium text-white"
-              >
+              </Boton>
+              <Boton variante="peligro" tamano="chico" onClick={onCancelar}>
                 Sí, cancelar
-              </button>
+              </Boton>
             </span>
           </>
         ) : (
@@ -269,21 +253,13 @@ export default function EsperaDeCobro({
             </span>
             <span className="flex items-center gap-3">
               {espera.cansada && (
-                <button
-                  type="button"
-                  onClick={onSeguirEsperando}
-                  className="rounded-full bg-acento px-4 py-1.5 text-sm font-medium text-white"
-                >
+                <Boton tamano="chico" onClick={onSeguirEsperando}>
                   Revisar de nuevo
-                </button>
+                </Boton>
               )}
-              <button
-                type="button"
-                onClick={() => setConfirmando(true)}
-                className="text-sm text-tinta-suave underline-offset-4 hover:text-deuda hover:underline"
-              >
+              <Boton variante="texto" tamano="chico" onClick={() => setConfirmando(true)}>
                 {esTransferencia ? "No transfirió" : "No pagó"}
-              </button>
+              </Boton>
             </span>
           </>
         )}

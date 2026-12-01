@@ -18,6 +18,7 @@ import EsperaDeCobro, {
   type Espera,
 } from "@/components/EsperaDeCobro";
 import SelectorNombre from "@/components/SelectorNombre";
+import Boton from "@/components/ui/Boton";
 import RepartoDePago, {
   mediosUsados,
   montoDe,
@@ -1213,18 +1214,19 @@ export default function Mostrador({
 
         {esperando && renglones.length === 0 ? null : (
           <>
-            <button
-              type="button"
+            <Boton
+              tamano="grande"
+              ancho
               onClick={cobrar}
-              disabled={guardando || renglones.length === 0}
-              className="w-full rounded-full bg-acento px-5 py-3.5 text-base font-medium text-white shadow-sm disabled:opacity-45"
+              cargando={guardando}
+              disabled={renglones.length === 0}
             >
               {guardando
                 ? "Cobrando…"
                 : total > 0
                   ? `Cobrar ${formatearCentavos(total)}`
                   : "Cobrar"}
-            </button>
+            </Boton>
 
             {/*
               QR y transferencia sólo aparecen si ESTA sucursal está conectada
@@ -1235,24 +1237,24 @@ export default function Mostrador({
             */}
             {sucursalConQr && (
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
+                <Boton
+                  variante="secundario"
+                  tamano="grande"
+                  icono={<IconoQr />}
                   onClick={cobrarQr}
                   disabled={guardando || renglones.length === 0}
-                  className="flex items-center justify-center gap-2 rounded-full border border-linea bg-tarjeta px-3 py-3 text-sm font-medium text-tinta transition-colors hover:border-acento hover:text-acento disabled:opacity-45"
                 >
-                  <IconoQr />
                   QR
-                </button>
-                <button
-                  type="button"
+                </Boton>
+                <Boton
+                  variante="secundario"
+                  tamano="grande"
+                  icono={<IconoTransferencia />}
                   onClick={cobrarTransferencia}
                   disabled={guardando || renglones.length === 0}
-                  className="flex items-center justify-center gap-2 rounded-full border border-linea bg-tarjeta px-3 py-3 text-sm font-medium text-tinta transition-colors hover:border-acento hover:text-acento disabled:opacity-45"
                 >
-                  <IconoTransferencia />
                   Transferencia
-                </button>
+                </Boton>
               </div>
             )}
           </>

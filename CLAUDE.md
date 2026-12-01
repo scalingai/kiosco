@@ -266,6 +266,18 @@ de la sección donde uno la iría a buscar (`Solapas.tsx`), no una entrada más.
 El ancho de la columna (96 px) depende de que la etiqueta vaya ABAJO del ícono
 y no al costado. Poner el texto al lado la vuelve a atar a la palabra más larga.
 
+**Las proporciones salen de `globals.css` y de `src/components/ui/`.** Tres
+alturas de control y ninguna más: `control-c` 32px (acciones dentro de una fila),
+`control-m` 40px (formularios en compu) y `control-g` 48px (el mostrador, el
+celular, y la acción principal de cada pantalla). Dos radios: `rounded-control`
+(campos, chips) y `rounded-superficie` (tarjetas, hojas); los botones de acción
+son píldora. Para un botón, un campo, elegir uno de pocos o un mensaje, usar
+`Boton`, `Campo`, `Segmentado` y `Aviso` en vez de armar las clases a mano:
+llegó a haber seis altos de botón distintos y cinco radios, y eso se ve
+desprolijo aunque nadie sepa nombrar por qué. Una sola acción `principal` por
+pantalla. Es la disciplina de un sistema como el Andes de Mercado Libre, con
+los colores del kiosco: el look de Mercado Libre NO se copia.
+
 **Las cuatro planillas comparten el mismo esqueleto**, en este orden:
 `BarraPeriodo` → `Solapas` → `Tira` de KPIs → `Tabla`. El período sale siempre
 de `src/lib/periodo.ts`, que es una función pura: le entra lo que dice la URL y

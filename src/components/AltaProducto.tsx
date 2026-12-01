@@ -4,6 +4,9 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { altaDeProducto } from "@/app/acciones";
 import Hoja from "@/components/Hoja";
+import Aviso from "@/components/ui/Aviso";
+import Boton from "@/components/ui/Boton";
+import Campo from "@/components/ui/Campo";
 import SelectorNombre from "@/components/SelectorNombre";
 import { codigoValido } from "@/lib/codigos";
 import { normalizarNombre } from "@/lib/nombres";
@@ -13,8 +16,9 @@ import type { OpcionCategoria } from "@/lib/stock";
 type Existente = { id: string; nombre: string; precioVentaCentavos: number | null };
 type Marca = { id: string; nombre: string };
 
+/** Los campos que no pasan por `Campo` (el select del rubro) miden igual. */
 const CAMPO =
-  "w-full rounded-xl border border-linea bg-white px-3.5 py-3 text-base outline-none transition-colors focus:border-acento focus:ring-1 focus:ring-acento";
+  "min-h-control-g w-full rounded-control border border-linea bg-white px-3.5 text-base outline-none transition-colors focus:border-acento focus:ring-1 focus:ring-acento";
 
 /**
  * Dar de alta un producto a mano.
@@ -156,16 +160,16 @@ export default function AltaProducto({
 
   return (
     <>
-      <button
-        type="button"
+      <Boton
         onClick={() => setAbierta(true)}
-        className="inline-flex items-center gap-1.5 rounded-full bg-acento px-4 py-2 text-sm font-medium text-white shadow-sm transition-transform active:scale-[0.98]"
+        icono={
+          <span aria-hidden className="text-lg leading-none">
+            +
+          </span>
+        }
       >
-        <span aria-hidden className="text-lg leading-none">
-          +
-        </span>
         Nuevo producto
-      </button>
+      </Boton>
 
       <Hoja abierta={abierta} titulo="Nuevo producto" onCerrar={cerrar}>
         {creado ? (
@@ -187,39 +191,32 @@ export default function AltaProducto({
                 : "todavía sin precio: lo ponés en la planilla cuando lo sepas"}
             </p>
             <div className="mt-6 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-              <button
-                type="button"
+              <Boton
+                tamano="grande"
                 onClick={() => {
                   limpiar();
                   // Después del render: antes el campo todavía no existe.
                   setTimeout(() => campoNombre.current?.focus(), 0);
                 }}
-                className="rounded-full bg-acento px-6 py-3 text-sm font-medium text-white"
               >
                 Cargar otro
-              </button>
-              <button
-                type="button"
-                onClick={cerrar}
-                className="rounded-full px-6 py-3 text-sm font-medium text-acento"
-              >
+              </Boton>
+              <Boton variante="texto" tamano="grande" onClick={cerrar}>
                 Listo
-              </button>
+              </Boton>
             </div>
           </div>
         ) : (
           /* ── El formulario ───────────────────────────────────────────── */
           <form onSubmit={crear} className="space-y-5">
             <div>
-              <label htmlFor="alta-nombre" className="text-base font-semibold">
-                ¿Cómo se llama?
-              </label>
-              <input
+              <Campo
                 id="alta-nombre"
                 ref={campoNombre}
+                rotulo={<span className="text-base font-semibold">¿Cómo se llama?</span>}
+                tamano="grande"
                 value={nombre}
                 autoFocus
-                autoComplete="off"
                 enterKeyHint="next"
                 placeholder="Ej: Alfajor Jorgito triple"
                 onChange={(e) => {
@@ -233,16 +230,15 @@ export default function AltaProducto({
                     document.getElementById("alta-precio")?.focus();
                   }
                 }}
-                aria-invalid={!!igual}
-                className={"mt-2 " + CAMPO + (igual ? " border-deuda" : "")}
+                error={igual ? " " : null}
               />
               {igual ? (
-                <p className="mt-2 rounded-xl bg-deuda-tenue px-3.5 py-2.5 text-sm text-deuda">
+                <Aviso tono="error" className="mt-2">
                   Ya está en Stock como <b>«{igual.nombre}»</b>
                   {igual.precioVentaCentavos != null &&
                     ` a ${formatearCentavos(igual.precioVentaCentavos)}`}
                   . Para cambiarle algo, tocalo en la planilla.
-                </p>
+                </Aviso>
               ) : parecidos.length > 0 ? (
                 <div className="mt-2 rounded-xl border border-linea bg-tarjeta px-3.5 py-2.5">
                   <p className="text-xs text-tinta-suave">
@@ -265,35 +261,24 @@ export default function AltaProducto({
             </div>
 
             <div>
-              <label htmlFor="alta-precio" className="text-base font-semibold">
-                ¿A cuánto lo vendés?{" "}
-                <span className="text-sm font-normal text-tinta-suave">
-                  opcional
-                </span>
-              </label>
-              <div
-                className={
-                  "mt-2 flex items-center rounded-xl border bg-white px-3.5 focus-within:border-acento focus-within:ring-1 focus-within:ring-acento " +
-                  (precioMal ? "border-deuda" : "border-linea")
+              <Campo
+                id="alta-precio"
+                rotulo={
+                  <>
+                    <span className="text-base font-semibold">¿A cuánto lo vendés?</span>{" "}
+                    <span className="text-sm font-normal text-tinta-suave">opcional</span>
+                  </>
                 }
-              >
-                <span className="cifra text-lg text-tinta-suave">$</span>
-                <input
-                  id="alta-precio"
-                  value={precio}
-                  inputMode="decimal"
-                  enterKeyHint="done"
-                  autoComplete="off"
-                  placeholder="0"
-                  onChange={(e) => setPrecio(e.target.value)}
-                  className="cifra w-full bg-transparent px-2 py-3 text-2xl font-medium outline-none"
-                />
-              </div>
-              <p className={"mt-1.5 text-xs " + (precioMal ? "text-deuda" : "text-tinta-suave")}>
-                {precioMal
-                  ? "Ese precio no se entiende."
-                  : "Si no lo sabés todavía, dejalo: cuando cargues la compra te sugiere uno según el costo."}
-              </p>
+                tamano="grande"
+                prefijo="$"
+                numerico
+                enterKeyHint="done"
+                placeholder="0"
+                value={precio}
+                onChange={(e) => setPrecio(e.target.value)}
+                error={precioMal ? "Ese precio no se entiende." : null}
+                ayuda="Si no lo sabés todavía, dejalo: cuando cargues la compra te sugiere uno según el costo."
+              />
             </div>
 
             <div>
@@ -407,21 +392,13 @@ export default function AltaProducto({
               </fieldset>
             )}
 
-            {error && (
-              <p role="alert" className="rounded-xl bg-deuda-tenue px-3.5 py-2.5 text-sm text-deuda">
-                {error}
-              </p>
-            )}
+            {error && <Aviso tono="error">{error}</Aviso>}
 
             {/* La acción, pegada abajo: se alcanza con el pulgar sin scrollear. */}
             <div className="sticky bottom-0 -mx-5 -mb-4 border-t border-linea bg-papel px-5 py-3">
-              <button
-                type="submit"
-                disabled={!puedeCrear}
-                className="w-full rounded-full bg-acento px-5 py-3.5 text-base font-medium text-white transition-opacity disabled:opacity-40"
-              >
+              <Boton type="submit" tamano="grande" ancho disabled={!puedeCrear} cargando={pendiente}>
                 {pendiente ? "Creando…" : "Crear producto"}
-              </button>
+              </Boton>
             </div>
           </form>
         )}

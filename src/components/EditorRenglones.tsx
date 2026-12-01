@@ -48,7 +48,9 @@ type Cuentas = {
   precioAnterior: number | null;
 };
 
-const CAMPO = "rounded-lg border border-linea bg-white px-2 py-2 text-sm";
+// Mismo alto que el resto de los campos de la app (40px, ver globals.css).
+const CAMPO =
+  "min-h-control-m rounded-control border border-linea bg-white px-2 text-sm";
 
 /**
  * Los renglones de la factura del proveedor.
