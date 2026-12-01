@@ -1,0 +1,273 @@
+categoria,producto,cantidad,costo_unitario,nota
+Almacén,Arroz amarillo 1 kg,2,,DUDA: ¿marca?
+Almacén,Arroz chico amarillo,5,,DUDA: ¿marca y gramos?
+Almacén,Arroz chico verde,2,,DUDA: ¿marca y gramos?
+Almacén,Azúcar (paquete),10,,DUDA: ¿marca y tamaño?
+Almacén,Azúcar Hileret 250 g,3,,
+Almacén,Café Arlistan 100 g,3,,
+Almacén,Café Arlistan 50 g,3,,
+Almacén,Café en saquitos La Morenita (caja),1,,
+Almacén,Edulcorante Hileret x100,3,,DUDA: número sobreescrito (¿2 o 3?)
+Almacén,Edulcorante Hileret x50,3,,
+Almacén,Edulcorante Si Light,6,,
+Almacén,Fideos Arcor (varios),15,,un solo renglón; si querés cada tipo aparte decime cuáles
+Almacén,Ketchup Hellmann's 60 g,10,,
+Almacén,Mate cocido Taragüí,4,,
+Almacén,Mostaza Natura,6,,DUDA: número sobreescrito (¿6 u 8?)
+Almacén,Puré de tomate Arcor,12,,
+Almacén,Sal fina Celusal,3,,
+Almacén,Tomate en lata Arcor,12,,
+Almacén,Té Taragüí,2,,
+Almacén,Yerba Amanda 500 g,2,,
+Almacén,Yerba CBSé Hierbas Serranas 500 g,2,,
+Almacén,Yerba Cruz de Malta 500 g,2,,
+Almacén,Yerba Marolio 500 g,2,,
+Almacén,Yerba Mañanita 500 g,2,,
+Almacén,Yerba Rosamonte 500 g,1,,
+Almacén,Yerba Taragüí 500 g,2,,
+Almacén,Yerba Unión Original 500 g,2,,
+Bebidas,Agua Villa Manaos 2 L,6,,
+Bebidas,Agua Villa Manaos 600 ml,12,,
+Bebidas,Frizze,4,,
+Bebidas,Gaseosa Manaos 600 ml,12,,
+Bebidas,Jugo Baggio 1 L,1,,
+Bebidas,Jugo Baggio 200 ml,1,,
+Bebidas,"Pack Coca-Cola 2,25 L",1,,
+Bebidas,Pack de agua,1,,DUDA: ¿qué marca?
+Bebidas,Pack de agua Manaos,4,,"DUDA: ""(1/c/c)"" no se entiende"
+Bebidas,Sky,4,,
+Bebidas,Smirnoff,3,,
+Bebidas,Soda sifón,1,,
+Bebidas,Speed chico,24,,
+Bebidas,Speed grande,12,,
+Galletitas,Don Satur,30,,
+Galletitas,Galletitas Cerealitas,6,,
+Galletitas,Galletitas Coronitas frambuesa,6,,
+Galletitas,Galletitas Criollitas,10,,
+Galletitas,Galletitas Mediatarde,6,,
+Galletitas,Galletitas Mediatarde,2,,DUDA: el cuaderno tiene 6 Mediatarde; ¿son 8 en total?
+Galletitas,Galletitas Oreo,4,,
+Galletitas,Galletitas Pepas 200 g,6,,
+Galletitas,Galletitas Pepas 400 g,6,,
+Galletitas,Galletitas Pepitos,3,,
+Galletitas,Galletitas Pitusas chocolate,8,,
+Galletitas,Galletitas Pitusas frutilla,6,,
+Galletitas,Galletitas Pitusas limón,6,,
+Galletitas,Galletitas Pitusas mousse de chocolate,6,,DUDA: el total va 29 y por sabor suma 30; falta saber cuál tiene uno menos
+Galletitas,Galletitas Pitusas vainilla,4,,
+Galletitas,Galletitas Suavecitas,4,,
+Galletitas,Galletitas barritas de membrillo,6,,
+Galletitas,Kesitas (caja),2,,
+Galletitas,Magdalenas,3,,
+Galletitas,Rex (caja),2,,
+Galletitas,Surtidas Bagley,5,,
+Galletitas,Surtidas Diversión,5,,
+Alfajores,Alfajor Bon o Bon blanco simple,7,,
+Alfajores,Alfajor Bon o Bon negro simple,8,,
+Alfajores,Alfajor Fantoche,12,,
+Alfajores,Alfajor Fantoche triple chocolate,8,,"DUDA: el cuaderno tiene ""12 Fantoche""; ¿son estos u otros?"
+Alfajores,Alfajor Fantoche triple dulce de leche,6,,
+Alfajores,Alfajor Guaymallén triple chocolate,12,,
+Alfajores,Alfajor Guaymallén triple dulce de leche,12,,
+Alfajores,Alfajor Jorgito chocolate blanco,12,,
+Alfajores,Alfajor Jorgito chocolate negro,12,,
+Alfajores,Alfajor Matilda,10,,"DUDA: el cuaderno ya tiene ""10 Matilda""; ¿es el mismo o son 20?"
+Alfajores,Alfajor Milka,4,,
+Alfajores,Alfajor Milka Oreo,8,,
+Alfajores,Alfajor Pepitos,8,,
+Alfajores,Alfajor Terrabusi,8,,
+Alfajores,Alfajor Tri-Shot,8,,DUDA: renglón con comillas; ¿mismo alfajor no blanco?
+Alfajores,Alfajor Tri-Shot,1,,DUDA: el cuaderno tiene Tri-Shot 3 blanco + 8; ¿es aparte?
+Alfajores,Alfajor Tri-Shot blanco,3,,"DUDA: lectura de ""Trisnot"""
+Alfajores,Alfajor mousse,8,,DUDA: ¿de qué marca?
+Alfajores,Alfajor mousse blanco,6,,DUDA: ¿de qué marca?
+Alfajores,Jorgito x6,4,,
+Alfajores,Matilda,10,,
+Alfajores,Mini Fantoche x6,4,,
+Golosinas,Alka x12,3,,
+Golosinas,Bananita Dolca grande,16,,
+Golosinas,Barrita Cereal Mix frutilla,6,,
+Golosinas,Barrita Cereal Mix light frutilla,13,,
+Golosinas,Bon o Bon dorado,4,,
+Golosinas,Bon o Bon x30 (caja),1,,
+Golosinas,Bubbaloo (caja),4,,
+Golosinas,Bubble ¿?,1,,DUDA: no se lee el nombre
+Golosinas,Butter Toffees,3,,
+Golosinas,Caramelos Arcor Miel y Menta,1,,
+Golosinas,Caramelos Fizz (caja),1,,
+Golosinas,Caramelos Misky Chiquitas 1 kg,1,,
+Golosinas,Caramelos Misky Eucalipto 1 kg,1,,
+Golosinas,Caramelos Misky Grandes 1 kg,1,,
+Golosinas,Caramelos Misky Miel,1,,
+Golosinas,Caramelos gajito,1,,
+Golosinas,Caramelos masticables Misky,1,,
+Golosinas,Caramelos menta choco duro,1,,
+Golosinas,Caramelos rellenos frutales,1,,
+Golosinas,Celosas 350 g,3,,DUDA: ¿qué producto es?
+Golosinas,Cereal Fort,5,,
+Golosinas,Cereal pistacho,1,,"DUDA: ""1¢"" — ¿1 caja?"
+Golosinas,Chicle Baby Doll,12,,
+Golosinas,Chocolate Block 38 g,12,,
+Golosinas,Chocolate Cofler Aireado 27 g,14,,
+Golosinas,Chocolate Cofler Aireado 55 g,16,,
+Golosinas,Feeling,30,,
+Golosinas,Ferrero Rocher x3,4,,
+Golosinas,Flics menta,1,,
+Golosinas,Full Maní 90 g,5,,
+Golosinas,Gomitas Mogul Cerebros,1,,"DUDA: ""1¢"" — ¿1 caja?"
+Golosinas,Gomitas Mogul Dientes 500 g,1,,
+Golosinas,Gomitas Mogul Moras 500 g,1,,
+Golosinas,Gomitas Mogul Tiburones,1,,"DUDA: ""1¢"" — ¿1 caja?"
+Golosinas,Gongys,10,,
+Golosinas,Hershey's,10,,
+Golosinas,Huevo Kinder,24,,
+Golosinas,Integra dulce de leche,4,,
+Golosinas,Integra maní,4,,
+Golosinas,Kinder Joy,12,,
+Golosinas,KitKat,10,,
+Golosinas,Marroc,60,,
+Golosinas,Medallones de menta,30,,
+Golosinas,Mentho-Plus Duo x12,2,,
+Golosinas,Mentho-Plus Zero x12,4,,
+Golosinas,Mentho-Plus x12,5,,
+Golosinas,Misky choco blanco,15,,
+Golosinas,Misky choco negro,15,,
+Golosinas,Mogul Extreme sandía,1,,"DUDA: ""1¢"" — ¿1 caja?"
+Golosinas,Nugatón,12,,DUDA: número sobreescrito (¿11 o 12?)
+Golosinas,Palito de la Selva,1,,
+Golosinas,Paragüitas,40,,
+Golosinas,Pico Dulce,48,,
+Golosinas,Pop,1,,
+Golosinas,Pop Evolution,3,,
+Golosinas,Rhodesia,7,,
+Golosinas,Rocklets chico,1,,"DUDA: ""1¢"" — ¿1 caja?"
+Golosinas,Rocklets grande,1,,"DUDA: ""1¢"" — ¿1 caja?"
+Golosinas,Skittles celestes,3,,
+Golosinas,Sugus confitados,10,,
+Golosinas,Tong (caja),11,,
+Golosinas,Topline Seven (caja),1,,DUDA: el dedo tapa el número
+Golosinas,Vauquita 25 g,18,,
+Golosinas,Vocación,6,,
+Snacks,Bastoncitos Krachitos,6,,
+Snacks,Chizitos Krachitos,6,,
+Snacks,Maní pelado Krachitos,3,,
+Snacks,Papas Krachitos cebolla y crema,3,,
+Snacks,Papas Krachitos cheddar,6,,
+Snacks,Papas Krachitos clásicas,6,,
+Snacks,Papas Krachitos clásicas 105 g,4,,
+Snacks,Papas Krachitos corte americano,6,,
+Snacks,Papas Krachitos corte americano 105 g,4,,
+Snacks,Papas Krachitos jamón serrano,6,,
+Snacks,Papas Krachitos ketchup,6,,
+Snacks,Pipas (tira),1,,
+Snacks,Pringles,3,,"DUDA: ¿son las mismas que ""3 Pringles grandes"" del cuaderno o son otras?"
+Snacks,Pringles grandes,3,,
+Snacks,Saladix 40 g,20,,
+Snacks,Saladix Cross 135 g,5,,
+Snacks,Saladix Cross 67 g,16,,
+Snacks,Saladix cheddar (caja),3,,
+Snacks,Saladix salame (caja x4),1,,"DUDA: ""en caja 4 unidades"": ¿1 caja de 4 o 4 cajas?"
+Limpieza e higiene,Broches para ropa,5,,
+Limpieza e higiene,Curitas,12,,
+Limpieza e higiene,Esponja de platos,10,,
+Limpieza e higiene,Hisopos,5,,
+Limpieza e higiene,Jabón Rexona,5,,
+Limpieza e higiene,Papel higiénico Duplex blanco x4 rollos,10,,
+Limpieza e higiene,Pañuelitos Elite x6,2,,
+Limpieza e higiene,Rejillas,6,,
+Limpieza e higiene,Repelente Off,3,,
+Limpieza e higiene,Rollo de cocina Duplex Extra Calidad 40 paños x3,10,,
+Limpieza e higiene,Trapo de piso,5,,DUDA: el número está sobreescrito (¿3 o 5?)
+Limpieza e higiene,Virulana,10,,
+Kiosco varios,Encendedor BX7 x12,2,,
+Kiosco varios,Encendedor Bic Maxi,12,,
+Kiosco varios,Encendedor Bic Mini,12,,
+Kiosco varios,Encendedor Candela x25,3,,
+Kiosco varios,Fósforos Azufre x5,13,,
+Kiosco varios,Gas para encendedor chico,1,,
+Kiosco varios,Gas para encendedor grande,2,,
+Kiosco varios,Lamparita 10 W,6,,
+Kiosco varios,Lamparita Candela 15 W,5,,
+Kiosco varios,Lámpara 12 W,4,,
+Kiosco varios,Líquido para encendedores,3,,
+Kiosco varios,Papel OCB Expert,50,,
+Kiosco varios,Papel OCB negro,1,,
+Kiosco varios,Preservativos Prime,24,,DUDA: el dedo tapa el número
+Kiosco varios,Preservativos Tulipán,16,,
+Cigarrillos,Philip Morris Red 20 (común; no box),10,,1 cartón = 10 atados
+Cigarrillos,Philip Morris Blue 20 (común; no box),10,,1 cartón = 10 atados
+Cigarrillos,Marlboro Crafted mentolado box,5,,
+Cigarrillos,Master 20,10,,1 cartón = 10 atados
+Cigarrillos,Red Point común 20,10,,1 cartón = 10 atados
+Cigarrillos,Marlboro Crafted Coral box,5,,
+Cigarrillos,Red Point On box,5,,
+Cigarrillos,Marlboro Crafted común,10,,1 cartón = 10 atados
+Cigarrillos,Marlboro común (original) 20,5,,
+Cigarrillos,Red Point común 10 box,10,,1 cartón = 10 atados
+Cigarrillos,Marlboro Crafted Purple,5,,
+Cigarrillos,Kiel común (rojo),5,,
+Cigarrillos,Golden Red,5,,
+Cigarrillos,Golden mentolado,5,,
+Cigarrillos,Chesterfield común,5,,
+Cigarrillos,Chesterfield mentolado común,5,,
+Cigarrillos,Dolchester,5,,DUDA: esperando foto del atado
+Cigarrillos,"Marlboro Crafted mentolado común (paquete, no box)",5,,
+Cigarrillos,"Marlboro Crafted suave común (paquete, no box)",5,,
+Cigarrillos,Lucky Strike Red,5,,
+Cigarrillos,Chesterfield mentolado 10,5,,
+Cigarrillos,Marlboro 10,5,,
+Cigarrillos,Philip Morris Blue Spin box (mentolado),5,,
+Cigarrillos,Lucky Strike Origen mentolado común,5,,
+Cigarrillos,Camel Legend común 20,5,,
+Cigarrillos,Chesterfield original 12,5,,
+Cigarrillos,Philip Morris mentolado 12,5,,
+Cigarrillos,Lucky Strike mentolado 10,5,,
+Cigarrillos,Lucky Strike Paris box,5,,
+Cigarrillos,Lucky Strike común 10,4,,
+Bebidas,Gatorade Frutas Tropicales 1250 cc,6,2249.90,Maxiconsumo 30/11
+Almacén,Azúcar Ledesma 1 kg,10,1349.90,Maxiconsumo 30/11 (aparte de los 10 del cuaderno)
+Bebidas,"Powerade manzana 1,5 L",4,2149.89,Maxiconsumo 30/11
+Bebidas,Powerade manzana 500 cc,6,1129.90,Maxiconsumo 30/11
+Almacén,Aceite de girasol Natura 900 cc,15,3399.89,Maxiconsumo 30/11
+Almacén,Sal fina Dos Anclas 500 g,12,979.89,Maxiconsumo 30/11
+Almacén,Vinagre de alcohol Marolio 1 L,12,1249.91,Maxiconsumo 30/11
+Almacén,Mayonesa Natura sachet 125 g,27,639.90,7 de antes + 20 de Maxiconsumo 30/11
+Almacén,Mayonesa Natura doypack 250 g,12,1449.89,Maxiconsumo 30/11
+Almacén,Vinagre de alcohol Molto 500 cc,12,1099.90,Maxiconsumo 30/11
+Almacén,Aceite de girasol Marolio 900 cc,15,2699.90,Maxiconsumo 30/11
+Almacén,Caldo Knorr verdura x2,24,499.90,Maxiconsumo 30/11
+Limpieza e higiene,Limpiador Poett Flores de Primavera 900 ml,4,1699.89,Maxiconsumo 30/11
+Limpieza e higiene,Limpiador Poett Frescura de Lavanda 900 ml,4,1699.89,Maxiconsumo 30/11
+Limpieza e higiene,Limpiador Poett Frescura Tropical 900 ml,4,1699.89,Maxiconsumo 30/11
+Almacén,Harina leudante Marolio 1 kg,2,1322.38,Maxiconsumo 30/11
+Almacén,Harina 000 Marolio 1 kg,2,839.38,Maxiconsumo 30/11
+Almacén,Harina 0000 Marolio 1 kg,2,1264.88,Maxiconsumo 30/11
+Almacén,Pan rallado Marolio 500 g,4,804.87,Maxiconsumo 30/11
+Limpieza e higiene,Lavandina Ayudín original 1 L,4,1139.90,Maxiconsumo 30/11
+Almacén,Lomitos de atún Marolio al aceite 170 g,3,3162.38,Maxiconsumo 30/11
+Almacén,Sal gruesa Dos Anclas 500 g,4,1379.88,Maxiconsumo 30/11
+Almacén,Ketchup Natura doypack 250 cc,4,1609.88,Maxiconsumo 30/11
+Almacén,Harina Pureza para pizza casera 1 kg,2,1724.89,Maxiconsumo 30/11
+Almacén,Fideos Francesca fusilli 500 g,4,1549.89,Maxiconsumo 30/11
+Limpieza e higiene,Detergente Cif limón 300 ml,4,1699.90,Maxiconsumo 30/11
+Limpieza e higiene,Toallitas femeninas Doncella con alas 8 u,1,919.88,Maxiconsumo 30/11
+Limpieza e higiene,Toallitas femeninas Ladysoft normal comfort 8 u,4,779.91,Maxiconsumo 30/11
+Limpieza e higiene,Jabón líquido Ariel doypack 800 ml,4,2699.90,Maxiconsumo 30/11
+Limpieza e higiene,Detergente Ala ultra limón 300 ml,4,1499.90,Maxiconsumo 30/11
+Limpieza e higiene,Jabón líquido Zorro plus doypack 800 ml,4,2199.90,Maxiconsumo 30/11
+Bebidas,Cerveza Brahma,6,1916.67,MDB 30/11. DUDA: ¿lata 473 o botella?
+Bebidas,Cerveza Heineken 710 ml,6,3750.00,MDB 30/11
+Bebidas,"Coca-Cola 2,25 L",8,4062.50,"MDB 30/11. DUDA: ¿es el ""Pack Coca-Cola 2,25 L"" del cuaderno?"
+Bebidas,"Coca-Cola Zero 1,75 L",8,3125.00,MDB 30/11
+Bebidas,"Sprite 2,25 L",8,4062.50,MDB 30/11
+Bebidas,"Fanta 1,75 L",8,3000.00,MDB 30/11
+Bebidas,Fanta 600 ml,6,1300.00,MDB 30/11
+Bebidas,Cerveza Schneider,24,1416.67,MDB 30/11. DUDA: ¿lata 473 o 354?
+Bebidas,Cerveza Isenbeck,24,1166.67,MDB 30/11. DUDA: ¿lata 473 o 354?
+Bebidas,Cerveza Schneider 710 ml,24,2166.67,MDB 30/11
+Bebidas,Jugo Baggio chico naranja (pack),1,,MDB 30/11. DUDA: ¿cuántas cajitas trae el pack? (cantidad en packs; costo por pack $8.000)
+Bebidas,Jugo Baggio chico multifruta (pack),1,,MDB 30/11. DUDA: ¿cuántas cajitas trae el pack? (cantidad en packs; costo por pack $8.000)
+Bebidas,Jugo Cepita naranja 1 L,3,,MDB 30/11. DUDA: 3 × $12.000: ¿packs de cuántos? (cantidad en packs; costo por pack $12.000)
+Bebidas,Gancia,2,6500.00,MDB 30/11. DUDA: ¿botella de 950 ml?
+Bebidas,Vino Federico de Alvear,2,4300.00,MDB 30/11. DUDA: ¿es Federico de Alvear? ¿tinto o blanco?
+Bebidas,Fernet Branca 750 ml,2,16500.00,MDB 30/11

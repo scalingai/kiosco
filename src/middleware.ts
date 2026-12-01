@@ -55,6 +55,11 @@ export const config = {
      * firma de Mercado Pago y, aun así, no le cree: antes de dar por cobrada
      * una venta le pregunta a la API con nuestro token.
      *
+     * - api/carga, la carga remota del catálogo y las compras. La usa una
+     *   máquina, no una persona, así que no tiene cookie de PIN: se defiende
+     *   sola con `CARGA_TOKEN` (ver `src/app/api/carga/route.ts`), y sin esa
+     *   variable contesta 404.
+     *
      * `api/mp/conectar` NO está en la lista a propósito: esa la aprieta el
      * dueño desde adentro de la app y tiene que seguir detrás del PIN.
      *
@@ -68,6 +73,6 @@ export const config = {
      *   es la foto de un paquete de galletitas, que es justo lo que la
      *   vidriera existe para mostrar.
      */
-    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|iconos/|_next/).*)",
+    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|iconos/|_next/).*)",
   ],
 };

@@ -1,4 +1,5 @@
 import AccionesFlotantes from "@/components/AccionesFlotantes";
+import BurbujaAsistente from "@/components/asistente/Burbuja";
 import FondoMarca from "@/components/Lava";
 import RegistrarSW from "@/components/RegistrarSW";
 import { listarProveedores } from "@/lib/caja";
@@ -39,7 +40,8 @@ export default async function PanelLayout({
    * está en internet. El middleware no alcanza para esto porque el layout corre
    * igual; el único lugar donde se puede preguntar es acá.
    */
-  if (await haySesion()) {
+  const haySesionAbierta = await haySesion();
+  if (haySesionAbierta) {
     try {
       [candidatos, productos, proveedores] = await Promise.all([
         listarCandidatos(),
@@ -122,6 +124,7 @@ export default async function PanelLayout({
         proveedores={proveedores}
         sucursalConQr={sucursalConQr}
       />
+      {haySesionAbierta && <BurbujaAsistente />}
       <RegistrarSW />
     </>
   );

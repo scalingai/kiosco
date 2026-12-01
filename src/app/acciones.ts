@@ -26,6 +26,7 @@ import {
   archivarProductos,
   crearProducto,
   darDeAltaProducto,
+  desarchivarProductos,
   existeProducto,
   siguienteCodigoPropio,
   marcarFalta,
@@ -80,6 +81,13 @@ import {
   cambiarEstadoDePedido,
   type EstadoPedido,
 } from "@/lib/pedidos";
+import {
+  ajustarAsistente,
+  enviarAlAsistente,
+  estadoDelAsistente,
+  frenarAlAsistente,
+  type EstadoAsistente,
+} from "@/lib/asistente";
 
 export type Resultado<T = null> =
   | { ok: true; datos: T }
@@ -463,6 +471,19 @@ export async function archivarVarios(
   }
 }
 
+/** Devolver a la lista productos archivados (con su historial intacto). */
+export async function desarchivarVarios(
+  ids: string[],
+): Promise<Resultado<{ desarchivados: number }>> {
+  try {
+    const desarchivados = await desarchivarProductos(ids);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { desarchivados } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
 /* ── Cobrar con el QR del mostrador ──────────────────────────────────────── */
 
 /**
@@ -787,6 +808,76 @@ export async function archivarPedidoDeReposicion(
     await archivarPedido(id);
     revalidatePath("/reponer");
     return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/* ── El asistente del kiosco (vive en Agents: src/lib/asistente.ts) ──────── */
+
+/** Hasta cuánto se le manda por mensaje: las fotos llegan ya achicadas desde el celular. */
+const MAX_ADJUNTOS = 8;
+const MAX_BYTES_ADJUNTOS = 11 * 1024 * 1024;
+
+/**
+ * Le escribe al asistente, con fotos si hay. No guarda nada acá: el mensaje
+ * entra a su charla en Agents, que es la única verdad de la conversación.
+ */
+export async function escribirAlAsistente(
+  formulario: FormData,
+): Promise<Resultado<{ adjuntos: number }>> {
+  try {
+    const texto = String(formulario.get("texto") ?? "").trim();
+    const archivos = formulario
+      .getAll("fotos")
+      .filter((f): f is File => f instanceof File && f.size > 0);
+    if (!texto && !archivos.length) {
+      return { ok: false, error: "Escribí algo o mandá una foto" };
+    }
+    if (archivos.length > MAX_ADJUNTOS) {
+      return { ok: false, error: `Hasta ${MAX_ADJUNTOS} fotos por mensaje` };
+    }
+    const total = archivos.reduce((t, f) => t + f.size, 0);
+    if (total > MAX_BYTES_ADJUNTOS) {
+      return { ok: false, error: "Las fotos pesan demasiado: mandalas de a menos" };
+    }
+    const adjuntos = await Promise.all(
+      archivos.map(async (f) => ({
+        nombre: f.name || "foto.jpg",
+        datos: Buffer.from(await f.arrayBuffer()).toString("base64"),
+      })),
+    );
+    const r = await enviarAlAsistente(texto, adjuntos);
+    return { ok: true, datos: { adjuntos: r.adjuntos } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function frenarElAsistente(): Promise<Resultado<{ frenado: boolean }>> {
+  try {
+    const r = await frenarAlAsistente();
+    return { ok: true, datos: { frenado: r.frenado } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function comoEstaElAsistente(): Promise<Resultado<EstadoAsistente>> {
+  try {
+    return { ok: true, datos: await estadoDelAsistente() };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** El modelo y el esfuerzo del asistente (el selector de la caja del chat). */
+export async function ajustarElAsistente(
+  modelo?: string,
+  esfuerzo?: string,
+): Promise<Resultado<EstadoAsistente>> {
+  try {
+    return { ok: true, datos: await ajustarAsistente(modelo, esfuerzo) };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
