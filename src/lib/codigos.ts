@@ -51,3 +51,77 @@ export function codigoValido(codigo: string): boolean {
 export function pareceCodigoDeBarras(texto: string): boolean {
   return /^\d{8,14}$/.test(texto.trim());
 }
+
+/* ── Códigos propios ─────────────────────────────────────────────────────── */
+
+/**
+ * El prefijo de los códigos que inventa el kiosco.
+ *
+ * GS1 reserva los EAN que arrancan en 20–29 para uso interno de cada negocio:
+ * ningún fabricante los recibe, así que un código nuestro nunca choca con el
+ * de un producto de verdad. Del rango se usa el 200 y no el resto a propósito:
+ * las balanzas de fiambrería imprimen 21–29 con el peso o el precio metido
+ * adentro del número, y mezclarlos sería leer un precio donde hay un número de
+ * serie.
+ */
+export const PREFIJO_PROPIO = "200";
+
+/** ¿Es un código que generó el kiosco, y no uno de fábrica? */
+export function esCodigoPropio(codigo: string | null | undefined): boolean {
+  return !!codigo && codigo.length === 13 && codigo.startsWith(PREFIJO_PROPIO);
+}
+
+/** El dígito verificador de los primeros 12, como en `codigoValido`. */
+function verificadorEan13(doce: string): number {
+  const suma = [...doce]
+    .map(Number)
+    .reverse()
+    .reduce((total, d, i) => total + d * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (suma % 10)) % 10;
+}
+
+/**
+ * El código propio número `n`: 200 + n en nueve cifras + verificador.
+ *
+ * Correlativo y no al azar: el número dice en qué orden se fueron creando, y
+ * dos personas no pueden sacar el mismo "al azar" si la base ya tiene el
+ * índice único que los separa (el que pierde reintenta con el siguiente).
+ */
+export function codigoPropio(n: number): string {
+  if (!Number.isInteger(n) || n < 1 || n > 999_999_999) {
+    throw new Error("Número de código propio fuera de rango");
+  }
+  const doce = PREFIJO_PROPIO + String(n).padStart(9, "0");
+  return doce + verificadorEan13(doce);
+}
+
+/* ── Dibujar un EAN-13 ──────────────────────────────────────────────────── */
+
+// Las tres tablas del estándar: cada dígito es un patrón de 7 módulos.
+const L = ["0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011"];
+const G = ["0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111"];
+const R = ["1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100"];
+// El primer dígito no se dibuja: se codifica en qué tabla (L o G) usa cada
+// uno de los seis siguientes.
+const PARIDAD = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "LGGGLL", "LGLGLG", "LGLGGL", "LGGLGL"];
+
+/**
+ * Los 95 módulos de un EAN-13 como string de 0 y 1 (1 = barra).
+ *
+ * Se arma a mano y no con una librería: son veinte líneas que no cambian
+ * desde 1977, y una dependencia para esto es más código para mantener que el
+ * código mismo. Devuelve null si el código no es un EAN-13 válido: dibujar un
+ * código que no cierra es fabricar una etiqueta que escanea mal.
+ */
+export function barrasEan13(codigo: string): string | null {
+  if (codigo.length !== 13 || !codigoValido(codigo)) return null;
+  const d = [...codigo].map(Number);
+  const paridad = PARIDAD[d[0]];
+  let barras = "101";
+  for (let i = 1; i <= 6; i++) {
+    barras += (paridad[i - 1] === "L" ? L : G)[d[i]];
+  }
+  barras += "01010";
+  for (let i = 7; i <= 12; i++) barras += R[d[i]];
+  return barras + "101";
+}

@@ -13,8 +13,8 @@
  * Qué hace, en orden:
  *  1. Por cada producto de datos/catalogo-final.csv: si ya hay uno ACTIVO con
  *     su código de barras, ése es (se le pone el nombre nuevo); si no, el alta
- *     por nombre (`agregarProducto` devuelve el que ya existe con ese nombre
- *     normalizado, o lo crea). Si estaba archivado, vuelve (`desarchivarVarios`).
+ *     por nombre (`altaDeProducto` crea el producto o recupera el archivado con ese nombre
+ *     normalizado, o lo crea). Si estaba archivado, vuelve (`altaDeProducto`).
  *  2. Le completa la ficha: marca, tamaño, envase, foto y el código de barras
  *     SOLO si el cruce lo dio con confianza alta («el código no se adivina»:
  *     los de confianza media quedan anotados para escanearlos).
@@ -114,8 +114,8 @@ async function main() {
     if (APLICAR) {
       try {
         if (!id) {
-          id = (await api("agregarProducto", [f.producto])).id;
-          await api("desarchivarVarios", [[id]]);   // si el nombre era de uno archivado, vuelve
+          // altaDeProducto crea, o devuelve el archivado con ese nombre sacándolo del archivo
+          id = (await api("altaDeProducto", [f.producto, {}])).id;
         }
         const ficha = {
           nombre: f.producto,

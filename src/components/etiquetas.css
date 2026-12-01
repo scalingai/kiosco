@@ -19,3 +19,14 @@
   .etiquetas-hoja { margin: 0; box-shadow: none; break-after: page; break-inside: avoid; }
   .etiquetas-hoja:last-child { break-after: auto; }
 }
+
+/* Etiqueta con código de barras: precio arriba, nombre, y las barras abajo.
+   Mismo tamaño que la de precio (60 × 30 mm) para usar las mismas hojas. */
+.etiqueta-codigo { box-sizing: border-box; width: 60mm; height: 30mm; border: .15mm solid #aaa; padding: 1mm 2mm .5mm; overflow: hidden; color: #000; background: #fff; font-family: Arial, sans-serif; text-align: center; break-inside: avoid; display: flex; flex-direction: column; }
+.etiqueta-codigo .etiqueta-valor { height: 11mm; font-size: 26pt; }
+.etiqueta-codigo .etiqueta-nombre { height: 4.5mm; font-size: 10pt; }
+.etiqueta-barras { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+/* La zona en blanco a los costados es parte del código: sin ella el lector no
+   encuentra dónde empieza. Por eso el SVG tiene margen propio y no se estira. */
+.etiqueta-barras svg { width: 40mm; height: 9mm; shape-rendering: crispEdges; }
+.etiqueta-digitos { font-family: "Courier New", monospace; font-size: 7pt; letter-spacing: .6pt; line-height: 1; }

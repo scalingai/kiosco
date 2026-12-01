@@ -15,6 +15,8 @@ import SelectorNombre from "@/components/SelectorNombre";
 import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
 import {
   aRenglonesAGuardar,
+  costoConIva,
+  netoDelRenglon,
   renglonVacio,
   renglonesCargados,
   RenglonInvalido,
@@ -25,6 +27,7 @@ import {
 } from "@/lib/negocio";
 import { normalizarNombre } from "@/lib/nombres";
 import { centavosAPesos, formatearCentavos, parsearMonto } from "@/lib/plata";
+import { Nada } from "@/components/Tabla";
 
 /** Lo escrito en cada medio, listo para `repartirPago`. */
 function montosComoPagos(montos: MontosPorMedio) {
@@ -239,72 +242,169 @@ export default function FormCompra({
   const sinPrecioYSinTotal =
     !monto.trim() && renglonesCargados(items).some((i) => !i.importe.trim());
 
+  /* ── El cuadre contra el papel ──────────────────────────────────────── */
+
+  let guardables: ReturnType<typeof aRenglonesAGuardar> = [];
+  try {
+    guardables = aRenglonesAGuardar(items);
+  } catch {
+    guardables = [];
+  }
+  const bruto = guardables.reduce((t, r) => t + (r.importeCentavos ?? 0), 0);
+  const descuentosDeRenglon = guardables.reduce(
+    (t, r) =>
+      t +
+      (r.importeCentavos != null
+        ? r.importeCentavos - (netoDelRenglon(r) ?? 0)
+        : 0),
+    0,
+  );
+  const calculado = Math.max(0, suma - descuentoDeLaFactura);
+  const conIva = costoConIva(calculado, true);
+  const declarado = monto.trim() ? parsearMonto(monto) : null;
+  const sinImporte = guardables.filter((r) => r.importeCentavos == null).length;
+  // El IVA del mayorista se redondea sobre el total y no renglón por
+  // renglón: un peso de diferencia por renglón no es un error de carga.
+  const tolerancia = 100 * Math.max(1, guardables.length);
+
+  type Veredicto = { tono: "pago" | "deuda" | "espera"; texto: string } | null;
+  const veredicto: Veredicto = (() => {
+    if (calculado <= 0) return null;
+    if (declarado == null) {
+      return enBlanco
+        ? {
+            tono: "espera",
+            texto: `Sin el total de la factura se anota ${formatearCentavos(calculado)}, que es SIN IVA. Si pagaste la factura con IVA, poné ese total.`,
+          }
+        : null;
+    }
+    if (declarado === calculado) {
+      return { tono: "pago", texto: "Cuadra: los renglones dan lo mismo que la factura." };
+    }
+    if (enBlanco && Math.abs(declarado - conIva) <= tolerancia) {
+      return {
+        tono: "pago",
+        texto: "Cuadra: los renglones más el 21% de IVA dan lo que dice la factura.",
+      };
+    }
+    const diferencia = declarado - calculado;
+    return {
+      tono: "deuda",
+      texto:
+        `No cuadra: la factura dice ${formatearCentavos(declarado)} y los renglones dan ${formatearCentavos(calculado)}` +
+        (enBlanco ? ` (${formatearCentavos(conIva)} con IVA)` : "") +
+        `. Diferencia: ${diferencia > 0 ? "" : "−"}${formatearCentavos(Math.abs(diferencia))}. ` +
+        (sinImporte > 0
+          ? `Hay ${sinImporte === 1 ? "un renglón" : sinImporte + " renglones"} sin precio.`
+          : "Revisá si falta un renglón o un precio."),
+    };
+  })();
+
+  const CAMPO = "mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm";
+
   return (
-    <form onSubmit={enviar} className="space-y-3">
-      <label className="block">
-        <span className="text-xs text-tinta-suave">Proveedor</span>
-        <div className="mt-1">
-          <SelectorNombre
-            valor={nombre}
-            alCambiar={(texto) => setNombre(texto)}
-            opciones={proveedores}
-            queEs="Proveedor"
-            placeholder="Nombre del proveedor"
-            autoFocus={!proveedorInicial}
-          />
+    <form
+      onSubmit={enviar}
+      /*
+       * Enter NO manda la compra. En el celular la tecla "Ir" del teclado
+       * numérico está donde se busca "siguiente", y una compra a medio cargar
+       * se iba con la mitad de los renglones. Se anota con el botón, que es
+       * una decisión; los renglones usan Enter para pasar de campo.
+       */
+      onKeyDown={(e) => {
+        if (
+          e.key === "Enter" &&
+          (e.target as HTMLElement).tagName === "INPUT"
+        ) {
+          e.preventDefault();
+        }
+      }}
+      className="space-y-3"
+    >
+      {/* La cabecera de la factura: de quién, cuándo y qué número. */}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+        <label className="block">
+          <span className="text-xs text-tinta-suave">Proveedor</span>
+          <div className="mt-1">
+            <SelectorNombre
+              valor={nombre}
+              alCambiar={(texto) => setNombre(texto)}
+              opciones={proveedores}
+              queEs="Proveedor"
+              placeholder="Nombre del proveedor"
+              autoFocus={!proveedorInicial}
+            />
+          </div>
+          {proveedorNuevo && (
+            <span className="mt-1 block text-xs text-tinta-suave">
+              Proveedor nuevo. Si ya le comprabas, elegilo de la lista.
+            </span>
+          )}
+        </label>
+
+        <div className="grid grid-cols-2 gap-3 sm:contents">
+          <label className="block">
+            <span className="text-xs text-tinta-suave">Llegó el</span>
+            <input
+              type="date"
+              value={cuando}
+              onChange={(e) => setCuando(e.target.value)}
+              className={"cifra " + CAMPO}
+            />
+          </label>
+
+          <label className="block">
+            <span className="text-xs text-tinta-suave">Factura N.º</span>
+            <input
+              value={comprobante}
+              placeholder="opcional"
+              onChange={(e) => setComprobante(e.target.value)}
+              className={CAMPO}
+            />
+          </label>
         </div>
-        {proveedorNuevo && (
-          <span className="mt-1 block text-xs text-tinta-suave">
-            Proveedor nuevo. Si ya le comprabas, elegilo de la lista.
-          </span>
-        )}
-      </label>
+      </div>
 
       {/*
         Cambia el costo, no un rótulo: en blanco el mayorista factura + IVA, así
         que lo que sale de verdad cada unidad es el importe por 1,21.
 
-        Va pegado al proveedor y ANTES de los renglones porque es la decisión de
-        la que dependen todos los números de abajo: el costo por unidad y el
-        precio sugerido de cada producto se leen mientras se carga la factura, y
-        elegirlo después obliga a releer todo lo que ya se había mirado.
+        Va ANTES de los renglones porque es la decisión de la que dependen todos
+        los números de abajo: el costo por unidad y el precio sugerido de cada
+        producto se leen mientras se carga la factura.
       */}
-      <fieldset className="rounded-xl border border-linea bg-tarjeta px-3 py-2.5">
-        <legend className="px-1 text-xs text-tinta-suave">Cómo se compró</legend>
-        <div className="flex gap-2">
-          <button
-            type="button"
-            aria-pressed={enBlanco}
-            onClick={() => setEnBlanco(true)}
-            className={
-              "flex-1 rounded-lg border px-2 py-2 text-sm " +
-              (enBlanco
-                ? "border-acento bg-acento text-white"
-                : "border-linea bg-white text-tinta")
-            }
-          >
-            En blanco
-          </button>
-          <button
-            type="button"
-            aria-pressed={!enBlanco}
-            onClick={() => setEnBlanco(false)}
-            className={
-              "flex-1 rounded-lg border px-2 py-2 text-sm " +
-              (!enBlanco
-                ? "border-acento bg-acento text-white"
-                : "border-linea bg-white text-tinta")
-            }
-          >
-            En negro
-          </button>
+      <div
+        role="group"
+        aria-label="Cómo se compró"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1.5"
+      >
+        <div className="inline-flex rounded-lg bg-papel-hondo p-0.5">
+          {[
+            { valor: true, texto: "En blanco" },
+            { valor: false, texto: "En negro" },
+          ].map((o) => (
+            <button
+              key={o.texto}
+              type="button"
+              aria-pressed={enBlanco === o.valor}
+              onClick={() => setEnBlanco(o.valor)}
+              className={
+                "rounded-md px-4 py-1.5 text-sm transition-colors " +
+                (enBlanco === o.valor
+                  ? "bg-acento font-medium text-white shadow-sm"
+                  : "text-tinta-suave hover:text-tinta")
+              }
+            >
+              {o.texto}
+            </button>
+          ))}
         </div>
-        <p className="mt-2 text-xs text-tinta-suave">
+        <span className="text-xs text-tinta-suave">
           {enBlanco
-            ? "Con factura: al importe se le suma el IVA para saber el costo real."
+            ? "Con factura: el costo de cada producto es el importe + 21% de IVA."
             : "Sin factura: el importe ya es el costo."}
-        </p>
-      </fieldset>
+        </span>
+      </div>
 
       <EditorRenglones
         renglones={items}
@@ -313,66 +413,118 @@ export default function FormCompra({
         enBlanco={enBlanco}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-xs text-tinta-suave">Total de la factura</span>
-          <input
-            value={monto}
-            inputMode="decimal"
-            placeholder={suma > 0 ? String(centavosAPesos(suma)) : "opcional"}
-            onChange={(e) => setMonto(e.target.value)}
-            className="cifra mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-          />
-          <span className="mt-1 block text-xs text-tinta-suave">
-            {monto.trim()
-              ? "Vale este total, no la suma."
-              : totalDeLaCompra > 0
-                ? "Vacío usa la suma: " + formatearCentavos(totalDeLaCompra)
-                : "Si lo dejás vacío, se usa la suma de los renglones."}
-          </span>
-        </label>
-
-        {/* El descuento de toda la factura. El de un producto puntual va en su
-            renglón: son cosas distintas y se cargan donde aparecen. */}
-        <label className="block">
-          <span className="text-xs text-tinta-suave">
-            Descuento de la factura
-          </span>
-          <input
-            value={descuento}
-            inputMode="decimal"
-            placeholder="opcional"
-            onChange={(e) => setDescuento(e.target.value)}
-            className="cifra mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-          />
-          {descuento.trim() ? (
-            <input
-              value={descuentoNota}
-              placeholder="por qué: promo, pago contado…"
-              aria-label="Por qué el descuento"
-              onChange={(e) => setDescuentoNota(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-            />
-          ) : (
-            <span className="mt-1 block text-xs text-tinta-suave">
-              {/* No cambia el precio de venta: baja lo que pagaste, así que el
-                  margen sube. Cambiar la góndola es otra decisión. */}
-              Baja el costo, no el precio de venta.
-            </span>
+      {/*
+        El cuadre. Es lo que se hace con la factura en la mano: sumar los
+        renglones, restar el descuento y ver si da lo que dice el papel. Antes
+        el total de la factura era un campo suelto "opcional" y la suma un
+        texto gris arriba a la derecha: si no daba, no había forma de enterarse
+        sin hacer la cuenta de cabeza.
+      */}
+      <section
+        aria-label="Cuadre con la factura"
+        className="rounded-xl border border-linea bg-tarjeta px-3 py-2.5"
+      >
+        <dl className="cifra space-y-1 text-sm">
+          <div className="flex justify-between gap-3">
+            <dt className="font-sans text-tinta-suave">
+              Renglones
+              {guardables.length > 0 && ` (${guardables.length})`}
+            </dt>
+            <dd>{bruto > 0 ? formatearCentavos(bruto) : <Nada />}</dd>
+          </div>
+          {descuentosDeRenglon > 0 && (
+            <div className="flex justify-between gap-3">
+              <dt className="font-sans text-tinta-suave">Descuentos de renglón</dt>
+              <dd className="text-pago">−{formatearCentavos(descuentosDeRenglon)}</dd>
+            </div>
           )}
-        </label>
+          <div className="flex items-start justify-between gap-3">
+            {/* El descuento de toda la factura. El de un producto puntual va en
+                su renglón: son cosas distintas y se cargan donde aparecen. */}
+            <dt className="pt-1.5 font-sans text-tinta-suave">
+              Descuento de la factura
+              <span className="block text-[0.7rem]">
+                baja lo que pagaste, no el precio de venta
+              </span>
+            </dt>
+            <dd className="w-36 shrink-0 space-y-1">
+              <input
+                value={descuento}
+                inputMode="decimal"
+                placeholder="—"
+                aria-label="Descuento de la factura"
+                onChange={(e) => setDescuento(e.target.value)}
+                className="cifra w-full rounded-lg border border-linea bg-white px-2 py-1.5 text-right text-sm"
+              />
+              {descuento.trim() && (
+                <input
+                  value={descuentoNota}
+                  placeholder="por qué: promo, contado…"
+                  aria-label="Por qué el descuento"
+                  onChange={(e) => setDescuentoNota(e.target.value)}
+                  className="w-full rounded-lg border border-linea bg-white px-2 py-1 font-sans text-xs"
+                />
+              )}
+            </dd>
+          </div>
+          <div className="flex justify-between gap-3 border-t border-linea pt-1.5 font-medium">
+            <dt className="font-sans">Dan los renglones</dt>
+            <dd>{calculado > 0 ? formatearCentavos(calculado) : <Nada />}</dd>
+          </div>
+          {enBlanco && calculado > 0 && (
+            <div className="flex justify-between gap-3 text-tinta-suave">
+              <dt className="font-sans">con 21% de IVA</dt>
+              <dd>{formatearCentavos(conIva)}</dd>
+            </div>
+          )}
+          <div className="flex items-start justify-between gap-3 pt-1">
+            <dt className="pt-1.5 font-sans font-medium">
+              Total de la factura
+              <span className="block text-[0.7rem] font-normal text-tinta-suave">
+                {monto.trim()
+                  ? "vale este, no la suma"
+                  : "vacío usa lo que dan los renglones"}
+              </span>
+            </dt>
+            <dd className="w-36 shrink-0">
+              <input
+                value={monto}
+                inputMode="decimal"
+                placeholder={calculado > 0 ? String(centavosAPesos(calculado)) : "lo que dice el papel"}
+                aria-label="Total de la factura"
+                onChange={(e) => setMonto(e.target.value)}
+                className="cifra w-full rounded-lg border border-linea-fuerte bg-white px-2 py-1.5 text-right text-base font-medium"
+              />
+              {enBlanco && !monto.trim() && calculado > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setMonto(String(centavosAPesos(conIva)))}
+                  className="mt-1 block w-full text-right font-sans text-xs text-acento underline underline-offset-2"
+                >
+                  usar {formatearCentavos(conIva)} con IVA
+                </button>
+              )}
+            </dd>
+          </div>
+        </dl>
 
-        <label className="block">
-          <span className="text-xs text-tinta-suave">Llegó el</span>
-          <input
-            type="date"
-            value={cuando}
-            onChange={(e) => setCuando(e.target.value)}
-            className="cifra mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-          />
-        </label>
-      </div>
-
+        {veredicto && (
+          <p
+            role="status"
+            className={
+              "mt-2 rounded-lg px-3 py-2 text-sm " +
+              (veredicto.tono === "pago"
+                ? "bg-pago-tenue text-pago"
+                : veredicto.tono === "deuda"
+                  ? "bg-deuda-tenue text-deuda"
+                  : "bg-amber-100 text-amber-800")
+            }
+          >
+            {veredicto.tono === "pago" && "✓ "}
+            {veredicto.texto}
+          </p>
+        )}
+      </section>
 
       <fieldset className="rounded-xl border border-linea bg-tarjeta px-3 py-2.5">
         <legend className="px-1 text-xs text-tinta-suave">Cómo se paga</legend>
@@ -422,17 +574,7 @@ export default function FormCompra({
         )}
       </fieldset>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-xs text-tinta-suave">Factura o remito</span>
-          <input
-            value={comprobante}
-            placeholder="opcional"
-            onChange={(e) => setComprobante(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-          />
-        </label>
-
+      <div>
         <label className="block">
           <span className="text-xs text-tinta-suave">Nota</span>
           <input
@@ -460,9 +602,13 @@ export default function FormCompra({
       <button
         type="submit"
         disabled={guardando}
-        className="rounded-full bg-acento px-5 py-2.5 text-sm font-medium text-white disabled:opacity-45"
+        className="w-full rounded-full bg-acento px-5 py-3 text-sm font-medium text-white disabled:opacity-45 sm:w-auto"
       >
-        {guardando ? "Anotando…" : "Anotar compra"}
+        {guardando
+          ? "Anotando…"
+          : totalDeLaCompra > 0
+            ? `Anotar compra · ${formatearCentavos(totalDeLaCompra)}`
+            : "Anotar compra"}
       </button>
     </form>
   );

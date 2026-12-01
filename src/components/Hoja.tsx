@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Hoja que sube desde abajo. Se usa para todo lo que antes eran secciones de la
@@ -22,11 +23,23 @@ export default function Hoja({
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
 
+  /*
+   * `onCerrar` va por ref y NO en las dependencias del efecto. Casi todos los
+   * que usan la hoja le pasan una función nueva en cada render, y con ella en
+   * las dependencias el efecto corría de nuevo con cada tecla del formulario
+   * de adentro: le devolvía el foco al panel y el campo lo perdía. El efecto
+   * tiene que correr al abrir y al cerrar, nada más.
+   */
+  const cerrarRef = useRef(onCerrar);
+  useEffect(() => {
+    cerrarRef.current = onCerrar;
+  });
+
   useEffect(() => {
     if (!abierta) return;
 
     function alTeclear(evento: KeyboardEvent) {
-      if (evento.key === "Escape") onCerrar();
+      if (evento.key === "Escape") cerrarRef.current();
     }
     document.addEventListener("keydown", alTeclear);
 
@@ -45,11 +58,17 @@ export default function Hoja({
       document.body.style.overflow = overflowPrevio;
       document.body.style.paddingRight = paddingPrevio;
     };
-  }, [abierta, onCerrar]);
+  }, [abierta]);
 
   if (!abierta) return null;
 
-  return (
+  /*
+   * Al body, por portal. Dibujada donde se la llama, la hoja quedaba adentro
+   * del contexto de apilamiento de la página y el micrófono flotante del
+   * layout le pasaba por encima: tapaba justo el botón principal, que en el
+   * celular está abajo a la derecha.
+   */
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
@@ -81,6 +100,7 @@ export default function Hoja({
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

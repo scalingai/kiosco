@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { agregarProducto, archivar, marcarQueFalta } from "@/app/acciones";
+import { archivar, marcarQueFalta } from "@/app/acciones";
 
 /**
  * El botón de "falta" es lo único que se carga a mano en esta pantalla: el
@@ -76,56 +76,5 @@ export function BotonArchivar({ id }: { id: string }) {
         No
       </button>
     </span>
-  );
-}
-
-/**
- * Agregar algo que todavía no se compró nunca. La mayoría de los productos
- * entran solos por las compras; esto es para anotar un faltante antes de que
- * exista una factura que lo mencione.
- */
-export function FormProducto() {
-  const router = useRouter();
-  const [nombre, setNombre] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pendiente, empezar] = useTransition();
-
-  function enviar(evento: React.FormEvent) {
-    evento.preventDefault();
-    setError(null);
-    if (!nombre.trim()) {
-      setError("Poné un nombre.");
-      return;
-    }
-    empezar(async () => {
-      const resultado = await agregarProducto(nombre);
-      if (!resultado.ok) {
-        setError(resultado.error);
-        return;
-      }
-      setNombre("");
-      router.refresh();
-    });
-  }
-
-  return (
-    <form onSubmit={enviar} className="flex flex-wrap items-start gap-2">
-      <span className="min-w-0 flex-1">
-        <input
-          value={nombre}
-          placeholder="Agregar un producto a mano"
-          onChange={(e) => setNombre(e.target.value)}
-          className="w-full rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-        />
-        {error && <span className="mt-1 block text-xs text-deuda">{error}</span>}
-      </span>
-      <button
-        type="submit"
-        disabled={pendiente}
-        className="rounded-full bg-acento px-4 py-2 text-sm font-medium text-white disabled:opacity-45"
-      >
-        Agregar
-      </button>
-    </form>
   );
 }

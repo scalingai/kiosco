@@ -5,6 +5,7 @@ import type { Rango } from "@/lib/periodo";
 
 const SOLAPAS = [
   { href: "/finanzas", etiqueta: "Balance" },
+  { href: "/finanzas/resultado", etiqueta: "Resultado" },
   { href: "/inversion", etiqueta: "Inversión" },
   { href: "/finanzas/reparto", etiqueta: "Reparto" },
 ] as const;
@@ -34,7 +35,7 @@ export default function CabeceraFinanzas({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <h1 className="font-display text-3xl leading-none">Finanzas</h1>
-          {rango && <BarraPeriodo rango={rango} base="/finanzas" />}
+          {rango && <BarraPeriodo rango={rango} base={activa} />}
         </div>
         {acciones}
       </div>

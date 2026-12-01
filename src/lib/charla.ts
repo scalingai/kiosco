@@ -119,7 +119,8 @@ export function partirTexto(md: string): Bloque[] {
 /** Lo que hace cada acción de la app, dicho como lo diría una persona. */
 const ACCIONES: [RegExp, string][] = [
   [/^guardarCompra$/, "Cargando una compra"],
-  [/^(agregarProducto|altaPorCodigo)$/, "Dando de alta un producto"],
+  [/^(altaDeProducto|agregarProducto|altaPorCodigo)$/, "Dando de alta un producto"],
+  [/^crearFraccionado$/, "Armando un producto fraccionado"],
   [/^editarProducto$/, "Actualizando un producto"],
   [/^(archivar|archivarVarios)$/, "Archivando productos"],
   [/^guardarVenta$/, "Cargando una venta"],
