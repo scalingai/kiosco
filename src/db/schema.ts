@@ -199,6 +199,12 @@ export const categoriaGasto = pgEnum("categoria_gasto", [
   "mantenimiento",
   "retiro",
   "otros",
+  // Agregadas al final a propósito: un valor nuevo de un enum de Postgres se
+  // agrega con ADD VALUE, que no reordena ni toca las filas que ya existen.
+  /** bolsas, rollos de ticket, limpieza: lo que se gasta, no lo que se vende */
+  "insumos",
+  /** lo que se quedan Mercado Pago, el posnet o el banco por cobrar */
+  "comisiones",
 ]);
 
 /**

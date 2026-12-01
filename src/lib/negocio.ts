@@ -32,6 +32,8 @@ export const CATEGORIAS_GASTO = [
   "impuestos",
   "fletes",
   "mantenimiento",
+  "insumos",
+  "comisiones",
   "retiro",
   "otros",
 ] as const;
@@ -47,6 +49,8 @@ export const ETIQUETA_GASTO: Record<CategoriaGasto, string> = {
   impuestos: "Impuestos",
   fletes: "Fletes",
   mantenimiento: "Arreglos",
+  insumos: "Bolsas e insumos",
+  comisiones: "Comisiones (MP, posnet, banco)",
   retiro: "Retiro personal",
   otros: "Otros",
 };

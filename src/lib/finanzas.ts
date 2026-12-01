@@ -123,6 +123,8 @@ export type Totales = {
   comprasCentavos: number;
   /** Sólo lo que cuesta tener el negocio abierto: sin retiros ni inversión. */
   gastosCentavos: number;
+  /** Los gastos operativos de arriba, partidos por categoría. */
+  gastosPorCategoria: Partial<Record<CategoriaGasto, number>>;
   /** Plata de un socio al negocio (inversión inicial); NO entra en la ganancia. */
   inversionCentavos: number;
   /** Plata del negocio a un socio; NO entra en la ganancia, la reparte. */
@@ -207,13 +209,17 @@ export async function totalesDelPeriodo(tramo: Tramo): Promise<Totales> {
     ]);
 
   let gastosCentavos = 0;
+  const gastosPorCategoria: Partial<Record<CategoriaGasto, number>> = {};
   let inversionCentavos = 0;
   let retirosCentavos = 0;
   for (const g of filasGastos) {
     const monto = num(g.total);
     if (esRetiro(g.categoria)) retirosCentavos += monto;
     else if (esInversion(g.categoria)) inversionCentavos += monto;
-    else if (esGastoOperativo(g.categoria)) gastosCentavos += monto;
+    else if (esGastoOperativo(g.categoria)) {
+      gastosCentavos += monto;
+      gastosPorCategoria[g.categoria] = monto;
+    }
   }
 
   const ventasCentavos = num(filaVentas?.total);
@@ -231,6 +237,7 @@ export async function totalesDelPeriodo(tramo: Tramo): Promise<Totales> {
     ventasCantidad: num(filaVentas?.cantidad),
     comprasCentavos: num(filaCompras?.total),
     gastosCentavos,
+    gastosPorCategoria,
     inversionCentavos,
     retirosCentavos,
     fiadoCobradoCentavos: num(filaFiado?.total),
