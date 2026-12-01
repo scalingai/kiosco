@@ -916,6 +916,18 @@ export const productos = pgTable(
      */
     precioVentaCentavos: bigint("precio_venta_centavos", { mode: "number" }),
     /**
+     * Lo que sale UNA unidad, escrito a mano (ya con IVA si se compró en
+     * blanco): para lo que nunca pasó por una compra cargada —el stock que ya
+     * estaba, lo que se compró sin factura—.
+     *
+     * Es un RESPALDO, no compite con la compra: si hay una compra cargada de
+     * este producto, el costo sale de la última compra y esto no se usa. Así
+     * el costo de verdad sigue siendo el de la factura en cuanto existe una.
+     */
+    costoManualCentavos: bigint("costo_manual_centavos", { mode: "number" }),
+    /** cuándo se escribió el costo a mano, para saber si está viejo */
+    costoManualEn: timestamp("costo_manual_en", { withTimezone: true }),
+    /**
      * Por cuánto multiplicar el costo para sugerir el precio de ESTE producto,
      * en milésimas: 1400 es 1,4.
      *
@@ -943,6 +955,14 @@ export const productos = pgTable(
      * tiene.
      */
     recargoMilesimas: integer("recargo_milesimas"),
+    /**
+     * El precio FIJO cobrando por transferencia, Mercado Pago o tarjeta. Le
+     * gana a `recargo_milesimas` cuando está: el cigarrillo tiene dos precios
+     * de lista (efectivo y transferencia/MP), y un porcentaje redondeado a
+     * $100 no da el número exacto del cartel. En null, se usa el recargo (o el
+     * mismo precio si tampoco hay recargo).
+     */
+    precioOtroMedioCentavos: bigint("precio_otro_medio_centavos", { mode: "number" }),
     /**
      * Los productos PROPIOS: los que no se compran así, se arman en el kiosco
      * partiendo otro. La bolsa de gomitas de 1 kg se reparte en bolsitas; el

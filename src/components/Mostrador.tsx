@@ -236,6 +236,7 @@ export default function Mostrador({
         imagenUrl: producto.imagenUrl,
         precioBaseCentavos: producto.precioVentaCentavos ?? 0,
         recargoMilesimas: producto.recargoMilesimas,
+        precioOtroMedioCentavos: producto.precioOtroMedioCentavos,
         cantidad: 1,
         // Sin precio cargado entra en cero y la fila pide el número. Frenar la
         // venta porque falta un precio sería dejar de cobrar por un dato que se
@@ -248,6 +249,7 @@ export default function Mostrador({
           ? conRecargo(
               producto.precioVentaCentavos ?? 0,
               producto.recargoMilesimas,
+              producto.precioOtroMedioCentavos,
             )
           : (producto.precioVentaCentavos ?? 0),
         costoUnitarioCentavos: producto.costoRealCentavos,
@@ -376,6 +378,7 @@ export default function Mostrador({
       costoRealCentavos: null,
       multiplicadorMilesimas: null,
       recargoMilesimas: null,
+      precioOtroMedioCentavos: null,
     });
 
     olvidarCodigo();
@@ -429,18 +432,42 @@ export default function Mostrador({
         return {
           ...r,
           precioUnitarioCentavos: tarjeta
-            ? conRecargo(r.precioBaseCentavos, r.recargoMilesimas)
+            ? conRecargo(r.precioBaseCentavos, r.recargoMilesimas, r.precioOtroMedioCentavos)
             : r.precioBaseCentavos,
         };
       }),
     );
   }
 
+  /**
+   * Antes de cobrar por QR o transferencia: si hay productos con otro precio
+   * para esos medios y la venta estaba en efectivo, pasa a ese precio y frena.
+   * NO cobra en el mismo toque: el total cambió, y hay que cantárselo al
+   * cliente antes de que pague. El segundo toque cobra.
+   */
+  function pasarAPrecioMp(): boolean {
+    if (conTarjeta || conRecargoEncima === 0) return false;
+    const nuevo = renglones.reduce(
+      (t, r) =>
+        t +
+        r.cantidad *
+          (r.precioBaseCentavos != null
+            ? conRecargo(r.precioBaseCentavos, r.recargoMilesimas, r.precioOtroMedioCentavos)
+            : r.precioUnitarioCentavos),
+      0,
+    );
+    cambiarFormaDePago(true);
+    setError(
+      `Pasé a precio de transferencia/MP: el total ahora es ${formatearCentavos(nuevo)}. Cantáselo y tocá de nuevo para cobrar.`,
+    );
+    return true;
+  }
+
   /** Cuántos renglones del carrito cambian de precio con la tarjeta. */
   const conRecargoEncima = renglones.filter(
     (r) =>
       r.precioBaseCentavos != null &&
-      conRecargo(r.precioBaseCentavos, r.recargoMilesimas) >
+      conRecargo(r.precioBaseCentavos, r.recargoMilesimas, r.precioOtroMedioCentavos) !==
         r.precioBaseCentavos,
   ).length;
 
@@ -580,6 +607,8 @@ export default function Mostrador({
       return;
     }
 
+    if (pasarAPrecioMp()) return;
+
     setGuardando(true);
     const espera = await conLimiteDeTiempo(
       cobrarConQr({
@@ -642,6 +671,8 @@ export default function Mostrador({
       );
       return;
     }
+
+    if (pasarAPrecioMp()) return;
 
     setGuardando(true);
     const espera = await conLimiteDeTiempo(
@@ -1130,7 +1161,7 @@ export default function Mostrador({
                 <div className="flex gap-1">
                   {[
                     { tarjeta: false, texto: "Efectivo" },
-                    { tarjeta: true, texto: "Tarjeta o transferencia" },
+                    { tarjeta: true, texto: "Transferencia / MP / tarjeta" },
                   ].map((opcion) => (
                     <button
                       key={opcion.texto}
@@ -1152,8 +1183,8 @@ export default function Mostrador({
                   {conRecargoEncima === 1
                     ? "1 producto de este carrito"
                     : `${conRecargoEncima} productos de este carrito`}{" "}
-                  {conRecargoEncima === 1 ? "tiene" : "tienen"} recargo con
-                  tarjeta.
+                  {conRecargoEncima === 1 ? "tiene" : "tienen"} otro precio
+                  por transferencia, Mercado Pago o tarjeta.
                 </p>
               </div>
             )}
@@ -1182,7 +1213,17 @@ export default function Mostrador({
 
             <RepartoDePago
               montos={montos}
-              alCambiar={setMontos}
+              alCambiar={(nuevos) => {
+                setMontos(nuevos);
+                // Un solo medio elegido abajo manda también el precio de arriba:
+                // Mercado Pago o Banco es precio de transferencia, efectivo es
+                // precio de efectivo. Con dos medios no se toca (es una mezcla).
+                const usados = mediosUsados(nuevos);
+                const soloOtro = usados.length === 1 && usados[0] !== "efectivo";
+                const soloEfectivo = usados.length === 0;
+                if (soloOtro && !conTarjeta) cambiarFormaDePago(true);
+                if (soloEfectivo && conTarjeta) cambiarFormaDePago(false);
+              }}
               totalCentavos={total}
               conVuelto
             />

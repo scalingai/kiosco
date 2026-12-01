@@ -24,7 +24,12 @@ export const SIN_RECARGO = 1000;
 export function conRecargo(
   precioCentavos: number,
   recargoMilesimas: number | null | undefined,
+  /** el precio fijo para transferencia/MP, si el producto lo tiene: gana */
+  precioOtroMedioCentavos?: number | null,
 ): number {
+  if (precioOtroMedioCentavos != null && precioOtroMedioCentavos > 0) {
+    return precioOtroMedioCentavos;
+  }
   if (!recargoMilesimas || recargoMilesimas <= SIN_RECARGO) {
     return precioCentavos;
   }
@@ -53,6 +58,8 @@ export type RenglonCarrito = {
    */
   precioBaseCentavos?: number;
   recargoMilesimas?: number | null;
+  /** el precio fijo para transferencia/MP; le gana al recargo */
+  precioOtroMedioCentavos?: number | null;
   cantidad: number;
   precioUnitarioCentavos: number;
   /** lo que costaba esa unidad; null si el producto nunca se compró por la app */

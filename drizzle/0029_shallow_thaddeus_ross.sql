@@ -1,0 +1,1 @@
+ALTER TABLE "productos" ADD COLUMN "precio_otro_medio_centavos" bigint;

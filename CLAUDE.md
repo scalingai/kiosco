@@ -74,6 +74,28 @@ bulto. El renglón de una compra guarda lo que dice la factura —cuántos bulto
 mostrarlo. Guardarlo redondeado hace que el renglón deje de sumar lo que se
 pagó: $41.000 entre 18 unidades no da un número redondo.
 
+**El costo a mano es un respaldo, no una segunda verdad** (2026-12-01, pedido
+de Agus). `productos.costo_manual_centavos` es lo que sale UNA unidad, ya con
+IVA, escrito a mano o por el asistente: para el stock que ya estaba y lo que se
+compró sin factura. Se usa SÓLO mientras el producto no tenga una compra con
+costo (`costoDe: "mano"` en `FilaStock`); en cuanto hay una, manda la factura y
+el manual queda guardado pero no se usa. En un fraccionado, el manual del
+origen se divide por el rinde, igual que la compra.
+
+Cuando hay una FACTURA o un ticket (la foto de lo que se compró), lo que va es
+la compra (`guardarCompra`), no el costo a mano: la compra además suma las
+unidades al stock y le pone la deuda al proveedor. El costo a mano es para
+cuando no hay papel: «la Coca me sale $1.500».
+
+**El cigarrillo tiene dos precios de lista** (2026-12-01). `productos.
+precio_otro_medio_centavos` es el precio FIJO cobrando por transferencia,
+Mercado Pago o tarjeta, y le gana a `recargo_milesimas` (un porcentaje
+redondeado a $100 no da el número del cartel). En el mostrador, elegir Mercado
+Pago o Banco abajo pasa los renglones a ese precio en el momento, y Cobrar con
+QR o por transferencia estando en efectivo cambia el precio y FRENA: el total
+nuevo se le canta al cliente antes de que pague. Lo que se guarda en la venta
+es el precio que se cobró, como siempre.
+
 **Una compra se mide SIEMPRE en unidades.** Tres cajones de seis botellas son
 dieciocho botellas, y punto. Los `ml` o `gr` son del envase, no de la compra, y
 viven en `productos.contenido`. El renglón llegó a tener su propio selector de

@@ -134,6 +134,8 @@ export type ProductoVendible = {
   multiplicadorMilesimas: number | null;
   /** cuánto más sale con tarjeta; null es sin recargo */
   recargoMilesimas: number | null;
+  /** el precio fijo por transferencia/MP; le gana al recargo */
+  precioOtroMedioCentavos: number | null;
 };
 
 export async function listarParaVender(): Promise<ProductoVendible[]> {
@@ -150,6 +152,7 @@ export async function listarParaVender(): Promise<ProductoVendible[]> {
     costoRealCentavos: f.costoRealCentavos,
     multiplicadorMilesimas: f.multiplicadorMilesimas,
     recargoMilesimas: f.recargoMilesimas,
+    precioOtroMedioCentavos: f.precioOtroMedioCentavos,
   }));
 }
 
@@ -194,12 +197,19 @@ export type FilaStock = {
   enBlanco: boolean;
   /** lo que sale DE VERDAD: el de arriba con el IVA ya sumado si va */
   costoRealCentavos: number | null;
+  /** de dónde sale el costo: la última compra, o lo que se escribió a mano */
+  costoDe: "compra" | "mano" | null;
+  /** el costo a mano guardado (aunque no se use porque hay compra) */
+  costoManualCentavos: number | null;
+  costoManualEn: string | null;
   /** a cuánto se vende hoy, si alguien lo cargó */
   precioVentaCentavos: number | null;
   /** el multiplicador propio de este producto; null = usa el general */
   multiplicadorMilesimas: number | null;
   /** cuánto más sale pagándolo con tarjeta; null = sin recargo */
   recargoMilesimas: number | null;
+  /** el precio fijo por transferencia/MP (el cigarrillo); le gana al recargo */
+  precioOtroMedioCentavos: number | null;
   /** a cuánto habría que venderlo con SU multiplicador, ya redondeado */
   sugeridoCentavos: number | null;
   /** el margen que sale de verdad; sólo existe si hay precio de venta */
@@ -244,7 +254,7 @@ export type FilaStock = {
 export async function listarStock(): Promise<FilaStock[]> {
   const db = await getDb();
 
-  const [catalogo, renglones, fraccionados, existencias] = await Promise.all([
+  const [catalogo, renglones, fraccionados, existencias, manuales] = await Promise.all([
     db
       .select({
         id: productos.id,
@@ -267,10 +277,13 @@ export async function listarStock(): Promise<FilaStock[]> {
         precioVentaCentavos: productos.precioVentaCentavos,
         multiplicadorMilesimas: productos.multiplicadorMilesimas,
         recargoMilesimas: productos.recargoMilesimas,
+        precioOtroMedioCentavos: productos.precioOtroMedioCentavos,
         fraccionDeId: productos.fraccionDeId,
         rinde: productos.fraccionRinde,
         origenNombre: origen.nombre,
         stockMinimo: productos.stockMinimo,
+        costoManualCentavos: productos.costoManualCentavos,
+        costoManualEn: productos.costoManualEn,
       })
       .from(productos)
       .leftJoin(origen, eq(origen.id, productos.fraccionDeId))
@@ -313,7 +326,15 @@ export async function listarStock(): Promise<FilaStock[]> {
       .where(isNotNull(productos.fraccionDeId)),
 
     leerExistencias(),
+
+    // Los costos a mano de todos (archivados incluidos): el origen de un
+    // fraccionado puede no estar en la lista.
+    db
+      .select({ id: productos.id, centavos: productos.costoManualCentavos })
+      .from(productos)
+      .where(isNotNull(productos.costoManualCentavos)),
   ]);
+  const aMano = new Map(manuales.map((m) => [m.id, m.centavos!]));
 
   const ultima = new Map<string, (typeof renglones)[number]>();
   for (const renglon of renglones) {
@@ -377,8 +398,15 @@ export async function listarStock(): Promise<FilaStock[]> {
     // IVA. Sobre ESE número se calcula el precio sugerido y el margen, porque
     // sacar el margen contra el importe de la factura infla la ganancia un 21%.
     const enBlanco = compra?.enBlanco ?? false;
+    // Sin compra con costo, el escrito a mano (de la raíz, partido en lo que rinde).
+    // Ya viene con IVA: es lo que sale, no lo que dice un papel.
+    // «Sin compra» es sin una compra CON COSTO: un renglón cargado sin importe
+    // tampoco dice cuánto salió.
+    const manualRaiz = costoDelBulto == null && raiz ? aMano.get(raiz.id) : undefined;
+    const costoManual =
+      manualRaiz != null && raiz ? Math.round(manualRaiz / raiz.divisor) : null;
     const costoReal =
-      costo != null ? costoConIva(costo.centavos, enBlanco) : null;
+      costo != null ? costoConIva(costo.centavos, enBlanco) : costoManual;
     // Lo que sale UNA unidad del origen directo, para la cuenta "por bolsón".
     // En una cadena (caja → bolsón → bolsita) el origen directo es el bolsón:
     // la raíz dividida por todo lo de arriba menos este último paso.
@@ -388,7 +416,9 @@ export async function listarStock(): Promise<FilaStock[]> {
             Math.round(costoDelBulto.centavos / (raiz.divisor / vinculo.rinde)),
             enBlanco,
           )
-        : null;
+        : vinculo && manualRaiz != null && raiz
+          ? Math.round(manualRaiz / (raiz.divisor / vinculo.rinde))
+          : null;
 
     return {
       id: producto.id,
@@ -413,6 +443,7 @@ export async function listarStock(): Promise<FilaStock[]> {
       precioVentaCentavos: producto.precioVentaCentavos,
       multiplicadorMilesimas: producto.multiplicadorMilesimas,
       recargoMilesimas: producto.recargoMilesimas,
+      precioOtroMedioCentavos: producto.precioOtroMedioCentavos,
       sugeridoCentavos:
         costoReal != null
           ? precioSugerido(costoReal, producto.multiplicadorMilesimas)
@@ -422,7 +453,10 @@ export async function listarStock(): Promise<FilaStock[]> {
           ? calcularMargen(costoReal, producto.precioVentaCentavos)
           : null,
       falta: producto.falta,
-      costoCentavos: costo?.centavos ?? null,
+      costoCentavos: costo?.centavos ?? costoManual,
+      costoDe: costo != null ? "compra" : costoManual != null ? "mano" : null,
+      costoManualCentavos: producto.costoManualCentavos,
+      costoManualEn: producto.costoManualEn?.toISOString() ?? null,
       porCada: costo?.porCada ?? null,
       ultimaCompra: compra?.fecha ?? null,
       fraccion: vinculo ? { ...vinculo, costoOrigenCentavos: costoOrigen } : null,
@@ -671,6 +705,8 @@ export type FichaProducto = {
   multiplicadorMilesimas?: number | null;
   /** el recargo con tarjeta; `null` lo deja sin recargo */
   recargoMilesimas?: number | null;
+  /** el precio fijo por transferencia/MP; null lo saca */
+  precioOtroMedioCentavos?: number | null;
   /** la subcategoría; `null` lo deja sin rubro */
   categoriaId?: string | null;
   envase?: Envase | null;
@@ -686,6 +722,11 @@ export type FichaProducto = {
   fraccionRinde?: number | null;
   /** por debajo de cuántas hay que pedir; null lo saca */
   stockMinimo?: number | null;
+  /**
+   * Lo que sale una unidad, a mano (con IVA si va). Sólo se usa mientras el
+   * producto no tenga una compra cargada. null lo saca.
+   */
+  costoManualCentavos?: number | null;
 };
 
 /**
@@ -706,6 +747,7 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     precioVentaCentavos?: number | null;
     multiplicadorMilesimas?: number | null;
     recargoMilesimas?: number | null;
+    precioOtroMedioCentavos?: number | null;
     categoriaId?: string | null;
     envase?: Envase | null;
     codigoBarras?: string | null;
@@ -713,6 +755,8 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     fraccionDeId?: string | null;
     fraccionRinde?: number | null;
     stockMinimo?: number | null;
+    costoManualCentavos?: number | null;
+    costoManualEn?: Date | null;
   } = {};
 
   if (ficha.nombre != null) {
@@ -758,6 +802,14 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
       throw new Error("El multiplicador tiene que estar entre 1 y 10");
     }
     cambios.multiplicadorMilesimas = m;
+  }
+
+  if (ficha.precioOtroMedioCentavos !== undefined) {
+    const p = ficha.precioOtroMedioCentavos;
+    if (p != null && (!Number.isInteger(p) || p <= 0)) {
+      throw new Error("El precio por transferencia/MP tiene que ser mayor a cero.");
+    }
+    cambios.precioOtroMedioCentavos = p;
   }
 
   if (ficha.recargoMilesimas !== undefined) {
@@ -833,6 +885,15 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
       cambios.fraccionDeId = ficha.fraccionDeId;
       cambios.fraccionRinde = rendimiento;
     }
+  }
+
+  if (ficha.costoManualCentavos !== undefined) {
+    const c = ficha.costoManualCentavos;
+    if (c != null && (!Number.isInteger(c) || c <= 0 || c > 1_000_000_000)) {
+      throw new Error("El costo tiene que ser un monto mayor a cero.");
+    }
+    cambios.costoManualCentavos = c;
+    cambios.costoManualEn = c != null ? new Date() : null;
   }
 
   if (ficha.stockMinimo !== undefined) {
