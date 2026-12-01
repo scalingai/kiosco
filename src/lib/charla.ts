@@ -255,3 +255,15 @@ export function botonesFinales(charla: Mensaje[]): Boton[] {
   }
   return [];
 }
+
+/** Lo que se puede elegir en el selector de la caja (Agents acepta solo estos). */
+export const MODELOS = [
+  { id: "claude-opus-5-5", nombre: "Opus 5.5", detalle: "El más capaz: compras, código, decisiones" },
+  { id: "claude-sonnet-5-5", nombre: "Sonnet 5.5", detalle: "Más rápido y gasta menos: consultas del día a día" },
+] as const;
+
+export const ESFUERZOS = [
+  { id: "low", nombre: "Bajo" },
+  { id: "medium", nombre: "Medio" },
+  { id: "high", nombre: "Alto" },
+] as const;

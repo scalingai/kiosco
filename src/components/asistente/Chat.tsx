@@ -2,12 +2,20 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { escribirAlAsistente, frenarElAsistente } from "@/app/acciones";
+import {
+  ajustarElAsistente,
+  comoEstaElAsistente,
+  escribirAlAsistente,
+  frenarElAsistente,
+} from "@/app/acciones";
+import Hoja from "@/components/Hoja";
 import Markdown from "@/components/asistente/Markdown";
 import { useDictado } from "@/components/asistente/useDictado";
 import {
   armarCharla,
   botonesFinales,
+  ESFUERZOS,
+  MODELOS,
   type Bloque,
   type Boton,
   type Evento,
@@ -237,6 +245,47 @@ function DeAgus({ texto, fotos, ts, enviando }: { texto: string; fotos: string[]
   );
 }
 
+function BotonMas({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onClick}
+      aria-label="Agregar fotos o archivos"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-papel-hondo text-tinta transition-colors hover:bg-linea"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    </button>
+  );
+}
+
+function Icono({ cual }: { cual: string }) {
+  const comun = { className: "h-6 w-6 shrink-0 text-tinta", fill: "none", stroke: "currentColor", strokeWidth: 1.7, "aria-hidden": true } as const;
+  if (cual === "camara")
+    return (
+      <svg viewBox="0 0 24 24" {...comun}>
+        <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" strokeLinejoin="round" />
+        <circle cx="12" cy="12.5" r="3.4" />
+      </svg>
+    );
+  if (cual === "fotos")
+    return (
+      <svg viewBox="0 0 24 24" {...comun}>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="M20.5 15.5l-5-5-9 9" strokeLinejoin="round" />
+      </svg>
+    );
+  return (
+    <svg viewBox="0 0 24 24" {...comun}>
+      <path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z" strokeLinejoin="round" />
+      <path d="M14 3.5V8h4.5M12 17v-5M9.5 14.5L12 12l2.5 2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /* ── El chat ────────────────────────────────────────────────────────────── */
 
 export default function Chat({ configurado }: { configurado: boolean }) {
@@ -248,6 +297,14 @@ export default function Chat({ configurado }: { configurado: boolean }) {
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [frenando, setFrenando] = useState(false);
+  const [masAbierto, setMasAbierto] = useState(false);
+  const [modeloAbierto, setModeloAbierto] = useState(false);
+  const [enfocado, setEnfocado] = useState(false);
+  const [ajustes, setAjustes] = useState<{ modelo: string; esfuerzo: string }>({
+    modelo: "claude-opus-5-5",
+    esfuerzo: "",
+  });
+  const archivosRef = useRef<HTMLInputElement>(null);
 
   const siguiente = useRef(-1);
   const epoca = useRef("");
@@ -347,7 +404,12 @@ export default function Chat({ configurado }: { configurado: boolean }) {
   useEffect(() => {
     if (!configurado) return;
     // Se engancha apenas se monta (en un callback: el stream es un sistema externo que va avisando)
-    const arranque = setTimeout(() => void seguir(), 0);
+    const arranque = setTimeout(() => {
+      void seguir();
+      void comoEstaElAsistente().then((r) => {
+        if (r.ok) setAjustes({ modelo: r.datos.modelo, esfuerzo: r.datos.esfuerzo });
+      });
+    }, 0);
     return () => {
       clearTimeout(arranque);
       corte.current?.abort();
@@ -430,6 +492,17 @@ export default function Chat({ configurado }: { configurado: boolean }) {
     }
   }
 
+  async function elegir(modelo?: string, esfuerzo?: string) {
+    setAjustes((a) => ({ modelo: modelo ?? a.modelo, esfuerzo: esfuerzo ?? a.esfuerzo }));
+    const r = await ajustarElAsistente(modelo, esfuerzo);
+    if (r.ok) setAjustes({ modelo: r.datos.modelo, esfuerzo: r.datos.esfuerzo });
+    else setError(r.error);
+  }
+
+  const nombreModelo = MODELOS.find((m) => m.id === ajustes.modelo)?.nombre ?? "Opus 5.5";
+  const nombreEsfuerzo = ESFUERZOS.find((e) => e.id === ajustes.esfuerzo)?.nombre ?? "Medio";
+  const abierta = enfocado || Boolean(texto) || fotos.length > 0 || dictado.estado !== "quieto";
+
   const estadoTexto = !configurado
     ? "Sin conectar"
     : trabajando
@@ -466,17 +539,6 @@ export default function Chat({ configurado }: { configurado: boolean }) {
             {estadoTexto}
           </p>
         </div>
-        {trabajando && conexion === "en-vivo" && (
-          <button
-            type="button"
-            onClick={frenar}
-            disabled={frenando}
-            className="flex items-center gap-1.5 rounded-full border border-linea-fuerte bg-tarjeta px-3 py-1.5 text-sm text-tinta transition-colors hover:border-deuda hover:text-deuda disabled:opacity-60"
-          >
-            <span className="block h-2.5 w-2.5 rounded-sm bg-current" aria-hidden="true" />
-            {frenando ? "Frenando…" : "Frenar"}
-          </button>
-        )}
       </div>
 
       {!configurado && (
@@ -583,7 +645,12 @@ export default function Chat({ configurado }: { configurado: boolean }) {
             </p>
           )}
 
-          <div className="rounded-3xl border border-linea-fuerte bg-tarjeta shadow-lg focus-within:border-acento">
+          <div
+            className={
+              "border border-linea-fuerte bg-tarjeta shadow-lg transition-[border-radius] focus-within:border-acento/60 " +
+              (abierta ? "rounded-[1.75rem]" : "rounded-full")
+            }
+          >
             {fotos.length > 0 && (
               <div className="flex gap-2 overflow-x-auto px-3 pt-3">
                 {fotos.map((f) => (
@@ -602,87 +669,187 @@ export default function Chat({ configurado }: { configurado: boolean }) {
                 ))}
               </div>
             )}
-            <div className="flex items-end gap-1 p-1.5">
-              <button
-                type="button"
-                aria-label="Sacar una foto"
-                onClick={() => camaraRef.current?.click()}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta"
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5z" strokeLinejoin="round" />
-                  <circle cx="12" cy="12.5" r="3.4" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                aria-label="Elegir fotos"
-                onClick={() => galeriaRef.current?.click()}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta"
-              >
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-                  <circle cx="9" cy="10" r="1.6" />
-                  <path d="M20.5 15.5l-5-5-9 9" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <input ref={camaraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void sumarFotos(e.target.files); e.target.value = ""; }} />
-              <input ref={galeriaRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => { void sumarFotos(e.target.files); e.target.value = ""; }} />
+
+            <div className={abierta ? "flex flex-col gap-1 p-2" : "flex items-center gap-1.5 p-1.5"}>
+              {!abierta && <BotonMas onClick={() => setMasAbierto(true)} />}
               <textarea
                 ref={cajaRef}
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
                 onKeyDown={alTeclear}
+                onFocus={() => setEnfocado(true)}
+                onBlur={() => setEnfocado(false)}
                 rows={1}
-                placeholder={dictado.estado === "grabando" ? "Te escucho…" : fotos.length ? "Contale qué es (opcional)" : "Escribile o dictale…"}
+                placeholder={
+                  dictado.estado === "grabando"
+                    ? "Te escucho…"
+                    : trabajando
+                      ? "Encolá un mensaje"
+                      : fotos.length
+                        ? "Contale qué es (opcional)"
+                        : "Escribile al asistente"
+                }
                 aria-label="Mensaje para el asistente"
-                className="max-h-44 min-h-10 flex-1 resize-none bg-transparent px-2 py-2.5 text-[0.95rem] text-tinta outline-none placeholder:text-tinta-suave/70"
+                className={
+                  "max-h-44 min-h-10 flex-1 resize-none bg-transparent text-[0.95rem] text-tinta outline-none placeholder:text-tinta-suave/70 " +
+                  (abierta ? "px-2.5 pt-1.5" : "px-1 py-2.5")
+                }
               />
-              {dictado.estado === "grabando" ? (
-                <button
-                  type="button"
-                  onClick={dictado.parar}
-                  aria-label="Terminar de dictar"
-                  className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-deuda px-3.5 text-sm text-white shadow-sm"
-                >
-                  <span className="grabando block h-2.5 w-2.5 rounded-sm bg-white" aria-hidden="true" />
-                  <span className="cifra">{Math.floor(dictado.segundos / 60)}:{String(dictado.segundos % 60).padStart(2, "0")}</span>
-                </button>
-              ) : dictado.estado === "escribiendo" ? (
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-papel-hondo text-tinta-suave" aria-label="Pasando a texto">
-                  <Girando className="h-4 w-4" />
-                </span>
-              ) : !texto.trim() && !fotos.length && !pendiente ? (
-                <button
-                  type="button"
-                  onClick={() => void dictado.arrancar()}
-                  aria-label="Dictar"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-acento text-white shadow-sm transition-all hover:bg-marca active:scale-95"
-                >
-                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
-                    <rect x="9" y="2.5" width="6" height="11" rx="3" />
-                    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-                  </svg>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void enviar()}
-                  disabled={(!texto.trim() && !fotos.length) || Boolean(pendiente)}
-                  aria-label="Mandar"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-acento text-white shadow-sm transition-all hover:bg-marca active:scale-95 disabled:bg-linea-fuerte disabled:shadow-none"
-                >
-                  {pendiente ? (
-                    <Girando className="h-4 w-4" />
-                  ) : (
-                    <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-                      <path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  )}
-                </button>
-              )}
+              <div className="flex items-center gap-1.5">
+                {abierta && (
+                  <>
+                    <BotonMas onClick={() => setMasAbierto(true)} />
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setModeloAbierto(true)}
+                      className="flex h-10 items-center gap-1.5 rounded-full bg-papel-hondo px-3.5 text-sm text-tinta transition-colors hover:bg-linea"
+                    >
+                      {nombreModelo}
+                      <span className="text-tinta-suave">{nombreEsfuerzo}</span>
+                    </button>
+                    <span className="flex-1" />
+                  </>
+                )}
+                {dictado.estado === "grabando" ? (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={dictado.parar}
+                    aria-label="Terminar de dictar"
+                    className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-deuda px-3.5 text-sm text-white"
+                  >
+                    <span className="grabando block h-2.5 w-2.5 rounded-full bg-white" aria-hidden="true" />
+                    <span className="cifra">
+                      {Math.floor(dictado.segundos / 60)}:{String(dictado.segundos % 60).padStart(2, "0")}
+                    </span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => void dictado.arrancar()}
+                    disabled={dictado.estado === "escribiendo"}
+                    aria-label="Dictar"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-papel-hondo text-tinta transition-colors hover:bg-linea disabled:opacity-70"
+                  >
+                    {dictado.estado === "escribiendo" ? (
+                      <Girando className="h-4 w-4" />
+                    ) : (
+                      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                        <rect x="9" y="3" width="6" height="11" rx="3" />
+                        <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+                      </svg>
+                    )}
+                  </button>
+                )}
+                {trabajando && !texto.trim() && !fotos.length ? (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={frenar}
+                    disabled={frenando || conexion !== "en-vivo"}
+                    aria-label="Frenar"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tinta text-white transition-colors hover:bg-deuda disabled:opacity-60"
+                  >
+                    <span className="block h-3.5 w-3.5 rounded-[3px] bg-white" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => void enviar()}
+                    disabled={(!texto.trim() && !fotos.length) || Boolean(pendiente)}
+                    aria-label="Mandar"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-acento text-white transition-all hover:bg-marca active:scale-95 disabled:bg-linea-fuerte"
+                  >
+                    {pendiente ? (
+                      <Girando className="h-4 w-4" />
+                    ) : (
+                      <svg viewBox="0 0 24 24" className="h-[1.1rem] w-[1.1rem]" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true">
+                        <path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
+
+          <input ref={camaraRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void sumarFotos(e.target.files); e.target.value = ""; }} />
+          <input ref={galeriaRef} type="file" accept="image/*" multiple hidden onChange={(e) => { void sumarFotos(e.target.files); e.target.value = ""; }} />
+          <input ref={archivosRef} type="file" accept="application/pdf,image/*" multiple hidden onChange={(e) => { void sumarFotos(e.target.files); e.target.value = ""; }} />
+
+          <Hoja abierta={masAbierto} titulo="Agregar" onCerrar={() => setMasAbierto(false)}>
+            <div className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-tarjeta">
+              {[
+                { etiqueta: "Cámara", detalle: "Sacale una foto a la factura o al ticket", ref: camaraRef, icono: "camara" },
+                { etiqueta: "Fotos", detalle: "Elegí de la galería (hasta 8)", ref: galeriaRef, icono: "fotos" },
+                { etiqueta: "Archivos", detalle: "Un PDF de la factura o una lista", ref: archivosRef, icono: "archivo" },
+              ].map((o) => (
+                <button
+                  key={o.etiqueta}
+                  type="button"
+                  onClick={() => {
+                    setMasAbierto(false);
+                    o.ref.current?.click();
+                  }}
+                  className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-papel"
+                >
+                  <Icono cual={o.icono} />
+                  <span>
+                    <span className="block text-[0.95rem] text-tinta">{o.etiqueta}</span>
+                    <span className="block text-xs text-tinta-suave">{o.detalle}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Hoja>
+
+          <Hoja abierta={modeloAbierto} titulo="Modelo y esfuerzo" onCerrar={() => setModeloAbierto(false)}>
+            <div className="space-y-4">
+              <div className="divide-y divide-linea overflow-hidden rounded-2xl border border-linea bg-tarjeta">
+                {MODELOS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => void elegir(m.id, undefined)}
+                    className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-papel"
+                  >
+                    <span>
+                      <span className="block text-[0.95rem] text-tinta">{m.nombre}</span>
+                      <span className="block text-xs text-tinta-suave">{m.detalle}</span>
+                    </span>
+                    {ajustes.modelo === m.id && <Tilde />}
+                  </button>
+                ))}
+              </div>
+              <div>
+                <p className="mb-2 px-1 text-xs uppercase tracking-wide text-tinta-suave">Esfuerzo</p>
+                <div className="grid grid-cols-3 gap-1 rounded-full bg-papel-hondo p-1">
+                  {ESFUERZOS.map((e) => {
+                    const activo = (ajustes.esfuerzo || "medium") === e.id;
+                    return (
+                      <button
+                        key={e.id}
+                        type="button"
+                        onClick={() => void elegir(undefined, e.id)}
+                        className={
+                          "rounded-full py-2 text-sm transition-colors " +
+                          (activo ? "bg-tarjeta font-medium text-tinta shadow-sm" : "text-tinta-suave hover:text-tinta")
+                        }
+                      >
+                        {e.nombre}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 px-1 text-xs text-tinta-suave">
+                  Si está trabajando, el cambio se aplica cuando termine lo que está haciendo.
+                </p>
+              </div>
+            </div>
+          </Hoja>
         </div>
       )}
     </div>

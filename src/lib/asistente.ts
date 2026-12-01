@@ -102,6 +102,8 @@ export type EstadoAsistente = {
   estado: "despierto" | "dormido" | "nunca";
   trabajando: boolean;
   esperando: boolean;
+  modelo: string;
+  esfuerzo: string;
 };
 
 export type AdjuntoAEnviar = { nombre: string; datos: string };
@@ -116,6 +118,10 @@ export function enviarAlAsistente(texto: string, adjuntos: AdjuntoAEnviar[]) {
 
 export function estadoDelAsistente() {
   return pedir<EstadoAsistente>({ accion: "estado" });
+}
+
+export function ajustarAsistente(modelo?: string, esfuerzo?: string) {
+  return pedir<EstadoAsistente>({ accion: "ajustes", modelo, esfuerzo });
 }
 
 export function frenarAlAsistente() {

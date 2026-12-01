@@ -61,6 +61,7 @@ import {
   type EstadoPedido,
 } from "@/lib/pedidos";
 import {
+  ajustarAsistente,
   enviarAlAsistente,
   estadoDelAsistente,
   frenarAlAsistente,
@@ -618,6 +619,18 @@ export async function frenarElAsistente(): Promise<Resultado<{ frenado: boolean 
 export async function comoEstaElAsistente(): Promise<Resultado<EstadoAsistente>> {
   try {
     return { ok: true, datos: await estadoDelAsistente() };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** El modelo y el esfuerzo del asistente (el selector de la caja del chat). */
+export async function ajustarElAsistente(
+  modelo?: string,
+  esfuerzo?: string,
+): Promise<Resultado<EstadoAsistente>> {
+  try {
+    return { ok: true, datos: await ajustarAsistente(modelo, esfuerzo) };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
