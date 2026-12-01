@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FormCompra from "@/components/FormCompra";
 import Menu from "@/components/Menu";
@@ -15,7 +15,6 @@ import { hoyLocal } from "@/lib/fechas";
 import type { ProductoVendible } from "@/lib/stock";
 import {
   aItemsAGuardar,
-  itemVacio,
   itemsCargados,
   MontoInvalido,
   sumarItems,
@@ -25,23 +24,6 @@ import {
 import { centavosAPesos, formatearCentavos, parsearMonto } from "@/lib/plata";
 
 type Candidato = { id: string; nombre: string };
-
-type ItemPropuesto = {
-  descripcion: string;
-  cantidad: number;
-  precioUnitarioCentavos: number | null;
-};
-
-type Propuesta = {
-  nombreDicho: string;
-  clienteId: string | null;
-  nombreResuelto: string;
-  esClienteNuevo: boolean;
-  tipo: "fiado" | "pago";
-  totalCentavos: number | null;
-  items: ItemPropuesto[];
-  nota: string | null;
-};
 
 /** Lo que se edita en pantalla: todo texto hasta que se confirma. */
 type Borrador = {
@@ -56,44 +38,6 @@ type Borrador = {
 
 type Estado = "quieto" | "grabando" | "procesando" | "revisando" | "guardando";
 
-const FORMATOS = [
-  { mime: "audio/webm;codecs=opus", extension: "webm" },
-  { mime: "audio/webm", extension: "webm" },
-  { mime: "audio/mp4", extension: "mp4" },
-  { mime: "audio/ogg;codecs=opus", extension: "ogg" },
-];
-
-function elegirFormato() {
-  if (typeof MediaRecorder === "undefined") return null;
-  return (
-    FORMATOS.find((f) => MediaRecorder.isTypeSupported(f.mime)) ?? {
-      mime: "",
-      extension: "webm",
-    }
-  );
-}
-
-function aBorrador(p: Propuesta): Borrador {
-  const items: ItemBorrador[] = p.items.map((item) => ({
-    descripcion: item.descripcion,
-    cantidad: String(item.cantidad),
-    precio:
-      item.precioUnitarioCentavos != null
-        ? String(centavosAPesos(item.precioUnitarioCentavos))
-        : "",
-  }));
-
-  return {
-    clienteId: p.clienteId,
-    nombre: p.nombreResuelto,
-    tipo: p.tipo,
-    total: p.totalCentavos != null ? String(centavosAPesos(p.totalCentavos)) : "",
-    items: items.length ? items : [itemVacio()],
-    nota: p.nota ?? "",
-  };
-}
-
-/** Lo que se va a anotar de verdad, para mostrarlo antes de confirmar. */
 function totalEfectivo(b: Borrador): { centavos: number; declarado: boolean } {
   if (b.total.trim()) {
     return { centavos: parsearMonto(b.total) ?? 0, declarado: true };
@@ -136,7 +80,6 @@ export default function AccionesFlotantes({
   const [transcripcion, setTranscripcion] = useState("");
   const [notaId, setNotaId] = useState<string | null>(null);
   const [borradores, setBorradores] = useState<Borrador[]>([]);
-  const [segundos, setSegundos] = useState(0);
   const [manualAbierto, setManualAbierto] = useState(false);
   const [ventaAbierta, setVentaAbierta] = useState(false);
   /*
@@ -159,134 +102,12 @@ export default function AccionesFlotantes({
     router.replace(cola ? `${ruta}?${cola}` : ruta, { scroll: false });
   }
 
-  const grabadorRef = useRef<MediaRecorder | null>(null);
-  const trozosRef = useRef<Blob[]>([]);
-
-  useEffect(() => {
-    if (estado !== "grabando") return;
-    const id = setInterval(() => setSegundos((s) => s + 1), 1000);
-    return () => clearInterval(id);
-  }, [estado]);
-
-  // Si el componente se desmonta mientras graba, hay que soltar el micrófono.
-  useEffect(() => {
-    return () => {
-      grabadorRef.current?.stream.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
-
   // El cartelito de "anotado" se va solo; el de error se queda hasta el próximo intento.
   useEffect(() => {
     if (!aviso) return;
     const id = setTimeout(() => setAviso(null), 4000);
     return () => clearTimeout(id);
   }, [aviso]);
-
-  const enviar = useCallback(async (blob: Blob, extension: string) => {
-    setEstado("procesando");
-    try {
-      const cuerpo = new FormData();
-      cuerpo.append(
-        "audio",
-        new File([blob], "nota." + extension, { type: blob.type }),
-      );
-      const respuesta = await fetch("/api/voz", { method: "POST", body: cuerpo });
-      const datos = await respuesta.json();
-
-      if (!respuesta.ok) {
-        setError(datos.error ?? "Falló la transcripción");
-        setEstado("quieto");
-        return;
-      }
-
-      setTranscripcion(datos.transcripcion ?? "");
-      setNotaId(datos.notaId ?? null);
-      const propuestas: Propuesta[] = datos.propuestas ?? [];
-      if (!propuestas.length) {
-        setError(
-          datos.transcripcion
-            ? "Escuché “" +
-                datos.transcripcion +
-                "” pero no encontré ningún fiado ni pago."
-            : "No se escuchó nada.",
-        );
-        setEstado("quieto");
-        return;
-      }
-      setBorradores(propuestas.map(aBorrador));
-      setEstado("revisando");
-    } catch {
-      setError("No pude mandar el audio. Fijate la conexión.");
-      setEstado("quieto");
-    }
-  }, []);
-
-  const arrancar = useCallback(async () => {
-    setError(null);
-    setAviso(null);
-    const formato = elegirFormato();
-    if (!formato) {
-      setError("Este navegador no puede grabar audio. Cargalo a mano con el +.");
-      return;
-    }
-
-    // Fuera de un origen seguro el navegador ni expone mediaDevices. Sin este
-    // chequeo el catch de abajo dice "no me diste permiso", que manda a buscar
-    // el problema donde no está.
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      setError(
-        "El micrófono sólo funciona con HTTPS. Entrá por https:// y no por IP.",
-      );
-      return;
-    }
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const grabador = new MediaRecorder(
-        stream,
-        formato.mime ? { mimeType: formato.mime } : undefined,
-      );
-      trozosRef.current = [];
-      grabador.ondataavailable = (e) => {
-        if (e.data.size > 0) trozosRef.current.push(e.data);
-      };
-      grabador.onstop = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(trozosRef.current, {
-          type: formato.mime || "audio/webm",
-        });
-        if (blob.size < 1200) {
-          setError(
-            "El audio salió muy corto. Tocá el micrófono, hablá, y tocalo de nuevo.",
-          );
-          setEstado("quieto");
-          return;
-        }
-        void enviar(blob, formato.extension);
-      };
-      grabadorRef.current = grabador;
-      grabador.start();
-      setSegundos(0);
-      setEstado("grabando");
-    } catch (problema) {
-      const nombre =
-        problema instanceof Error ? problema.name : "";
-      if (nombre === "NotFoundError" || nombre === "DevicesNotFoundError") {
-        setError("No encontré ningún micrófono en este dispositivo.");
-      } else if (nombre === "NotReadableError") {
-        setError("Otra app está usando el micrófono. Cerrala y probá de nuevo.");
-      } else {
-        setError(
-          "El navegador bloqueó el micrófono. Dale permiso en el candado de la barra de direcciones.",
-        );
-      }
-    }
-  }, [enviar]);
-
-  const parar = useCallback(() => {
-    grabadorRef.current?.stop();
-    grabadorRef.current = null;
-  }, []);
 
   function editar(indice: number, cambio: Partial<Borrador>) {
     setBorradores((previo) =>
@@ -377,8 +198,6 @@ export default function AccionesFlotantes({
     router.refresh();
   }
 
-  const grabando = estado === "grabando";
-  const procesando = estado === "procesando";
 
   return (
     <>
@@ -407,52 +226,9 @@ export default function AccionesFlotantes({
       <Menu conSalir={conSalir} onNuevaVenta={() => setVentaAbierta(true)} />
 
       {/*
-        El micrófono salió del menú. No se borró: es la forma más rápida de
-        anotar un fiado con las manos ocupadas, que es para lo que se hizo. Pero
-        dejó de ser una de las acciones principales, así que vive acá abajo como
-        un botón chico.
-
-        Mientras graba se agranda y se pone rojo, y eso NO es decoración: si el
-        botón de frenar no estuviera siempre a la vista, quedaría un micrófono
-        abierto que no se puede cortar sin ir a buscarlo.
+        El micrófono flotante del fiado se sacó (Agus, 01/12: «al pedo»). La
+        voz ahora vive en el asistente, que dicta con el mismo Whisper.
       */}
-      <button
-        type="button"
-        onClick={grabando ? parar : arrancar}
-        disabled={procesando}
-        aria-label={grabando ? "Frenar la grabación" : "Anotar por audio"}
-        className={
-          "fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full shadow-lg transition-all disabled:opacity-70 " +
-          (grabando
-            ? "bg-deuda px-4 py-3 text-white"
-            : procesando
-              ? "bg-tarjeta px-4 py-3 text-tinta"
-              : "h-12 w-12 justify-center bg-tarjeta text-tinta-suave hover:text-tinta")
-        }
-      >
-        {grabando ? (
-          <>
-            <span className="grabando block h-3.5 w-3.5 shrink-0 rounded-sm bg-white" />
-            <span className="cifra text-sm">Frenar · {segundos}s</span>
-          </>
-        ) : procesando ? (
-          <span className="grabando text-sm">Escuchando…</span>
-        ) : (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            className="h-5 w-5"
-            aria-hidden="true"
-          >
-            <rect x="9" y="2.5" width="6" height="11" rx="3" />
-            <path d="M5.5 11a6.5 6.5 0 0 0 13 0" />
-            <path d="M12 17.5V21" />
-          </svg>
-        )}
-      </button>
 
       <Hoja
         abierta={ventaAbierta}

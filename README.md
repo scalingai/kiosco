@@ -39,6 +39,9 @@ panel de EasyPanel para producción. Están todas listadas en `.env.example`.
 | `PIN_ACCESO` | **Sí en producción** | El PIN que se pide al entrar. En local podés dejarlo vacío y no pide nada; en producción, si falta, la app devuelve 503 en todas las páginas a propósito. |
 | `GROQ_API_KEY` | Para el audio | La clave de Groq. Se saca de [console.groq.com/keys](https://console.groq.com/keys). Sin ella la app anda igual, pero el micrófono devuelve un error y hay que cargar a mano. |
 | `DATABASE_URL` | En producción | La conexión al Postgres. **Vacía en local**: sin ella usa PGlite en `.data/pg`. |
+| `CARGA_TOKEN` | No | Llave de `/api/carga`, la carga remota de catálogo y compras. Mínimo 32 caracteres (`openssl rand -hex 32`). Sin ella el endpoint no existe (404). |
+| `KIOSCO_AGENTS_SECRETO` | Para el asistente | El secreto compartido con Agents (el mismo valor en el VPS). Sin él, la solapa Asistente avisa que no está conectado. |
+| `AGENTS_URL` | No | Por defecto `https://agents.naviacloud.com`. |
 | `GROQ_MODELO_AUDIO` | No | Por defecto `whisper-large-v3-turbo`. |
 | `GROQ_MODELO_TEXTO` | No | Por defecto `openai/gpt-oss-120b`. |
 

@@ -35,7 +35,7 @@ async function firmar(datos: string, clave: string): Promise<string> {
 }
 
 /** Comparación de tiempo constante: comparar con === filtra el secreto. */
-function igualesEnTiempoConstante(a: string, b: string): boolean {
+export function igualesEnTiempoConstante(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diferencia = 0;
   for (let i = 0; i < a.length; i++) {
@@ -93,4 +93,23 @@ export function destinoSeguro(volver: string | null | undefined): string {
   if (!volver) return "/";
   if (!volver.startsWith("/") || volver.startsWith("//")) return "/";
   return volver;
+}
+
+/**
+ * La llave de la carga remota (`/api/carga`): un token largo en `CARGA_TOKEN`.
+ *
+ * Es OTRA llave que el PIN a propósito. El PIN se tipea en el mostrador y es
+ * corto; esta la usa una máquina y se puede rotar sin cerrarle la sesión a
+ * nadie. Si la variable no está, la carga remota no existe: el endpoint
+ * contesta 404 como si no hubiera nada ahí.
+ */
+export function tokenDeCarga(): string | null {
+  const token = process.env.CARGA_TOKEN?.trim();
+  // Un token corto se adivina. Mejor apagado que con una llave de juguete.
+  return token && token.length >= 32 ? token : null;
+}
+
+export function cargaAutorizada(cabecera: string | null, token: string): boolean {
+  if (!cabecera?.startsWith("Bearer ")) return false;
+  return igualesEnTiempoConstante(cabecera.slice(7).trim(), token);
 }

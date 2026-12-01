@@ -1,0 +1,17 @@
+categoria,producto,bultos,unidades_por_bulto,unidades,importe,nota
+Bebidas,Cerveza Brahma,1,6,6,11500,DUDA: ¿lata 473 o botella?
+Bebidas,Cerveza Heineken 710 ml,1,6,6,22500,
+Bebidas,"Coca-Cola 2,25 L",1,8,8,32500,"DUDA: ¿es el ""Pack Coca-Cola 2,25 L"" del cuaderno?"
+Bebidas,"Coca-Cola Zero 1,75 L",1,8,8,25000,
+Bebidas,"Sprite 2,25 L",1,8,8,32500,
+Bebidas,"Fanta 1,75 L",1,8,8,24000,
+Bebidas,Fanta 600 ml,1,6,6,7800,
+Bebidas,Cerveza Schneider,1,24,24,34000,DUDA: ¿lata 473 o 354?
+Bebidas,Cerveza Isenbeck,1,24,24,28000,DUDA: ¿lata 473 o 354?
+Bebidas,Cerveza Schneider 710 ml,1,24,24,52000,
+Bebidas,Jugo Baggio chico naranja (pack),1,,,8000,DUDA: ¿cuántas cajitas trae el pack?
+Bebidas,Jugo Baggio chico multifruta (pack),1,,,8000,DUDA: ¿cuántas cajitas trae el pack?
+Bebidas,Jugo Cepita naranja 1 L,3,,,36000,DUDA: 3 × $12.000: ¿packs de cuántos?
+Bebidas,Gancia,2,1,2,13000,DUDA: ¿botella de 950 ml?
+Bebidas,Vino Federico de Alvear,2,1,2,8600,DUDA: ¿es Federico de Alvear? ¿tinto o blanco?
+Bebidas,Fernet Branca 750 ml,2,1,2,33000,
