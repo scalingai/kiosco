@@ -224,14 +224,21 @@ marca cuando subió.
 **Toda escritura pasa por `src/app/acciones.ts`.** No agregar route handlers que
 inserten. Un solo lugar por donde entra todo.
 
-La única excepción de forma es `/api/carga` (2026-12-01, pedido de Agus): una
-entrada por HTTPS para cargar catálogo y compras desde una sesión en la nube,
-que no puede abrir el túnel SSH. NO escribe por su cuenta: cada acción llama a
-la misma función de `acciones.ts` que usa la pantalla. Se protege con
-`CARGA_TOKEN` (Bearer, tiempo constante) y sin esa variable contesta 404. La
-lista de acciones es cerrada y no tiene borrar, anular ni nada del fiado o las
-ventas: si hace falta una acción nueva, se piensa antes de agregarla, porque
-cada una es una puerta a producción desde internet.
+La única excepción de forma es `/api/carga` (2026-12-01, pedido de Agus): la
+entrada del asistente del kiosco (un agente de Agents) por HTTPS. NO escribe
+por su cuenta: la escritura es cualquier función exportada de `acciones.ts`, por
+su nombre, y la lectura es una lista EXPLÍCITA de consultas de `src/lib` que no
+escriben (`leer.<módulo>.<función>`). Acceso completo a propósito: Agus quiere
+que el asistente pueda hacer todo. Se protege con `CARGA_TOKEN` (Bearer, tiempo
+constante) y sin esa variable contesta 404. Una acción nueva en `acciones.ts`
+le aparece sola al asistente: pensala también como algo que se llama desde
+afuera. Lo que no existe tampoco por ahí: borrar (anular deja la fila).
+
+**El asistente no tiene tabla de mensajes.** La charla vive en la sesión del
+asistente en Agents; `/asistente` (solapa de Inicio) la lee en vivo por
+`/api/asistente/stream` y escribe con `escribirAlAsistente`. Todo lo firma el
+servidor con `KIOSCO_AGENTS_SECRETO` (`src/lib/asistente.ts`): el secreto no va
+al navegador. Guardar los mensajes también acá serían dos verdades.
 
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas

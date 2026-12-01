@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import BloqueInicio from "@/components/BloqueInicio";
 import Pastilla from "@/components/Pastilla";
+import Solapas from "@/components/Solapas";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
 import { balanceDelDia, deudaProveedores, type DeudaProveedor } from "@/lib/caja";
@@ -21,6 +22,12 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "El Osito" };
+
+/** El asistente vive como solapa de Inicio: el menú no suma secciones. */
+const SOLAPAS_INICIO = [
+  { href: "/", etiqueta: "Resumen" },
+  { href: "/asistente", etiqueta: "Asistente" },
+];
 
 /** Cuántas ventas del día se dibujan; el resto queda en /ventas. */
 const VENTAS_VISIBLES = 8;
@@ -222,6 +229,7 @@ export default async function Inicio() {
 
   return (
     <div className="space-y-3">
+      <Solapas solapas={SOLAPAS_INICIO} activa="/" />
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <h1 className="font-display text-2xl leading-none">Inicio</h1>
         <p className="text-sm text-tinta-suave">{fechaLarga(hoy)}</p>
