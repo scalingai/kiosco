@@ -3,6 +3,7 @@
 import Foto from "@/components/Foto";
 import { useState } from "react";
 import CeldaPrecio from "@/components/CeldaPrecio";
+import ProductoPropio from "@/components/ProductoPropio";
 import { BotonArchivar, BotonFalta } from "@/components/AccionesStock";
 import FichaProducto from "@/components/FichaProducto";
 import Hoja from "@/components/Hoja";
@@ -71,7 +72,13 @@ export default function TablaStock({
   marcas: Marca[];
   categorias: OpcionCategoria[];
 }) {
-  const [editando, setEditando] = useState<FilaStock | null>(null);
+  const [elegido, setElegido] = useState<FilaStock | null>(null);
+  // La ficha abierta se lee de las filas que llegaron del servidor, no de la
+  // copia que se guardó al tocarla: después de guardar algo adentro, los
+  // números de la ficha tienen que ser los nuevos.
+  const editando = elegido
+    ? (filas.find((f) => f.id === elegido.id) ?? elegido)
+    : null;
   const seleccion = useSeleccion();
 
   const columnas: Columna<FilaStock>[] = [
@@ -105,6 +112,17 @@ export default function TablaStock({
                 ]
                   .filter(Boolean)
                   .join(" · ")}
+              </span>
+            )}
+            {f.fraccion && (
+              <span
+                className="ml-1.5 text-[0.7rem] text-tinta-suave"
+                title={`Se arma partiendo «${f.fraccion.origen}»: salen ${f.fraccion.rinde} de cada uno`}
+              >
+                <span className="rounded bg-papel-hondo px-1 py-px text-[0.6rem] font-medium">
+                  propio
+                </span>{" "}
+                de {f.fraccion.origen} ÷ {f.fraccion.rinde}
               </span>
             )}
             {f.falta && (
@@ -254,7 +272,7 @@ export default function TablaStock({
         columnas={columnas}
         filas={filas}
         claveDe={(f) => f.id}
-        alClickearFila={setEditando}
+        alClickearFila={setElegido}
         seleccion={seleccion}
         vacio="Todavía no hay productos. La lista se llena sola: cada renglón con nombre de una compra entra acá con su último costo."
       />
@@ -263,7 +281,7 @@ export default function TablaStock({
       <Hoja
         abierta={editando !== null}
         titulo={editando?.nombre ?? ""}
-        onCerrar={() => setEditando(null)}
+        onCerrar={() => setElegido(null)}
       >
         {editando && (
           <>
@@ -316,9 +334,12 @@ export default function TablaStock({
               categoriaId={editando.categoriaId}
               envase={editando.envase}
               codigoBarras={editando.codigoBarras}
+              imagenUrl={editando.imagenUrl}
               marcas={marcas}
               categoriasDisponibles={categorias}
             />
+
+            <ProductoPropio fila={editando} />
 
             {/* Marcar que falta y archivar viven acá adentro y no en una
                 columna: la planilla es para leer, y cada columna de botones es

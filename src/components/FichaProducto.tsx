@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { editarProducto } from "@/app/acciones";
+import { editarProducto, proponerCodigoPropio } from "@/app/acciones";
+import { esCodigoPropio } from "@/lib/codigos";
 import { conRecargo } from "@/lib/carrito";
 import SelectorNombre from "@/components/SelectorNombre";
 import {
@@ -50,6 +51,7 @@ export default function FichaProducto({
   categoriaId,
   envase,
   codigoBarras,
+  imagenUrl,
   marcas,
   categoriasDisponibles,
 }: {
@@ -70,6 +72,8 @@ export default function FichaProducto({
   categoriaId: string | null;
   envase: Envase | null;
   codigoBarras: string | null;
+  /** el link de la foto, http(s) o una nuestra en /productos/… */
+  imagenUrl: string | null;
   marcas: Marca[];
   categoriasDisponibles: OpcionCategoria[];
 }) {
@@ -97,6 +101,21 @@ export default function FichaProducto({
   const [rubro, setRubro] = useState(categoriaId ?? "");
   const [envasado, setEnvasado] = useState<Envase | "">(envase ?? "");
   const [codigo, setCodigo] = useState(codigoBarras ?? "");
+  const [foto, setFoto] = useState(imagenUrl ?? "");
+  const [pidiendoCodigo, setPidiendoCodigo] = useState(false);
+
+  /** Trae el próximo código del kiosco; se guarda recién con "Guardar". */
+  async function generarCodigo() {
+    setPidiendoCodigo(true);
+    const resultado = await proponerCodigoPropio();
+    setPidiendoCodigo(false);
+    if (!resultado.ok) {
+      setError(resultado.error);
+      return;
+    }
+    setCodigo(resultado.datos.codigo);
+    setAviso(false);
+  }
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState(false);
   const [pendiente, empezar] = useTransition();
@@ -162,6 +181,7 @@ export default function FichaProducto({
         categoriaId: rubro || null,
         envase: envasado || null,
         codigoBarras: codigo.trim() || null,
+        imagenUrl: foto.trim() || null,
       });
       if (!resultado.ok) {
         setError(resultado.error);
@@ -372,17 +392,53 @@ export default function FichaProducto({
 
       <label className="block">
         <span className="text-xs text-tinta-suave">Código de barras</span>
-        <input
-          value={codigo}
-          inputMode="numeric"
-          placeholder="escaneá el producto"
-          onChange={(e) => setCodigo(e.target.value)}
-          className="cifra mt-1 w-56 rounded-lg border border-linea bg-white px-3 py-2 text-sm"
-        />
+        <span className="mt-1 flex flex-wrap items-center gap-2">
+          <input
+            value={codigo}
+            inputMode="numeric"
+            placeholder="escaneá el producto"
+            onChange={(e) => setCodigo(e.target.value)}
+            className="cifra w-56 rounded-lg border border-linea bg-white px-3 py-2 text-sm"
+          />
+          {!codigo.trim() && (
+            <button
+              type="button"
+              onClick={generarCodigo}
+              disabled={pidiendoCodigo}
+              className="rounded-full border border-linea px-3 py-1.5 text-xs text-acento disabled:opacity-45"
+            >
+              {pidiendoCodigo ? "Buscando…" : "Generar código propio"}
+            </button>
+          )}
+        </span>
         <span className="mt-1 block text-xs text-tinta-suave">
           {/* El lector USB escribe los dígitos como si fuera un teclado, así
               que esto se llena sin tocar nada más. */}
-          Poné el cursor acá y pasá el producto por el lector.
+          {esCodigoPropio(codigo.trim())
+            ? "Código del kiosco: no es de fábrica, sirve para las etiquetas propias."
+            : "Poné el cursor acá y pasá el producto por el lector. Si no trae código (algo suelto, fraccionado), generá uno propio."}
+        </span>
+      </label>
+
+      <label className="block">
+        <span className="text-xs text-tinta-suave">Foto</span>
+        <span className="mt-1 flex items-center gap-2">
+          {foto.trim() ? (
+            // eslint-disable-next-line @next/next/no-img-element -- link de cualquier dominio, sin optimizar a propósito
+            <img
+              src={foto.trim()}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-lg border border-linea bg-white object-contain"
+            />
+          ) : (
+            <span className="h-12 w-12 shrink-0 rounded-lg border border-dashed border-linea bg-papel-hondo" />
+          )}
+          <input
+            value={foto}
+            placeholder="https://… o /productos/archivo.jpg"
+            onChange={(e) => setFoto(e.target.value)}
+            className="min-w-0 flex-1 rounded-lg border border-linea bg-white px-3 py-2 text-sm"
+          />
         </span>
       </label>
 

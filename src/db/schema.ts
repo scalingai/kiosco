@@ -1,6 +1,8 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -10,6 +12,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 /**
@@ -922,6 +925,29 @@ export const productos = pgTable(
      * tiene.
      */
     recargoMilesimas: integer("recargo_milesimas"),
+    /**
+     * Los productos PROPIOS: los que no se compran así, se arman en el kiosco
+     * partiendo otro. La bolsa de gomitas de 1 kg se reparte en bolsitas; el
+     * atado de 20 se vende suelto.
+     *
+     * `fraccionDeId` es el producto que SÍ se compra, y `fraccionRinde` cuántas
+     * unidades de éste salen de UNA de aquél (10 bolsitas, 20 sueltos). El
+     * costo NO se guarda: se calcula al leer, el costo real del origen
+     * dividido por el rendimiento. Así, cuando sube el atado, el suelto sube
+     * solo, sin que nadie se acuerde de tocarlo — que es justo lo que no pasa.
+     *
+     * El rendimiento es lo que de verdad salió, no la cuenta del envase: de
+     * 1 kg no salen diez de 100 g si al fraccionar se pierde algo, y el costo
+     * tiene que cargar con esa merma.
+     *
+     * Van los dos o ninguno (lo cuida `actualizarProducto`). Uno solo no
+     * alcanza para calcular nada.
+     */
+    fraccionDeId: uuid("fraccion_de_id").references(
+      (): AnyPgColumn => productos.id,
+      { onDelete: "set null" },
+    ),
+    fraccionRinde: integer("fraccion_rinde"),
     /** marcado a mano cuando se ve el hueco en la góndola */
     falta: boolean("falta").notNull().default(false),
     archivadoEn: timestamp("archivado_en", { withTimezone: true }),
@@ -935,6 +961,14 @@ export const productos = pgTable(
     // no tienen código conviven sin pelearse.
     uniqueIndex("productos_codigo_barras_key").on(t.codigoBarras),
     index("productos_falta_idx").on(t.falta),
+    // Sólo que el rinde sea positivo. "Los dos o ninguno" NO va como check:
+    // el `on delete set null` del origen dejaría el rinde suelto y el borrado
+    // fallaría. Eso lo cuida `actualizarProducto`, y `listarStock` ignora un
+    // rinde sin origen.
+    check(
+      "productos_fraccion_rinde_positivo",
+      sql`${t.fraccionRinde} is null or ${t.fraccionRinde} > 0`,
+    ),
   ],
 );
 
