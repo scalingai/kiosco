@@ -489,10 +489,11 @@ export default function Chat({
 
   useEffect(() => () => fotos.forEach((f) => URL.revokeObjectURL(f.vista)), [fotos]);
 
-  async function sumarFotos(lista: FileList | null) {
+  async function sumarFotos(lista: FileList | File[] | null) {
     if (!lista?.length) return;
     const nuevas = await Promise.all(
       Array.from(lista)
+        .filter((f) => f.type.startsWith("image/") || f.type === "application/pdf")
         .slice(0, 8 - fotos.length)
         .map(async (f) => {
           const a = await achicar(f);
@@ -501,6 +502,37 @@ export default function Chat({
     );
     setFotos((prev) => [...prev, ...nuevas].slice(0, 8));
   }
+
+  /**
+   * Las imágenes del portapapeles (una captura, una foto copiada de WhatsApp).
+   * Vienen todas como «image.png»: se les pone un nombre propio para que no
+   * se pisen. Si lo pegado es texto, se deja pegar normal.
+   */
+  function archivosDe(datos: DataTransfer | null): File[] {
+    if (!datos) return [];
+    const desdeItems = Array.from(datos.items ?? [])
+      .filter((i) => i.kind === "file")
+      .map((i) => i.getAsFile())
+      .filter((f): f is File => f != null);
+    const lista = desdeItems.length ? desdeItems : Array.from(datos.files ?? []);
+    return lista
+      .filter((f) => f.type.startsWith("image/") || f.type === "application/pdf")
+      .map((f, i) =>
+        !f.name || /^image\.\w+$/.test(f.name)
+          ? new File([f], `pegada-${Date.now()}-${i}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: f.type })
+          : f,
+      );
+  }
+
+  function alPegar(e: React.ClipboardEvent) {
+    const archivos = archivosDe(e.clipboardData);
+    if (!archivos.length) return;
+    e.preventDefault();
+    void sumarFotos(archivos);
+  }
+
+  const [arrastrando, setArrastrando] = useState(false);
+  const llevaArchivos = (e: React.DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
 
   async function enviar(contenido?: string) {
     const mensaje = (contenido ?? texto).trim();
@@ -568,7 +600,31 @@ export default function Chat({
   const vacio = configurado && conexion !== "conectando" && !charla.length && !pendiente;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div
+      className="relative flex h-full min-h-0 flex-col"
+      onPaste={configurado ? alPegar : undefined}
+      onDragOver={(e) => {
+        if (!configurado || !llevaArchivos(e)) return;
+        e.preventDefault();
+        if (!arrastrando) setArrastrando(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setArrastrando(false);
+      }}
+      onDrop={(e) => {
+        if (!configurado || !llevaArchivos(e)) return;
+        e.preventDefault();
+        setArrastrando(false);
+        void sumarFotos(archivosDe(e.dataTransfer));
+        cajaRef.current?.focus();
+      }}
+    >
+      {arrastrando && (
+        <div className="pointer-events-none absolute inset-2 z-20 flex items-center justify-center rounded-[1.75rem] border-2 border-dashed border-acento bg-acento-tenue/80 text-sm font-medium text-acento">
+          Soltá las fotos acá
+        </div>
+      )}
       {/* Cabecera: quién es, cómo está y cerrar */}
       <div className="flex shrink-0 items-center gap-3 border-b border-linea bg-tarjeta/90 px-4 py-2.5 backdrop-blur">
         <Avatar />
