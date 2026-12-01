@@ -94,7 +94,7 @@ function IconoNuevaVenta() {
  * solapa de Fiado apagaba Ventas y el menú dejaba de decirte dónde estás.
  */
 const SECCIONES = [
-  { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/", "/asistente"] },
+  { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/"] },
   {
     href: "/ventas",
     etiqueta: "Ventas",
@@ -120,12 +120,6 @@ function seccionDe(ruta: string) {
   return SECCIONES.find((s) =>
     s.raices.some((r) => (r === "/" ? ruta === "/" : ruta.startsWith(r))),
   );
-}
-
-/** Cómo se llama la pantalla, para la barra del celular. */
-function tituloDe(ruta: string): string {
-  if (ruta.startsWith("/cliente/")) return "Cuenta del cliente";
-  return seccionDe(ruta)?.etiqueta ?? "El Osito";
 }
 
 /**
@@ -263,7 +257,13 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
       </aside>
 
       {/* Celular: arriba queda un solo botón, y todo lo demás sale de ahí. */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2 px-3 text-white escritorio:hidden">
+      {/*
+        Barra del celular. Con fondo propio (Agus, 01/12): transparente sobre la lava,
+        al scrollear la hoja blanca pasaba por debajo y el título quedaba ilegible,
+        como si la barra desapareciera. Y dice «El Osito», no el nombre de la
+        sección: la pantalla ya tiene su título y repetirlo era ruido.
+      */}
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 bg-marca/95 px-3 text-white shadow-sm backdrop-blur-md escritorio:hidden">
         <button
           type="button"
           onClick={() => setAbierto(true)}
@@ -284,8 +284,9 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
           </svg>
         </button>
 
-        <span className="min-w-0 flex-1 truncate font-display text-xl font-semibold leading-none">
-          {tituloDe(ruta)}
+        <span className="flex min-w-0 flex-1 items-center gap-2">
+          <Image src="/oso.png" alt="" width={28} height={28} className="h-7 w-7 object-contain" />
+          <span className="truncate font-display text-lg font-semibold leading-none">El Osito</span>
         </span>
       </header>
 
