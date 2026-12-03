@@ -1075,7 +1075,12 @@ export default function Mostrador({
               <span className="block truncate text-sm">
                 {renglon.descripcion}
               </span>
-              {renglon.precioUnitarioCentavos > 0 ? (
+              {/* Un renglón al que se le está escribiendo el precio sigue
+                  mostrando el campo: si se cambiara por el texto apenas vale
+                  algo, el primer dígito cerraba el campo y "800" había que
+                  tipearlo de a una cifra, volviendo a tocar cada vez. */}
+              {renglon.precioUnitarioCentavos > 0 &&
+              !(llaveDe(renglon) in precios) ? (
                 <span className="cifra block text-xs text-tinta-suave">
                   {formatearCentavos(renglon.precioUnitarioCentavos)} c/u
                 </span>
