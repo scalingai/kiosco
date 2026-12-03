@@ -13,7 +13,7 @@ export function normalizarNombre(nombre: string): string {
     .trim();
 }
 
-function distancia(a: string, b: string): number {
+export function distancia(a: string, b: string): number {
   if (a === b) return 0;
   if (!a.length) return b.length;
   if (!b.length) return a.length;
