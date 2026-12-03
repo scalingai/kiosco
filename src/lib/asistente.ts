@@ -21,13 +21,29 @@ import { createHmac } from "node:crypto";
  *
  *   POST  <AGENTS_URL>/api/plugins/chat/kiosco
  *         X-Kiosco-Firma: t=<epoch>,v1=<hex HMAC("<t>.<cuerpo>")>
- *   GET   …/kiosco/stream?desde=&epoca=&t=&f=   f = HMAC("<t>.stream.<desde>")
+ *   GET   …/kiosco/stream?q=&desde=&epoca=&t=&f=  f = HMAC("<t>.stream.<q>.<desde>")
  *   GET   …/kiosco/adjunto?a=&t=&f=           f = HMAC("<t>.adjunto.<a>")
  *
  * Contraparte: `plugins/chat/dashboard/kiosco_puente.py` en scalingai/agents.
+ *
+ * ── Dos asistentes, uno por socio (Agus, 03/12) ───────────────────────────
+ * Los dos socios se llaman Agustín: la app muestra dos burbujas, «P» (Agustin
+ * P) y «D» (Agustin D), sin otro PIN. Cada una habla con su propio asistente
+ * (su charla en Agents); comparten la memoria del negocio. Todo pedido lleva
+ * `quien` y el stream `q`, firmado como "<t>.stream.<q>.<desde>".
  */
 
 const AGENTS_URL_DEFECTO = "https://agents.naviacloud.com";
+
+export const QUIENES = ["p", "d"] as const;
+export type Quien = (typeof QUIENES)[number];
+
+/** «p» o «d»; cualquier otra cosa tira (nunca se adivina a cuál mandarle). */
+export function quienValido(q: unknown): Quien {
+  const v = String(q ?? "").trim().toLowerCase();
+  if (v === "p" || v === "d") return v;
+  throw new Error("Asistente inválido: es «p» o «d».");
+}
 
 export class AsistenteNoConfigurado extends Error {
   constructor() {
@@ -108,28 +124,30 @@ export type EstadoAsistente = {
 
 export type AdjuntoAEnviar = { nombre: string; datos: string };
 
-export function enviarAlAsistente(texto: string, adjuntos: AdjuntoAEnviar[]) {
+export function enviarAlAsistente(quien: Quien, texto: string, adjuntos: AdjuntoAEnviar[]) {
   return pedir<{ ok: true; kiosco: string; adjuntos: number }>({
     accion: "escribir",
+    quien,
     texto,
     adjuntos,
   });
 }
 
-export function estadoDelAsistente() {
-  return pedir<EstadoAsistente>({ accion: "estado" });
+export function estadoDelAsistente(quien: Quien) {
+  return pedir<EstadoAsistente>({ accion: "estado", quien });
 }
 
-export function ajustarAsistente(modelo?: string, esfuerzo?: string) {
-  return pedir<EstadoAsistente>({ accion: "ajustes", modelo, esfuerzo });
+export function ajustarAsistente(quien: Quien, modelo?: string, esfuerzo?: string) {
+  return pedir<EstadoAsistente>({ accion: "ajustes", quien, modelo, esfuerzo });
 }
 
-export function frenarAlAsistente() {
-  return pedir<{ ok: true; frenado: boolean }>({ accion: "frenar" });
+export function frenarAlAsistente(quien: Quien) {
+  return pedir<{ ok: true; frenado: boolean }>({ accion: "frenar", quien });
 }
 
 /** El stream NDJSON de la charla, tal cual lo manda Agents (para reenviarlo). */
 export async function abrirStream(
+  quien: Quien,
   desde: number,
   epoca: string,
   senal: AbortSignal,
@@ -140,7 +158,8 @@ export async function abrirStream(
     desde: String(desde),
     epoca,
     t,
-    f: firmar(secreto, `${t}.stream.${desde}`),
+    q: quien,
+    f: firmar(secreto, `${t}.stream.${quien}.${desde}`),
   });
   return fetch(`${url}/api/plugins/chat/kiosco/stream?${q}`, {
     cache: "no-store",

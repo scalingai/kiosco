@@ -151,10 +151,23 @@ function clampCenterX(centerPx: number, viewportW: number, size: number): number
   return Math.min(right, Math.max(left, centerPx));
 }
 
-function readStored(): DockPosition {
+/**
+ * Dos globitos (P y D, Agus 03/12): cada uno recuerda su lugar con su propia clave y arranca en su
+ * altura, así no quedan uno encima del otro. El de P usa la clave de siempre.
+ */
+export type DockOpciones = { clave?: string; yInicial?: number };
+
+function defecto(o: DockOpciones): DockPosition {
+  return typeof o.yInicial === "number"
+    ? { side: "right", y: Math.min(DOCK_MAX_Y, Math.max(DOCK_MIN_Y, o.yInicial)) }
+    : DEFAULT_POSITION;
+}
+
+function readStored(o: DockOpciones = {}): DockPosition {
+  const DEFAULT_POSITION = defecto(o);
   if (typeof window === "undefined") return DEFAULT_POSITION;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(o.clave ?? STORAGE_KEY);
     if (!raw) return DEFAULT_POSITION;
     const parsed = JSON.parse(raw) as Partial<DockPosition>;
     return {
@@ -170,9 +183,9 @@ function readStored(): DockPosition {
   }
 }
 
-function writeStored(position: DockPosition) {
+function writeStored(position: DockPosition, clave = STORAGE_KEY) {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(position));
+    window.localStorage.setItem(clave, JSON.stringify(position));
   } catch {
     /* sin persistencia — el globito sigue funcionando, sólo se olvida al recargar */
   }
@@ -197,8 +210,9 @@ function writeStored(position: DockPosition) {
  * `margenDerecho`: px que hay que dejar libres a la derecha. Con el riel de notificaciones abierto en
  * escritorio es su ancho: sin esto el globito quedaba encima de las notificaciones (27/10).
  */
-export function useDockPosition(size: number, chatAbierto = false, margenDerecho = 0) {
-  const [position, setPosition] = useState<DockPosition>(readStored);
+export function useDockPosition(size: number, chatAbierto = false, margenDerecho = 0, opciones: DockOpciones = {}) {
+  const { clave, yInicial } = opciones;
+  const [position, setPosition] = useState<DockPosition>(() => readStored({ clave, yInicial }));
   /** Centro del botón en px mientras se arrastra; `null` = quieto contra su pared. */
   const [dragCenter, setDragCenter] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState(() => ({
@@ -303,10 +317,10 @@ export function useDockPosition(size: number, chatAbierto = false, margenDerecho
         y: center.y / window.innerHeight,
       };
       setPosition(next);
-      writeStored(next);
+      writeStored(next, clave);
       setDragCenter(null);
     },
-    [centerFromPointer],
+    [centerFromPointer, clave],
   );
 
   /** El botón llama a esto en su `onClick`: `true` = venía de un arrastre, no abrir el chat. */

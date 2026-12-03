@@ -93,7 +93,9 @@ import {
   enviarAlAsistente,
   estadoDelAsistente,
   frenarAlAsistente,
+  quienValido,
   type EstadoAsistente,
+  type Quien,
 } from "@/lib/asistente";
 
 export type Resultado<T = null> =
@@ -921,6 +923,7 @@ export async function escribirAlAsistente(
   formulario: FormData,
 ): Promise<Resultado<{ adjuntos: number }>> {
   try {
+    const quien = quienValido(formulario.get("quien") ?? "p");
     const texto = String(formulario.get("texto") ?? "").trim();
     const archivos = formulario
       .getAll("fotos")
@@ -941,25 +944,29 @@ export async function escribirAlAsistente(
         datos: Buffer.from(await f.arrayBuffer()).toString("base64"),
       })),
     );
-    const r = await enviarAlAsistente(texto, adjuntos);
+    const r = await enviarAlAsistente(quien, texto, adjuntos);
     return { ok: true, datos: { adjuntos: r.adjuntos } };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
 }
 
-export async function frenarElAsistente(): Promise<Resultado<{ frenado: boolean }>> {
+export async function frenarElAsistente(
+  quien: Quien = "p",
+): Promise<Resultado<{ frenado: boolean }>> {
   try {
-    const r = await frenarAlAsistente();
+    const r = await frenarAlAsistente(quienValido(quien));
     return { ok: true, datos: { frenado: r.frenado } };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
 }
 
-export async function comoEstaElAsistente(): Promise<Resultado<EstadoAsistente>> {
+export async function comoEstaElAsistente(
+  quien: Quien = "p",
+): Promise<Resultado<EstadoAsistente>> {
   try {
-    return { ok: true, datos: await estadoDelAsistente() };
+    return { ok: true, datos: await estadoDelAsistente(quienValido(quien)) };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
@@ -969,9 +976,10 @@ export async function comoEstaElAsistente(): Promise<Resultado<EstadoAsistente>>
 export async function ajustarElAsistente(
   modelo?: string,
   esfuerzo?: string,
+  quien: Quien = "p",
 ): Promise<Resultado<EstadoAsistente>> {
   try {
-    return { ok: true, datos: await ajustarAsistente(modelo, esfuerzo) };
+    return { ok: true, datos: await ajustarAsistente(quienValido(quien), modelo, esfuerzo) };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
