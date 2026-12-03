@@ -68,6 +68,12 @@ mostrar una pantalla de "sin conexión" propia y terminó mostrándola con el
 servidor arriba. No agregues fallbacks de navegación ni caché de páginas: si no
 hay red, el error lo pone el navegador, que no se equivoca.
 
+**La promo por cantidad se guarda partida** (2026-12-03). «2 por $1.500» vive
+en `productos.promo_cantidad` + `promo_precio_centavos` y se aplica sola en el
+carrito (`importeDelRenglon()`), sólo en efectivo. Al cobrar, `aItemsDeVenta()`
+parte el renglón en unidades de promo y sueltas, porque la venta guarda precio
+por unidad: la suma de los ítems tiene que dar lo que se cobró.
+
 **El costo por unidad se calcula, no se carga.** Al proveedor se le compra por
 bulto. El renglón de una compra guarda lo que dice la factura —cuántos bultos,
 `unidades_por_bulto` e `importe_centavos`— y el costo sale de dividir, al

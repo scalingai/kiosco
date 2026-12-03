@@ -400,6 +400,8 @@ export default function TablaStock({
               multiplicadorMilesimas={editando.multiplicadorMilesimas}
               recargoMilesimas={editando.recargoMilesimas}
               precioOtroMedioCentavos={editando.precioOtroMedioCentavos}
+              promoCantidad={editando.promoCantidad}
+              promoPrecioCentavos={editando.promoPrecioCentavos}
               costoRealCentavos={editando.costoRealCentavos}
               categoriaId={editando.categoriaId}
               envase={editando.envase}

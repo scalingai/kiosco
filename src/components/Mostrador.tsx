@@ -28,10 +28,13 @@ import RepartoDePago, {
 } from "@/components/RepartoDePago";
 import {
   agregar,
+  aItemsDeVenta,
   cambiarCantidad,
   conRecargo,
   gananciaDelCarrito,
+  importeDelRenglon,
   sacar,
+  tandasDePromo,
   totalDelCarrito,
   unidadesDelCarrito,
   type RenglonCarrito,
@@ -260,6 +263,8 @@ export default function Mostrador({
         precioBaseCentavos: producto.precioVentaCentavos ?? 0,
         recargoMilesimas: producto.recargoMilesimas,
         precioOtroMedioCentavos: producto.precioOtroMedioCentavos,
+        promoCantidad: producto.promoCantidad,
+        promoPrecioCentavos: producto.promoPrecioCentavos,
         cantidad: 1,
         // Sin precio cargado entra en cero y la fila pide el número. Frenar la
         // venta porque falta un precio sería dejar de cobrar por un dato que se
@@ -416,6 +421,8 @@ export default function Mostrador({
       multiplicadorMilesimas: null,
       recargoMilesimas: null,
       precioOtroMedioCentavos: null,
+      promoCantidad: null,
+      promoPrecioCentavos: null,
     });
 
     olvidarCodigo();
@@ -484,6 +491,7 @@ export default function Mostrador({
    */
   function pasarAPrecioMp(): boolean {
     if (conTarjeta || conRecargoEncima === 0) return false;
+    // Sin promo: la promo es del precio en efectivo.
     const nuevo = renglones.reduce(
       (t, r) =>
         t +
@@ -588,7 +596,7 @@ export default function Mostrador({
         // la pantalla y el servidor puedan discrepar sobre el mismo total.
         fecha,
         medio,
-        items: renglones,
+        items: aItemsDeVenta(renglones),
         pagos: reparto,
         clienteId,
         // Sólo si es alguien nuevo: con el id ya elegido, mandar el nombre
@@ -652,7 +660,7 @@ export default function Mostrador({
         fecha,
         // Lo que entra por QR entra por Mercado Pago: el medio no se pregunta.
         medio: "mercadopago",
-        items: renglones,
+        items: aItemsDeVenta(renglones),
         sucursalId: sucursalConQr.id,
         clienteId,
         nombreCliente: clienteId ? null : cliente.trim() || null,
@@ -716,7 +724,7 @@ export default function Mostrador({
       cobrarPorTransferencia({
         fecha,
         medio: "mercadopago",
-        items: renglones,
+        items: aItemsDeVenta(renglones),
         sucursalId: sucursalConQr.id,
         clienteId,
         nombreCliente: clienteId ? null : cliente.trim() || null,
@@ -1133,8 +1141,12 @@ export default function Mostrador({
               </span>
 
               <span className="cifra w-24 shrink-0 text-right text-sm font-medium">
-                {formatearCentavos(
-                  renglon.precioUnitarioCentavos * renglon.cantidad,
+                {formatearCentavos(importeDelRenglon(renglon))}
+                {tandasDePromo(renglon) > 0 && (
+                  <span className="block text-xs font-normal text-pago">
+                    promo {renglon.promoCantidad} x{" "}
+                    {formatearCentavos(renglon.promoPrecioCentavos ?? 0)}
+                  </span>
                 )}
               </span>
 
