@@ -136,6 +136,9 @@ export type ProductoVendible = {
   recargoMilesimas: number | null;
   /** el precio fijo por transferencia/MP; le gana al recargo */
   precioOtroMedioCentavos: number | null;
+  /** «2 por $1.500»: cuántas y cuánto la tanda; null = sin promo */
+  promoCantidad: number | null;
+  promoPrecioCentavos: number | null;
 };
 
 export async function listarParaVender(): Promise<ProductoVendible[]> {
@@ -153,6 +156,8 @@ export async function listarParaVender(): Promise<ProductoVendible[]> {
     multiplicadorMilesimas: f.multiplicadorMilesimas,
     recargoMilesimas: f.recargoMilesimas,
     precioOtroMedioCentavos: f.precioOtroMedioCentavos,
+    promoCantidad: f.promoCantidad,
+    promoPrecioCentavos: f.promoPrecioCentavos,
   }));
 }
 
@@ -210,6 +215,9 @@ export type FilaStock = {
   recargoMilesimas: number | null;
   /** el precio fijo por transferencia/MP (el cigarrillo); le gana al recargo */
   precioOtroMedioCentavos: number | null;
+  /** «2 por $1.500»: cuántas y cuánto la tanda; null = sin promo */
+  promoCantidad: number | null;
+  promoPrecioCentavos: number | null;
   /** a cuánto habría que venderlo con SU multiplicador, ya redondeado */
   sugeridoCentavos: number | null;
   /** el margen que sale de verdad; sólo existe si hay precio de venta */
@@ -278,6 +286,8 @@ export async function listarStock(): Promise<FilaStock[]> {
         multiplicadorMilesimas: productos.multiplicadorMilesimas,
         recargoMilesimas: productos.recargoMilesimas,
         precioOtroMedioCentavos: productos.precioOtroMedioCentavos,
+        promoCantidad: productos.promoCantidad,
+        promoPrecioCentavos: productos.promoPrecioCentavos,
         fraccionDeId: productos.fraccionDeId,
         rinde: productos.fraccionRinde,
         origenNombre: origen.nombre,
@@ -444,6 +454,8 @@ export async function listarStock(): Promise<FilaStock[]> {
       multiplicadorMilesimas: producto.multiplicadorMilesimas,
       recargoMilesimas: producto.recargoMilesimas,
       precioOtroMedioCentavos: producto.precioOtroMedioCentavos,
+      promoCantidad: producto.promoCantidad,
+      promoPrecioCentavos: producto.promoPrecioCentavos,
       sugeridoCentavos:
         costoReal != null
           ? precioSugerido(costoReal, producto.multiplicadorMilesimas)
@@ -707,6 +719,9 @@ export type FichaProducto = {
   recargoMilesimas?: number | null;
   /** el precio fijo por transferencia/MP; null lo saca */
   precioOtroMedioCentavos?: number | null;
+  /** la promo «N por $X»; las dos en null la sacan */
+  promoCantidad?: number | null;
+  promoPrecioCentavos?: number | null;
   /** la subcategoría; `null` lo deja sin rubro */
   categoriaId?: string | null;
   envase?: Envase | null;
@@ -748,6 +763,8 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     multiplicadorMilesimas?: number | null;
     recargoMilesimas?: number | null;
     precioOtroMedioCentavos?: number | null;
+    promoCantidad?: number | null;
+    promoPrecioCentavos?: number | null;
     categoriaId?: string | null;
     envase?: Envase | null;
     codigoBarras?: string | null;
@@ -810,6 +827,24 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
       throw new Error("El precio por transferencia/MP tiene que ser mayor a cero.");
     }
     cambios.precioOtroMedioCentavos = p;
+  }
+
+  if (ficha.promoCantidad !== undefined || ficha.promoPrecioCentavos !== undefined) {
+    const n = ficha.promoCantidad ?? null;
+    const x = ficha.promoPrecioCentavos ?? null;
+    if ((n == null) !== (x == null)) {
+      throw new Error("La promo necesita las dos cosas: cuántas y a cuánto.");
+    }
+    if (n != null && x != null) {
+      if (!Number.isInteger(n) || n < 2 || n > 100) {
+        throw new Error("La promo es de 2 unidades para arriba.");
+      }
+      if (!Number.isInteger(x) || x <= 0) {
+        throw new Error("El precio de la promo tiene que ser mayor a cero.");
+      }
+    }
+    cambios.promoCantidad = n;
+    cambios.promoPrecioCentavos = x;
   }
 
   if (ficha.recargoMilesimas !== undefined) {

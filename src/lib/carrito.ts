@@ -60,18 +60,76 @@ export type RenglonCarrito = {
   recargoMilesimas?: number | null;
   /** el precio fijo para transferencia/MP; le gana al recargo */
   precioOtroMedioCentavos?: number | null;
+  /** «2 por $1.500»: se aplica sola al juntar la cantidad, en efectivo */
+  promoCantidad?: number | null;
+  promoPrecioCentavos?: number | null;
   cantidad: number;
   precioUnitarioCentavos: number;
   /** lo que costaba esa unidad; null si el producto nunca se compró por la app */
   costoUnitarioCentavos: number | null;
 };
 
+/**
+ * Cuántas tandas de promo entran en el renglón. Cero si no tiene promo, si no
+ * llega a la cantidad o si se está cobrando a otro precio que el de lista en
+ * efectivo (la promo es de ese precio, no del de transferencia).
+ */
+export function tandasDePromo(r: RenglonCarrito): number {
+  const n = r.promoCantidad ?? 0;
+  const x = r.promoPrecioCentavos ?? 0;
+  if (n < 2 || x <= 0) return 0;
+  if (r.precioBaseCentavos == null || r.precioUnitarioCentavos !== r.precioBaseCentavos) {
+    return 0;
+  }
+  return Math.floor(r.cantidad / n);
+}
+
+/** Lo que se cobra por el renglón, con la promo aplicada si corresponde. */
+export function importeDelRenglon(r: RenglonCarrito): number {
+  const tandas = tandasDePromo(r);
+  if (!tandas) return r.precioUnitarioCentavos * r.cantidad;
+  const sueltas = r.cantidad - tandas * (r.promoCantidad ?? 0);
+  return tandas * (r.promoPrecioCentavos ?? 0) + sueltas * r.precioUnitarioCentavos;
+}
+
 /** Lo que suma el carrito. */
 export function totalDelCarrito(renglones: RenglonCarrito[]): number {
-  return renglones.reduce(
-    (total, r) => total + r.precioUnitarioCentavos * r.cantidad,
-    0,
-  );
+  return renglones.reduce((total, r) => total + importeDelRenglon(r), 0);
+}
+
+/**
+ * Los renglones como se GUARDAN: la venta guarda precio por unidad, así que
+ * un renglón con promo se parte en las unidades de la promo (a lo que salió
+ * cada una) y las sueltas (a lista). Si la promo no se divide justo —3 por
+ * $1.000— los centavos que sobran van a una unidad, para que la suma dé
+ * exacto lo que se cobró.
+ */
+export function aItemsDeVenta(renglones: RenglonCarrito[]): RenglonCarrito[] {
+  const salida: RenglonCarrito[] = [];
+  for (const r of renglones) {
+    const tandas = tandasDePromo(r);
+    if (!tandas) {
+      salida.push(r);
+      continue;
+    }
+    const n = r.promoCantidad ?? 0;
+    const x = r.promoPrecioCentavos ?? 0;
+    const enPromo = tandas * n;
+    const cada = Math.floor(x / n);
+    const sobra = tandas * x - cada * enPromo;
+    const base = { ...r, promoCantidad: null, promoPrecioCentavos: null };
+    if (sobra === 0) {
+      salida.push({ ...base, cantidad: enPromo, precioUnitarioCentavos: cada });
+    } else {
+      if (enPromo > 1) {
+        salida.push({ ...base, cantidad: enPromo - 1, precioUnitarioCentavos: cada });
+      }
+      salida.push({ ...base, cantidad: 1, precioUnitarioCentavos: cada + sobra });
+    }
+    const sueltas = r.cantidad - enPromo;
+    if (sueltas > 0) salida.push({ ...base, cantidad: sueltas });
+  }
+  return salida;
 }
 
 /** Cuántas unidades hay adentro, para poder decir "4 productos". */
@@ -99,8 +157,8 @@ export function gananciaDelCarrito(renglones: RenglonCarrito[]): {
       continue;
     }
     centavos +=
-      (renglon.precioUnitarioCentavos - renglon.costoUnitarioCentavos) *
-      renglon.cantidad;
+      importeDelRenglon(renglon) -
+      renglon.costoUnitarioCentavos * renglon.cantidad;
   }
 
   return { centavos, completa };

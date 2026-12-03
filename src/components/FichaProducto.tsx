@@ -48,6 +48,8 @@ export default function FichaProducto({
   multiplicadorMilesimas,
   recargoMilesimas,
   precioOtroMedioCentavos,
+  promoCantidad,
+  promoPrecioCentavos,
   costoRealCentavos,
   categoriaId,
   envase,
@@ -70,6 +72,8 @@ export default function FichaProducto({
   recargoMilesimas: number | null;
   /** el precio fijo por transferencia/MP; le gana al recargo */
   precioOtroMedioCentavos: number | null;
+  promoCantidad?: number | null;
+  promoPrecioCentavos?: number | null;
   /** el costo con IVA de una unidad, para recalcular mientras se escribe */
   costoRealCentavos: number | null;
   categoriaId: string | null;
@@ -103,6 +107,10 @@ export default function FichaProducto({
   );
   const [otroMedio, setOtroMedio] = useState(
     precioOtroMedioCentavos != null ? String(centavosAPesos(precioOtroMedioCentavos)) : "",
+  );
+  const [promoN, setPromoN] = useState(promoCantidad ? String(promoCantidad) : "");
+  const [promoX, setPromoX] = useState(
+    promoPrecioCentavos != null ? String(centavosAPesos(promoPrecioCentavos)) : "",
   );
   const [rubro, setRubro] = useState(categoriaId ?? "");
   const [envasado, setEnvasado] = useState<Envase | "">(envase ?? "");
@@ -184,8 +192,26 @@ export default function FichaProducto({
       }
     }
 
+    // La promo: las dos casillas o ninguna.
+    let promoCantidadNueva: number | null = null;
+    let promoPrecioNuevo: number | null = null;
+    if (promoN.trim() || promoX.trim()) {
+      promoCantidadNueva = Number(promoN.trim());
+      promoPrecioNuevo = parsearMonto(promoX.trim());
+      if (!Number.isInteger(promoCantidadNueva) || promoCantidadNueva < 2) {
+        setError("La promo es de 2 unidades para arriba. Ej: 2 por $1.500");
+        return;
+      }
+      if (promoPrecioNuevo == null || promoPrecioNuevo <= 0) {
+        setError("Falta el precio de la promo. Ej: 2 por $1.500");
+        return;
+      }
+    }
+
     empezar(async () => {
       const resultado = await editarProducto(id, {
+        promoCantidad: promoCantidadNueva,
+        promoPrecioCentavos: promoPrecioNuevo,
         precioOtroMedioCentavos: otroMedioCentavos,
         nombre: nuevoNombre,
         marca: nuevaMarca.trim() || null,
@@ -341,6 +367,32 @@ export default function FichaProducto({
           que la comisión se come la ganancia, y el kiosco lo resuelve cobrando
           distinto según cómo se pague.
         */}
+        <div className="block">
+          <span className="text-xs text-tinta-suave">Promo por cantidad</span>
+          <span className="mt-1 flex items-center gap-1.5 text-sm">
+            <input
+              value={promoN}
+              inputMode="numeric"
+              placeholder="2"
+              aria-label="Cuántas unidades lleva la promo"
+              onChange={(e) => setPromoN(e.target.value)}
+              className="cifra w-14 rounded-lg border border-linea bg-white px-3 py-2 text-sm"
+            />
+            por $
+            <input
+              value={promoX}
+              inputMode="decimal"
+              placeholder="1500"
+              aria-label="Precio de la promo"
+              onChange={(e) => setPromoX(e.target.value)}
+              className="cifra w-28 rounded-lg border border-linea bg-white px-3 py-2 text-sm"
+            />
+          </span>
+          <span className="mt-1 block text-xs text-tinta-suave">
+            Se aplica sola en la venta al llegar a la cantidad, pagando en efectivo. Vacío = sin promo.
+          </span>
+        </div>
+
         <label className="block">
           <span className="text-xs text-tinta-suave">Precio por transferencia / MP</span>
           <input

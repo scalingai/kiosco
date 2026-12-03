@@ -964,6 +964,13 @@ export const productos = pgTable(
      */
     precioOtroMedioCentavos: bigint("precio_otro_medio_centavos", { mode: "number" }),
     /**
+     * Promo por cantidad: «2 por $1.500». Van juntos o ninguno. Cada tanda
+     * completa sale el precio de la promo y lo que sobra a precio de lista.
+     * Sólo pagando en efectivo: el precio por otro medio es otra lista.
+     */
+    promoCantidad: integer("promo_cantidad"),
+    promoPrecioCentavos: bigint("promo_precio_centavos", { mode: "number" }),
+    /**
      * Los productos PROPIOS: los que no se compran así, se arman en el kiosco
      * partiendo otro. La bolsa de gomitas de 1 kg se reparte en bolsitas; el
      * atado de 20 se vende suelto.
