@@ -30,7 +30,8 @@ import { createHmac } from "node:crypto";
  * Los dos socios se llaman Agustín: la app muestra dos burbujas, «P» (Agustin
  * P) y «D» (Agustin D), sin otro PIN. Cada una habla con su propio asistente
  * (su charla en Agents); comparten la memoria del negocio. Todo pedido lleva
- * `quien` y el stream `q`, firmado como "<t>.stream.<q>.<desde>".
+ * `quien`; el stream de D lleva `q=d`, firmado como "<t>.stream.d.<desde>", y el
+ * de P va sin `q` con la firma de siempre (anda aunque Agents sea anterior).
  */
 
 const AGENTS_URL_DEFECTO = "https://agents.naviacloud.com";
@@ -154,13 +155,12 @@ export async function abrirStream(
 ): Promise<Response> {
   const { url, secreto } = config();
   const t = ahora();
-  const q = new URLSearchParams({
-    desde: String(desde),
-    epoca,
-    t,
-    q: quien,
-    f: firmar(secreto, `${t}.stream.${quien}.${desde}`),
-  });
+  // P firma como siempre (sin q): así anda también contra un Agents anterior a las dos burbujas.
+  const q = new URLSearchParams(
+    quien === "p"
+      ? { desde: String(desde), epoca, t, f: firmar(secreto, `${t}.stream.${desde}`) }
+      : { desde: String(desde), epoca, t, q: quien, f: firmar(secreto, `${t}.stream.${quien}.${desde}`) },
+  );
   return fetch(`${url}/api/plugins/chat/kiosco/stream?${q}`, {
     cache: "no-store",
     signal: senal,
