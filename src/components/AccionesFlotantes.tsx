@@ -95,6 +95,15 @@ export default function AccionesFlotantes({
    * tipea así, y si el foco está en un campo se deja en paz: ahí el escaneo
    * es para ese campo (el mostrador, una compra, una ficha).
    */
+  /*
+   * El catálogo viaja con el layout, que no se vuelve a pedir al navegar: con
+   * la app abierta todo el día, un producto que el asistente dio de alta a la
+   * tarde no aparecía en la venta. Al abrirla se pide de nuevo.
+   */
+  useEffect(() => {
+    if (ventaAbierta) router.refresh();
+  }, [ventaAbierta, router]);
+
   useEffect(() => {
     let buffer = "";
     let ultima = 0;

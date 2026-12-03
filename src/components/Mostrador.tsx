@@ -37,7 +37,7 @@ import {
   type RenglonCarrito,
 } from "@/lib/carrito";
 import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
-import { normalizarNombre } from "@/lib/nombres";
+import { distancia, normalizarNombre } from "@/lib/nombres";
 import { repartirPago, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos, parsearMonto } from "@/lib/plata";
 import { pareceCodigoDeBarras } from "@/lib/codigos";
@@ -220,9 +220,29 @@ export default function Mostrador({
       const nombre = normalizarNombre(p.nombre);
       const marca = normalizarNombre(p.marca ?? "");
       const donde = marca ? nombre + " " + marca : nombre;
-      if (!palabras.every((palabra) => donde.includes(palabra))) continue;
-      // Lo que empieza con lo escrito va primero: es lo más probable.
-      puntuadas.push({ p, puntaje: nombre.startsWith(palabras[0]) ? 0 : 1 });
+      if (palabras.every((palabra) => donde.includes(palabra))) {
+        // Lo que empieza con lo escrito va primero: es lo más probable.
+        puntuadas.push({ p, puntaje: nombre.startsWith(palabras[0]) ? 0 : 1 });
+        continue;
+      }
+      /*
+       * Mal escrito ("filing" por "Fillin"): cada palabra tecleada se acepta
+       * si está a una letra (dos, si es larga) de alguna palabra del producto.
+       * El asistente ya lo encontraba así y la venta no, y eso hacía creer
+       * que el producto no existía. Va después de los aciertos exactos.
+       */
+      const suyas = donde.split(" ");
+      const parecido = palabras.every((palabra) =>
+        palabra.length >= 3 &&
+        suyas.some(
+          (suya) =>
+            suya.includes(palabra) ||
+            distancia(palabra, suya.slice(0, palabra.length + 1)) <=
+              (palabra.length >= 6 ? 2 : 1) ||
+            distancia(palabra, suya) <= (palabra.length >= 6 ? 2 : 1),
+        ),
+      );
+      if (parecido) puntuadas.push({ p, puntaje: 2 });
     }
 
     puntuadas.sort(
