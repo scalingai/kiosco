@@ -1,0 +1,40 @@
+{
+ "capturas": {
+  "burbujas-p-d-celu-390.png": {
+   "intentos": 1,
+   "sha256": "240910400b6d1e67ef7427246ad9d812f691a4eada6796136938d3a91c8e41a9",
+   "status": 200,
+   "texto": "Inicio\n\n03 de diciembre de 2026\n\nVENTAS HOY\n\n0\n\nninguna todavía\n\nFIADO EN LA CALLE\n\n$ 0\n\nnadie debe\n\nA PAGAR A PROVEEDORES\n\n$ 0\n\ntodo pago\n\nPEDIDOS NUEVOS\n\n0\n\nnadie esperando\n\nFALTA COMPRAR\n\n0\n\nnada marcado\n\nENTRÓ HOY\n\n$ 0\n\ntodavía no salió nada\n\nVentas de hoy\nVer todas →\n\nTodavía no se vendió nada hoy.\n\nHay que pagar\nVer compras →\n\nNo se le debe nada a nadie.\n\nEl Osito\nP\nD",
+   "titulo": "El Osito",
+   "url": "http://localhost:3917/",
+   "visuales": 20
+  },
+  "burbujas-p-d-compu-1440.png": {
+   "intentos": 1,
+   "sha256": "8ff27bd504fb185d82948415d119d5b26f0946330cfcfcad31a162ac6034f643",
+   "status": 200,
+   "texto": "Inicio\n\n03 de diciembre de 2026\n\nVENTAS HOY\n\n0\n\nninguna todavía\n\nFIADO EN LA CALLE\n\n$ 0\n\nnadie debe\n\nA PAGAR A PROVEEDORES\n\n$ 0\n\ntodo pago\n\nPEDIDOS NUEVOS\n\n0\n\nnadie esperando\n\nFALTA COMPRAR\n\n0\n\nnada marcado\n\nENTRÓ HOY\n\n$ 0\n\ntodavía no salió nada\n\nVentas de hoy\nVer todas →\n\nTodavía no se vendió nada hoy.\n\nHay que pagar\nVer compras →\n\nNo se le debe nada a nadie.\n\nInicio\nVentas\nStock\nPedidos\nFinanzas",
+   "titulo": "El Osito",
+   "url": "http://localhost:3917/",
+   "visuales": 20
+  },
+  "chat-d-celu-390.png": {
+   "intentos": 1,
+   "sha256": "f8ab0c0c550295a425fcc261843c7002b8b4cf85aedda973fd400b923b8323db",
+   "status": 200,
+   "texto": "Inicio\n\n03 de diciembre de 2026\n\nVENTAS HOY\n\n0\n\nninguna todavía\n\nFIADO EN LA CALLE\n\n$ 0\n\nnadie debe\n\nA PAGAR A PROVEEDORES\n\n$ 0\n\ntodo pago\n\nPEDIDOS NUEVOS\n\n0\n\nnadie esperando\n\nFALTA COMPRAR\n\n0\n\nnada marcado\n\nENTRÓ HOY\n\n$ 0\n\ntodavía no salió nada\n\nVentas de hoy\nVer todas →\n\nTodavía no se vendió nada hoy.\n\nHay que pagar\nVer compras →\n\nNo se le debe nada a nadie.\n\nEl Osito\nP\nAsistente · Agustin D\n\nSi",
+   "titulo": "El Osito",
+   "url": "http://localhost:3917/",
+   "visuales": 19
+  },
+  "chat-d-compu-1440.png": {
+   "intentos": 1,
+   "sha256": "671a98439b3fc87e0728c6dd1a2f544d099d7684f77347a38d5b8a90dc86ff85",
+   "status": 200,
+   "texto": "Inicio\n\n03 de diciembre de 2026\n\nVENTAS HOY\n\n0\n\nninguna todavía\n\nFIADO EN LA CALLE\n\n$ 0\n\nnadie debe\n\nA PAGAR A PROVEEDORES\n\n$ 0\n\ntodo pago\n\nPEDIDOS NUEVOS\n\n0\n\nnadie esperando\n\nFALTA COMPRAR\n\n0\n\nnada marcado\n\nENTRÓ HOY\n\n$ 0\n\ntodavía no salió nada\n\nVentas de hoy\nVer todas →\n\nTodavía no se vendió nada hoy.\n\nHay que pagar\nVer compras →\n\nNo se le debe nada a nadie.\n\nInicio\nVentas\nStock\nPedidos\nFinanzas",
+   "titulo": "El Osito",
+   "url": "http://localhost:3917/",
+   "visuales": 19
+  }
+ }
+}

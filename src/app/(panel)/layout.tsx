@@ -127,7 +127,9 @@ export default async function PanelLayout({
         proveedores={proveedores}
         sucursalConQr={sucursalConQr}
       />
-      {haySesionAbierta && <BurbujaAsistente configurado={asistenteConfigurado()} />}
+      {/* Un globito por socio (P y D, Agus 03/12): cada uno con su asistente. */}
+      {haySesionAbierta && <BurbujaAsistente quien="p" configurado={asistenteConfigurado()} />}
+      {haySesionAbierta && <BurbujaAsistente quien="d" configurado={asistenteConfigurado()} />}
       <RegistrarSW />
     </>
   );

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import Chat from "@/components/asistente/Chat";
+import Chat, { NOMBRE_DE } from "@/components/asistente/Chat";
+import type { Quien } from "@/lib/asistente";
 import LavaLampara from "@/components/asistente/LavaLampara";
 import { useDockPosition } from "@/components/asistente/useDockPosition";
 
@@ -37,12 +38,23 @@ function Chispa({ size = 22 }: { size?: number }) {
  * El panel queda SIEMPRE montado aunque esté cerrado: el stream sigue vivo, así que al
  * abrirlo la charla ya está al día y no se pierde lo que el asistente hizo mientras tanto.
  */
-export default function BurbujaAsistente({ configurado }: { configurado: boolean }) {
+/**
+ * Dos globitos, uno por socio (Agus, 03/12: «mi socio y yo tenemos que usar siempre el mismo»; los dos
+ * se llaman Agustín): «P» abre el asistente de Agustin P y «D» el de Agustin D. Mismo PIN; cada uno
+ * con su charla, su lugar en la pantalla y su borrador. El de P es el de siempre (misma posición
+ * guardada); el de D arranca un poco más arriba para no taparlo.
+ */
+const DOCK: Record<Quien, { guardarEn?: string; yInicial?: number }> = {
+  p: {},
+  d: { guardarEn: "osito-asistente-pos-d-v1", yInicial: 0.76 },
+};
+
+export default function BurbujaAsistente({ configurado, quien = "p" }: { configurado: boolean; quien?: Quien }) {
   const ruta = usePathname();
   const [montado, setMontado] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [grande, setGrande] = useState(false);
-  const { anchor, style, handlers, consumeDragClick } = useDockPosition(LADO, abierto);
+  const { anchor, style, handlers, consumeDragClick } = useDockPosition(LADO, abierto, 0, DOCK[quien]);
 
   // La posición sale de localStorage: recién en el cliente.
   useEffect(() => {
@@ -72,21 +84,22 @@ export default function BurbujaAsistente({ configurado }: { configurado: boolean
             if (consumeDragClick()) return; // fue un arrastre, no un toque
             setAbierto(true);
           }}
-          aria-label="Abrir el asistente"
-          title="Preguntale al asistente (podés moverlo)"
+          aria-label={`Abrir el asistente de ${NOMBRE_DE[quien]}`}
+          title={`Asistente de ${NOMBRE_DE[quien]} (podés moverlo)`}
           style={style}
           className="z-40 flex select-none items-center justify-center overflow-hidden rounded-full text-white shadow-lg shadow-marca/40 outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2"
         >
           <LavaLampara />
           <span className="relative z-10 flex items-center justify-center">
-            <Chispa size={22} />
+            <Chispa size={16} />
+            <span className="ml-0.5 text-lg font-semibold leading-none">{quien.toUpperCase()}</span>
           </span>
         </button>
       )}
 
       <div
         role="dialog"
-        aria-label="Asistente"
+        aria-label={`Asistente de ${NOMBRE_DE[quien]}`}
         aria-hidden={!abierto}
         className={
           "fixed z-50 flex flex-col overflow-hidden bg-papel " +
@@ -103,6 +116,7 @@ export default function BurbujaAsistente({ configurado }: { configurado: boolean
         }
       >
         <Chat
+          quien={quien}
           configurado={configurado}
           onCerrar={() => setAbierto(false)}
           grande={grande}

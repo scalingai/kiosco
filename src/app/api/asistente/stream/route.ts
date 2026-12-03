@@ -1,4 +1,4 @@
-import { abrirStream, asistenteConfigurado } from "@/lib/asistente";
+import { abrirStream, asistenteConfigurado, quienValido, type Quien } from "@/lib/asistente";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,10 +23,16 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const desde = Number.parseInt(url.searchParams.get("desde") ?? "-1", 10);
   const epoca = (url.searchParams.get("epoca") ?? "").slice(0, 80);
+  let quien: Quien;
+  try {
+    quien = quienValido(url.searchParams.get("q") ?? "p");
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 400 });
+  }
 
   let r: Response;
   try {
-    r = await abrirStream(Number.isFinite(desde) ? desde : -1, epoca, request.signal);
+    r = await abrirStream(quien, Number.isFinite(desde) ? desde : -1, epoca, request.signal);
   } catch {
     return Response.json({ error: "No pude hablar con Agents." }, { status: 502 });
   }

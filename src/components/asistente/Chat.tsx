@@ -22,10 +22,15 @@ import {
   type Mensaje,
   type Paso,
 } from "@/lib/charla";
+import type { Quien } from "@/lib/asistente";
 
 /** Lo que se ve cuando esta pestaña quedó con una versión vieja de la app. */
 const APP_ACTUALIZADA = "La app se actualizó mientras estaba abierta. Recargá para seguir: tu mensaje no se pierde.";
-const BORRADOR = "asistente:borrador";
+/** Cada burbuja (P y D) tiene su propio borrador. */
+const borradorDe = (quien: Quien) => (quien === "p" ? "asistente:borrador" : `asistente:borrador:${quien}`);
+
+/** Los dos socios se llaman Agustín (Agus, 03/12): el chat dice de cuál es. */
+export const NOMBRE_DE: Record<Quien, string> = { p: "Agustin P", d: "Agustin D" };
 
 /**
  * Las acciones del servidor tiran (en vez de devolver `{ ok: false }`) cuando la app se volvió a desplegar
@@ -40,9 +45,9 @@ async function seguro<R>(accion: () => Promise<R>): Promise<R | { ok: false; err
   }
 }
 
-function recargarSinPerder(texto: string) {
+function recargarSinPerder(texto: string, quien: Quien) {
   try {
-    if (texto.trim()) sessionStorage.setItem(BORRADOR, texto);
+    if (texto.trim()) sessionStorage.setItem(borradorDe(quien), texto);
   } catch {
     // sin sessionStorage (modo privado): se recarga igual
   }
@@ -315,11 +320,14 @@ function Icono({ cual }: { cual: string }) {
 /* ── El chat ────────────────────────────────────────────────────────────── */
 
 export default function Chat({
+  quien = "p",
   configurado,
   onCerrar,
   grande,
   onGrande,
 }: {
+  /** De qué socio es este chat: cada uno habla con su propio asistente. */
+  quien?: Quien;
   configurado: boolean;
   onCerrar?: () => void;
   /** en la compu: el panel ocupa todo el alto y hasta 960 px de ancho */
@@ -375,7 +383,7 @@ export default function Chat({
     while (!ctrl.signal.aborted && mia === vuelta.current) {
       let durmio = false;
       try {
-        const q = new URLSearchParams({ desde: String(siguiente.current), epoca: epoca.current });
+        const q = new URLSearchParams({ q: quien, desde: String(siguiente.current), epoca: epoca.current });
         const r = await fetch(`/api/asistente/stream?${q}`, { signal: ctrl.signal, cache: "no-store" });
         if (!r.ok || !r.body) {
           const d = (await r.json().catch(() => ({}))) as { error?: string };
@@ -436,14 +444,14 @@ export default function Chat({
       await new Promise((ok) => setTimeout(ok, durmio ? 20_000 : espera));
       espera = Math.min(espera * 2, 15_000);
     }
-  }, []);
+  }, [quien]);
 
   useEffect(() => {
     if (!configurado) return;
     // Se engancha apenas se monta (en un callback: el stream es un sistema externo que va avisando)
     const arranque = setTimeout(() => {
       void seguir();
-      void seguro(comoEstaElAsistente).then((r) => {
+      void seguro(() => comoEstaElAsistente(quien)).then((r) => {
         if (r.ok) setAjustes({ modelo: r.datos.modelo, esfuerzo: r.datos.esfuerzo });
       });
     }, 0);
@@ -451,21 +459,21 @@ export default function Chat({
       clearTimeout(arranque);
       corte.current?.abort();
     };
-  }, [configurado, seguir]);
+  }, [configurado, seguir, quien]);
 
   // Lo que estaba escrito antes de «Recargar» (APP_ACTUALIZADA) vuelve a la caja.
   useEffect(() => {
     const t = setTimeout(() => {
       try {
-        const b = sessionStorage.getItem(BORRADOR);
+        const b = sessionStorage.getItem(borradorDe(quien));
         if (b) setTexto(b);
-        sessionStorage.removeItem(BORRADOR);
+        sessionStorage.removeItem(borradorDe(quien));
       } catch {
         // sin sessionStorage: nada que recuperar
       }
     }, 0);
     return () => clearTimeout(t);
-  }, []);
+  }, [quien]);
 
   // Un solo scroll, el de la charla (Agus, 01/12: «hay como un doble scroll»). Si estás abajo
   // de todo, la charla te sigue; si subiste a leer, no te mueve.
@@ -538,6 +546,7 @@ export default function Chat({
     const mensaje = (contenido ?? texto).trim();
     if ((!mensaje && !fotos.length) || pendiente) return;
     const form = new FormData();
+    form.set("quien", quien);
     form.set("texto", mensaje);
     for (const f of fotos) form.append("fotos", f.archivo, f.archivo.name);
     setPendiente({ texto: mensaje, vistas: fotos.map((f) => f.vista) });
@@ -560,7 +569,7 @@ export default function Chat({
 
   async function frenar() {
     setFrenando(true);
-    const r = await seguro(frenarElAsistente);
+    const r = await seguro(() => frenarElAsistente(quien));
     setFrenando(false);
     if (!r.ok) setError(r.error);
   }
@@ -576,7 +585,7 @@ export default function Chat({
 
   async function elegir(modelo?: string, esfuerzo?: string) {
     setAjustes((a) => ({ modelo: modelo ?? a.modelo, esfuerzo: esfuerzo ?? a.esfuerzo }));
-    const r = await seguro(() => ajustarElAsistente(modelo, esfuerzo));
+    const r = await seguro(() => ajustarElAsistente(modelo, esfuerzo, quien));
     if (r.ok) setAjustes({ modelo: r.datos.modelo, esfuerzo: r.datos.esfuerzo });
     else setError(r.error);
   }
@@ -629,7 +638,7 @@ export default function Chat({
       <div className="flex shrink-0 items-center gap-3 border-b border-linea bg-tarjeta/90 px-4 py-2.5 backdrop-blur">
         <Avatar />
         <div className="min-w-0 flex-1">
-          <h1 className="text-base leading-tight text-tinta">Asistente</h1>
+          <h1 className="text-base leading-tight text-tinta">Asistente · {NOMBRE_DE[quien]}</h1>
           <p className="flex items-center gap-1.5 text-xs text-tinta-suave">
             <span
               className={
@@ -782,7 +791,7 @@ export default function Chat({
                   className="ml-2 font-semibold underline"
                   onClick={(e) => {
                     e.stopPropagation();
-                    recargarSinPerder(texto);
+                    recargarSinPerder(texto, quien);
                   }}
                 >
                   Recargar
