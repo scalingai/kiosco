@@ -131,6 +131,7 @@ export default function Mostrador({
   clientes,
   sucursalConQr,
   alGuardar,
+  escaneo,
 }: {
   fecha: string;
   productos: ProductoVendible[];
@@ -143,6 +144,8 @@ export default function Mostrador({
    */
   sucursalConQr: { id: string; nombre: string; alias: string | null } | null;
   alGuardar?: () => void;
+  /** un código leído fuera del mostrador; `vez` cambia en cada lectura */
+  escaneo?: { codigo: string; vez: number } | null;
 }) {
   const router = useRouter();
   const [renglones, setRenglones] = useState<RenglonCarrito[]>([]);
@@ -295,9 +298,10 @@ export default function Mostrador({
   function alTeclear(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
+    procesar(busqueda.trim());
+  }
 
-    const texto = busqueda.trim();
-    if (!texto) return;
+  function procesar(texto: string) {
 
     // 1) Un código que existe entra derecho: es el camino del lector y tiene
     //    que ganarle a cualquier otra interpretación.
@@ -336,6 +340,19 @@ export default function Mostrador({
       `No encontré "${texto}". Si es un precio suelto, escribí sólo el número.`,
     );
   }
+
+  /*
+   * Un escaneo que llegó de afuera: se leyó con la app en otra pantalla y eso
+   * abrió esta hoja. Entra por el mismo camino que si se hubiera escaneado
+   * acá, así un código que no existe tampoco se cobra como precio.
+   */
+  const procesarActual = useRef(procesar);
+  useEffect(() => {
+    procesarActual.current = procesar;
+  });
+  useEffect(() => {
+    if (escaneo) procesarActual.current(escaneo.codigo);
+  }, [escaneo]);
 
   /**
    * Le pregunta a los catálogos de los supermercados qué producto es ese
