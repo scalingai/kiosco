@@ -11,6 +11,7 @@ import FormMovimiento from "@/components/FormMovimiento";
 import Hoja from "@/components/Hoja";
 import SelectorNombre from "@/components/SelectorNombre";
 import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
+import { pareceCodigoDeBarras } from "@/lib/codigos";
 import { hoyLocal } from "@/lib/fechas";
 import type { ProductoVendible } from "@/lib/stock";
 import {
@@ -82,6 +83,47 @@ export default function AccionesFlotantes({
   const [borradores, setBorradores] = useState<Borrador[]>([]);
   const [manualAbierto, setManualAbierto] = useState(false);
   const [ventaAbierta, setVentaAbierta] = useState(false);
+  const [escaneo, setEscaneo] = useState<{ codigo: string; vez: number } | null>(
+    null,
+  );
+
+  /*
+   * Escanear con la app abierta en cualquier pantalla abre la venta con ese
+   * producto adentro. El lector es un teclado que tipea los dígitos muy
+   * rápido y aprieta Enter: se junta lo que llega con menos de 50 ms entre
+   * tecla y tecla, y si al Enter hay un código, es un escaneo. Una persona no
+   * tipea así, y si el foco está en un campo se deja en paz: ahí el escaneo
+   * es para ese campo (el mostrador, una compra, una ficha).
+   */
+  useEffect(() => {
+    let buffer = "";
+    let ultima = 0;
+    function alTeclear(e: KeyboardEvent) {
+      const destino = e.target as HTMLElement | null;
+      if (
+        destino?.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        buffer = "";
+        return;
+      }
+      const ahora = Date.now();
+      if (ahora - ultima > 50) buffer = "";
+      ultima = ahora;
+      if (e.key === "Enter") {
+        const codigo = buffer;
+        buffer = "";
+        if (!pareceCodigoDeBarras(codigo)) return;
+        e.preventDefault();
+        setVentaAbierta(true);
+        setEscaneo((previo) => ({ codigo, vez: (previo?.vez ?? 0) + 1 }));
+        return;
+      }
+      if (/^\d$/.test(e.key)) buffer += e.key;
+      else buffer = "";
+    }
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, []);
   /*
    * La compra se abre desde la URL (`?nueva=compra`) y no desde un botón del
    * menú, porque dejó de ser una acción global: se carga desde Stock, que es
@@ -234,15 +276,20 @@ export default function AccionesFlotantes({
         abierta={ventaAbierta}
         ancha
         titulo="Nueva venta"
-        onCerrar={() => setVentaAbierta(false)}
+        onCerrar={() => {
+          setVentaAbierta(false);
+          setEscaneo(null);
+        }}
       >
         <Mostrador
           fecha={hoyLocal()}
           productos={productos}
           clientes={clientes}
           sucursalConQr={sucursalConQr}
+          escaneo={escaneo}
           alGuardar={() => {
             setVentaAbierta(false);
+            setEscaneo(null);
             setAviso("Venta cobrada.");
           }}
         />
