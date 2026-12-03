@@ -44,9 +44,9 @@ function Chispa({ size = 22 }: { size?: number }) {
  * con su charla, su lugar en la pantalla y su borrador. El de P es el de siempre (misma posición
  * guardada); el de D arranca un poco más arriba para no taparlo.
  */
-const DOCK: Record<Quien, { clave?: string; yInicial?: number }> = {
+const DOCK: Record<Quien, { guardarEn?: string; yInicial?: number }> = {
   p: {},
-  d: { clave: "osito-asistente-pos-d-v1", yInicial: 0.76 },
+  d: { guardarEn: "osito-asistente-pos-d-v1", yInicial: 0.76 },
 };
 
 export default function BurbujaAsistente({ configurado, quien = "p" }: { configurado: boolean; quien?: Quien }) {
