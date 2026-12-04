@@ -39,7 +39,7 @@ import {
   type FichaProducto,
   type TipoAjuste,
 } from "@/lib/stock";
-import { codigoValido } from "@/lib/codigos";
+import { codigoValido, normalizarCodigo } from "@/lib/codigos";
 import {
   buscarParecidos,
   identificarEan,
@@ -275,7 +275,7 @@ export async function altaDeProducto(
   ficha: Omit<FichaProducto, "nombre">,
 ): Promise<Resultado<{ id: string; nombre: string; desarchivado: boolean }>> {
   try {
-    if (ficha.codigoBarras && !codigoValido(ficha.codigoBarras)) {
+    if (ficha.codigoBarras && !codigoValido(normalizarCodigo(ficha.codigoBarras))) {
       return {
         ok: false,
         error: "Ese código de barras no cierra: revisá los números.",

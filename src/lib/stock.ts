@@ -33,7 +33,7 @@ import {
   type Unidad,
 } from "@/lib/negocio";
 import { normalizarNombre } from "@/lib/nombres";
-import { codigoPropio, codigoValido, PREFIJO_PROPIO } from "@/lib/codigos";
+import { codigoPropio, codigoValido, normalizarCodigo, PREFIJO_PROPIO } from "@/lib/codigos";
 
 // Se re-exporta para no romper lo que ya la importaba de acá. La definición
 // vive en `codigos.ts` porque el mostrador (cliente) también la necesita.
@@ -912,7 +912,7 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
   if (ficha.envase !== undefined) cambios.envase = ficha.envase;
 
   if (ficha.codigoBarras !== undefined) {
-    const limpio = ficha.codigoBarras?.replace(/\D/g, "") ?? "";
+    const limpio = normalizarCodigo(ficha.codigoBarras ?? "");
     if (limpio && !codigoValido(limpio)) {
       throw new Error(
         "Ese código de barras no cierra. Revisá que esté completo y volvé a escanearlo.",
