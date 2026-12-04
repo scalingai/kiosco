@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
+  categorias,
   clientes,
   movimientos,
   productos,
@@ -47,6 +48,19 @@ export type FilaVenta = {
   /** pendiente sin orden de QR: espera una transferencia al alias */
   esperaTransferencia: boolean;
   anulada: boolean;
+  nota: string | null;
+  /** cada ítem con su foto: la del producto o, si no tiene, la del rubro */
+  items: ItemVenta[];
+};
+
+export type ItemVenta = {
+  descripcion: string;
+  cantidad: number;
+  /** null = no se sabe, no cero */
+  precioCentavos: number | null;
+  imagen: string | null;
+  /** plan B si la del producto no está o no carga */
+  imagenRubro: string | null;
 };
 
 export type ResumenVentas = {
@@ -145,9 +159,12 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
         producto: productos.nombre,
         cantidad: ventasItems.cantidad,
         precio: ventasItems.precioUnitarioCentavos,
+        imagen: productos.imagenUrl,
+        imagenRubro: categorias.imagenUrl,
       })
       .from(ventasItems)
       .leftJoin(productos, eq(productos.id, ventasItems.productoId))
+      .leftJoin(categorias, eq(categorias.id, productos.categoriaId))
       .where(inArray(ventasItems.ventaId, ids))
       .orderBy(asc(ventasItems.posicion)),
   ]);
@@ -161,7 +178,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
 
   const itemsDe = new Map<
     string,
-    { descripcion: string; cantidad: number; precio: number }[]
+    (ItemVenta & { precio: number })[]
   >();
   for (const i of items) {
     const lista = itemsDe.get(i.ventaId) ?? [];
@@ -169,6 +186,9 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       descripcion: i.descripcion?.trim() || i.producto || "Sin nombre",
       cantidad: i.cantidad,
       precio: Number(i.precio),
+      precioCentavos: i.precio === null ? null : Number(i.precio),
+      imagen: i.imagen || null,
+      imagenRubro: i.imagenRubro || null,
     });
     itemsDe.set(i.ventaId, lista);
   }
@@ -195,6 +215,14 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       pendiente: v.pendienteEn !== null,
       esperaTransferencia: v.pendienteEn !== null && v.mpOrderId === null,
       anulada: v.anuladoEn !== null,
+      nota: v.nota?.trim() || null,
+      items: suyos.map((i) => ({
+        descripcion: i.descripcion,
+        cantidad: i.cantidad,
+        precioCentavos: i.precioCentavos,
+        imagen: i.imagen,
+        imagenRubro: i.imagenRubro,
+      })),
     };
   });
 }

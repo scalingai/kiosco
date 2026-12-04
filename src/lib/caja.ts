@@ -505,6 +505,51 @@ export const anularVenta = (id: string) => anularEn(ventas, id);
 export const anularGasto = (id: string) => anularEn(gastos, id);
 export const anularCompra = (id: string) => anularEn(compras, id);
 
+/**
+ * Corregir una venta ya cobrada: la nota y, si se cobró con un solo medio, ese
+ * medio («era Mercado Pago, no efectivo»). No toca los ítems ni el total: eso
+ * cambia stock y ganancia, y se corrige anulando y cargando de nuevo, que deja
+ * rastro de las dos cosas. Una venta repartida en varios medios tampoco se
+ * re-reparte acá: adivinar cómo partirla sería inventar plata.
+ */
+export async function corregirVenta(
+  id: string,
+  cambios: { nota: string | null; medio?: MedioPago },
+) {
+  if (!UUID.test(id)) return null;
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const [venta] = await tx
+      .select()
+      .from(ventas)
+      .where(and(eq(ventas.id, id), isNull(ventas.anuladoEn), isNull(ventas.pendienteEn)));
+    if (!venta) return null;
+
+    const nota = cambios.nota?.trim() || null;
+    const set: Partial<typeof ventas.$inferInsert> = { nota };
+
+    if (cambios.medio && cambios.medio !== venta.medio) {
+      const pagos = await tx
+        .select({ medio: ventasPagos.medio })
+        .from(ventasPagos)
+        .where(eq(ventasPagos.ventaId, id));
+      if (pagos.length > 1) {
+        throw new Error("Esa venta se cobró con más de un medio: anulala y cargala de nuevo");
+      }
+      set.medio = cambios.medio;
+      await tx.delete(ventasPagos).where(eq(ventasPagos.ventaId, id));
+      await tx.insert(ventasPagos).values({
+        ventaId: id,
+        medio: cambios.medio,
+        importeCentavos: venta.montoCentavos,
+      });
+    }
+
+    const [fila] = await tx.update(ventas).set(set).where(eq(ventas.id, id)).returning();
+    return fila ?? null;
+  });
+}
+
 /* ── Lecturas ─────────────────────────────────────────────────────────────── */
 
 export type FilaVenta = {

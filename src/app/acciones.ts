@@ -6,6 +6,7 @@ import {
   anularGasto,
   anularVenta,
   buscarOCrearProveedor,
+  corregirVenta as corregirVenta_,
   marcarCompraImpaga,
   marcarCompraPagada,
   registrarCompra,
@@ -224,6 +225,21 @@ async function anularDelNegocio(
 
 export async function anularVentaDelDia(id: string): Promise<Resultado> {
   return anularDelNegocio(anularVenta, id);
+}
+
+/** La nota y el medio de una venta ya cobrada. Los ítems no: eso es anular. */
+export async function corregirVenta(
+  id: string,
+  cambios: { nota: string | null; medio?: MedioPago },
+): Promise<Resultado> {
+  try {
+    const fila = await corregirVenta_(id, cambios);
+    if (!fila) return { ok: false, error: "Esa venta ya no se puede corregir" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
 }
 
 export async function anularGastoDelDia(id: string): Promise<Resultado> {

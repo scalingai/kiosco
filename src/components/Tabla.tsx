@@ -39,6 +39,7 @@ export default function Tabla<T>({
   vacio,
   alClickearFila,
   seleccion,
+  cabeceraFija,
 }: {
   columnas: Columna<T>[];
   filas: T[];
@@ -46,6 +47,13 @@ export default function Tabla<T>({
   /** qué decir cuando no hay nada, en vez de una tabla vacía */
   vacio?: ReactNode;
   alClickearFila?: (fila: T) => void;
+  /**
+   * La fila de títulos queda arriba al bajar, y el pie de totales abajo. Para
+   * eso la tabla scrollea adentro de su propia caja (del alto de la pantalla):
+   * con el scroll de la página, el `sticky` no tiene contra qué pegarse porque
+   * la caja de la tabla ya scrollea de costado.
+   */
+  cabeceraFija?: boolean;
   /**
    * Con esto la tabla dibuja una columna de casillas al principio. La lista de
    * elegidos vive afuera: así una barra de acciones puede juntar lo marcado en
@@ -72,9 +80,14 @@ export default function Tabla<T>({
     !!seleccion && claves.length > 0 && claves.every((c) => seleccion.elegidos.has(c));
 
   return (
-    <div className="-mx-4 overflow-x-auto sm:mx-0">
+    <div
+      className={
+        "-mx-4 sm:mx-0 " +
+        (cabeceraFija ? "max-h-[calc(100dvh-13rem)] overflow-auto" : "overflow-x-auto")
+      }
+    >
       <table className="w-full border-collapse text-[0.78rem]">
-        <thead>
+        <thead className={cabeceraFija ? "sticky top-0 z-20 bg-tarjeta shadow-[0_1px_0_var(--color-linea)]" : undefined}>
           <tr className="border-b border-linea">
             {seleccion && (
               <th scope="col" className="sticky left-0 z-10 bg-tarjeta px-2 py-2">
@@ -157,7 +170,7 @@ export default function Tabla<T>({
         </tbody>
 
         {hayTotales && (
-          <tfoot>
+          <tfoot className={cabeceraFija ? "sticky bottom-0 z-20 bg-tarjeta shadow-[0_-1px_0_var(--color-linea)]" : undefined}>
             <tr className="border-t border-linea">
               {seleccion && <td />}
               {columnas.map((columna, i) => (
