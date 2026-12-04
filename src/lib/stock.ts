@@ -118,6 +118,16 @@ export async function listarSinPrecio() {
 }
 
 /**
+ * Las filas de Stock (costo, precio, margen, lo que hay) de unos pocos
+ * productos. El listado entero no entra en una respuesta de `/api/carga`, y
+ * el asistente casi siempre pregunta por uno: «¿cuánto me cuesta la Coca?».
+ */
+export async function fichasDeStock(ids: string[]): Promise<FilaStock[]> {
+  const buscados = new Set(ids);
+  return (await listarStock()).filter((f) => buscados.has(f.id));
+}
+
+/**
  * Quién tiene un código de barras, archivado o no.
  *
  * El código es único en toda la tabla, archivados incluidos: cuando pegarlo
