@@ -369,3 +369,33 @@ export async function buscarPagosRecientes(
   });
   return Array.isArray(datos.results) ? datos.results : [];
 }
+
+/**
+ * Todos los cobros de la cuenta entre dos momentos, paginando: un día con
+ * movimiento pasa de los 50 que trae una página. Tope de 1000 por las dudas.
+ */
+export async function buscarPagosEntre(
+  sucursalId: string,
+  desde: Date,
+  hasta: Date,
+): Promise<unknown[]> {
+  const token = await tokenDeSucursal(sucursalId);
+  if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
+  const todos: unknown[] = [];
+  for (let offset = 0; offset < 1000; offset += 50) {
+    const parametros = new URLSearchParams({
+      sort: "date_created",
+      criteria: "desc",
+      range: "date_created",
+      begin_date: desde.toISOString(),
+      end_date: hasta.toISOString(),
+      limit: "50",
+      offset: String(offset),
+    });
+    const datos = await pedir(token, `/v1/payments/search?${parametros}`, { metodo: "GET" });
+    const pagina = Array.isArray(datos.results) ? datos.results : [];
+    todos.push(...pagina);
+    if (pagina.length < 50) break;
+  }
+  return todos;
+}

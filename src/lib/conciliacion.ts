@@ -140,3 +140,78 @@ export function nombreParaCliente(
     ? `${base} · ${documento.slice(-4)}`
     : base;
 }
+
+/* ── La conciliación del día: todo lo que entró contra todo lo cargado ───── */
+
+/** Cuánto se aceptan separados el cobro y la venta para cruzarlos. */
+export const TOLERANCIA_DIA_MS = 30 * 60_000;
+
+export type VentaACruzar = {
+  id: string;
+  cuando: Date;
+  /** lo cobrado por Mercado Pago o banco: lo que tendría que haber entrado */
+  montoCentavos: number;
+};
+
+export type Conciliacion<V extends VentaACruzar> = {
+  pareadas: { venta: V; cobro: CobroLeido; porVinculo: boolean }[];
+  /** entró plata y no hay venta: no se cargó, o se cargó como efectivo */
+  cobrosSinVenta: CobroLeido[];
+  /** se cargó como MP o banco y no se ve la plata */
+  ventasSinCobro: V[];
+};
+
+/**
+ * Cruza las ventas del día cobradas por MP/banco con los cobros aprobados de
+ * la cuenta. Primero valen los vínculos que ya existen (el QR y la
+ * transferencia que se confirmaron solas guardaron su `mp_id`); después, el
+ * mismo criterio que en el mostrador: MONTO EXACTO y el cobro más cercano en
+ * el tiempo, dentro de media hora. Nunca por nombre.
+ *
+ * Lo que no cruza no se "arregla": se muestra, y lo decide una persona.
+ */
+export function conciliarDia<V extends VentaACruzar>(
+  ventas: V[],
+  cobros: CobroLeido[],
+  vinculos: Map<string, string>,
+): Conciliacion<V> {
+  const aprobados = cobros.filter((c) => c.estado === "approved" && c.montoCentavos > 0);
+  const usados = new Set<string>();
+  const pareadas: Conciliacion<V>["pareadas"] = [];
+  const libres: V[] = [];
+
+  for (const venta of ventas) {
+    const mpId = vinculos.get(venta.id);
+    const cobro = mpId ? aprobados.find((c) => c.mpId === mpId) : undefined;
+    if (cobro) {
+      usados.add(cobro.mpId);
+      pareadas.push({ venta, cobro, porVinculo: true });
+    } else libres.push(venta);
+  }
+
+  const ventasSinCobro: V[] = [];
+  for (const venta of [...libres].sort((a, b) => a.cuando.getTime() - b.cuando.getTime())) {
+    let mejor: CobroLeido | null = null;
+    let distancia = Infinity;
+    for (const c of aprobados) {
+      if (usados.has(c.mpId) || c.montoCentavos !== venta.montoCentavos) continue;
+      const d = Math.abs(c.fechaEn.getTime() - venta.cuando.getTime());
+      if (d <= TOLERANCIA_DIA_MS && d < distancia) {
+        mejor = c;
+        distancia = d;
+      }
+    }
+    if (mejor) {
+      usados.add(mejor.mpId);
+      pareadas.push({ venta, cobro: mejor, porVinculo: false });
+    } else ventasSinCobro.push(venta);
+  }
+
+  return {
+    pareadas: pareadas.sort((a, b) => b.venta.cuando.getTime() - a.venta.cuando.getTime()),
+    cobrosSinVenta: aprobados
+      .filter((c) => !usados.has(c.mpId))
+      .sort((a, b) => b.fechaEn.getTime() - a.fechaEn.getTime()),
+    ventasSinCobro: ventasSinCobro.reverse(),
+  };
+}
