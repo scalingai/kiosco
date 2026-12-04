@@ -399,3 +399,10 @@ export async function buscarPagosEntre(
   }
   return todos;
 }
+
+/** Un pago puntual, para verificarlo antes de cargarlo como venta. */
+export async function obtenerPago(sucursalId: string, mpId: string): Promise<unknown> {
+  const token = await tokenDeSucursal(sucursalId);
+  if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
+  return pedir(token, `/v1/payments/${encodeURIComponent(mpId)}`, { metodo: "GET" });
+}

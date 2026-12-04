@@ -1000,3 +1000,17 @@ export async function ajustarElAsistente(
     return { ok: false, error: mensaje(error) };
   }
 }
+
+/** Un cobro de Mercado Pago que no se anotó pasa a ser una venta suelta. */
+export async function cargarVentaDesdeCobro(
+  mpId: string,
+): Promise<Resultado<{ id: string }>> {
+  try {
+    const { cargarVentaDeCobro } = await import("@/lib/cobros");
+    const datos = await cargarVentaDeCobro(mpId);
+    revalidatePath("/", "layout");
+    return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
