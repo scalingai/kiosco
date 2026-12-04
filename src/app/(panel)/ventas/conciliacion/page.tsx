@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
+import FormSucursal from "@/components/FormSucursal";
 import Planilla from "@/components/Planilla";
+import TarjetaSucursal from "@/components/TarjetaSucursal";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
 import Aviso from "@/components/ui/Aviso";
@@ -8,6 +10,7 @@ import type { CobroLeido } from "@/lib/conciliacion";
 import { leerConciliacionDia, type VentaCruzada } from "@/lib/conciliacion-dia";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
+import { listarSucursales } from "@/lib/sucursales";
 import { contarDeudores } from "@/lib/ventas";
 
 export const dynamic = "force-dynamic";
@@ -70,12 +73,36 @@ export default async function Conciliacion({
 }: PageProps<"/ventas/conciliacion">) {
   const params = await searchParams;
   const rango = resolverRango(leerPeriodo(uno(params.periodo)), leerFecha(uno(params.fecha)));
-  const deben = await contarDeudores();
+  const [deben, locales] = await Promise.all([contarDeudores(), listarSucursales()]);
+  const sinConectar = locales.filter((l) => !l.conectada);
+
+  // Conectar la cuenta vive acá y no en una entrada más del menú: es donde
+  // uno viene a buscarla cuando la conciliación dice que no hay cuenta.
+  const conexion =
+    locales.length === 0 ? (
+      <Planilla titulo="Conectá Mercado Pago">
+        <p className="mb-3 text-sm text-tinta-suave">
+          Primero poné el nombre del local; después aparece el botón para conectar la cuenta.
+        </p>
+        <div className="pb-3">
+          <FormSucursal />
+        </div>
+      </Planilla>
+    ) : sinConectar.length > 0 ? (
+      <ul className="space-y-3">
+        {sinConectar.map((l) => (
+          <li key={l.id}>
+            <TarjetaSucursal sucursal={l} />
+          </li>
+        ))}
+      </ul>
+    ) : null;
 
   if (rango.periodo !== "dia") {
     return (
       <div className="space-y-3">
         <CabeceraVentas rango={rango} activa="/ventas/conciliacion" deben={deben} />
+        {conexion}
         <Aviso>La conciliación se hace día por día: elegí «Día» arriba.</Aviso>
       </div>
     );
@@ -88,9 +115,7 @@ export default async function Conciliacion({
     <div className="space-y-3">
       <CabeceraVentas rango={rango} activa="/ventas/conciliacion" deben={deben} />
 
-      {c.conectadas === 0 && (
-        <Aviso tono="error">No hay ninguna sucursal conectada a Mercado Pago.</Aviso>
-      )}
+      {conexion}
       {c.errores.map((e) => (
         <Aviso key={e} tono="error">No se pudo leer Mercado Pago — {e}</Aviso>
       ))}
