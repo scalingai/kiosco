@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { sucursales } from "@/db/schema";
-import { COOKIE_ESTADO, leerEstado, urlDeVuelta } from "@/lib/mp-oauth";
+import { COOKIE_ESTADO, leerEstado, urlDeVuelta, urlPublica } from "@/lib/mp-oauth";
 
 /**
  * La vuelta de Mercado Pago después de autorizar.
@@ -16,7 +16,7 @@ import { COOKIE_ESTADO, leerEstado, urlDeVuelta } from "@/lib/mp-oauth";
  */
 export async function GET(pedido: Request) {
   const url = new URL(pedido.url);
-  const volver = new URL("/sucursales", url.origin);
+  const volver = new URL("/sucursales", urlPublica());
 
   const tarro = await cookies();
   const guardado = tarro.get(COOKIE_ESTADO)?.value;

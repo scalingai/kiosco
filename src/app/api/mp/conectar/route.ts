@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  urlPublica,
   armarEstado,
   COOKIE_ESTADO,
   urlDeVuelta,
@@ -24,7 +25,7 @@ export async function GET(pedido: Request) {
   const url = new URL(pedido.url);
   const sucursalId = url.searchParams.get("sucursal") ?? "";
 
-  const volver = new URL("/sucursales", url.origin);
+  const volver = new URL("/sucursales", urlPublica());
 
   if (!UUID.test(sucursalId)) {
     volver.searchParams.set("mp", "sucursal_invalida");

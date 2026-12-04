@@ -82,9 +82,15 @@ export function leerEstado(
 }
 
 /** A dónde vuelve Mercado Pago. Tiene que ser EXACTA a la cargada en la app. */
+/**
+ * La dirección pública de la app. NO sale de `pedido.url`: detrás del proxy
+ * de EasyPanel eso es `0.0.0.0:80`, y el navegador termina en una página que
+ * no existe (pasó al conectar la primera cuenta).
+ */
+export function urlPublica(): string {
+  return (process.env.APP_URL || "https://kiosco.naviacloud.com").replace(/\/+$/, "");
+}
+
 export function urlDeVuelta(): string {
-  const base = (
-    process.env.APP_URL || "https://kiosco.naviacloud.com"
-  ).replace(/\/+$/, "");
-  return `${base}/api/mp/volver`;
+  return `${urlPublica()}/api/mp/volver`;
 }
