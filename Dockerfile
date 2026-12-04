@@ -4,6 +4,10 @@
 
 FROM node:22-slim AS base
 ENV NEXT_TELEMETRY_DISABLED=1
+# El servidor corre en UTC: sin esto las horas que arma el server salen 3 h
+# adelantadas y, después de las 21, «hoy» ya es mañana. Node trae su propia
+# base de husos (ICU), así que no hace falta instalar tzdata.
+ENV TZ=America/Argentina/Buenos_Aires
 
 # ─── Dependencias ────────────────────────────────────────────────────────────
 FROM base AS dependencias
