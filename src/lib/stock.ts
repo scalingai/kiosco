@@ -118,6 +118,25 @@ export async function listarSinPrecio() {
 }
 
 /**
+ * Quién tiene un código de barras, archivado o no.
+ *
+ * El código es único en toda la tabla, archivados incluidos: cuando pegarlo
+ * en un producto choca, casi siempre lo tiene uno viejo archivado, y ninguna
+ * otra lectura lo muestra. Sin esto el asistente no puede liberar el código.
+ */
+export async function buscarPorCodigo(codigo: string) {
+  const db = await getDb();
+  return db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      archivadoEn: productos.archivadoEn,
+    })
+    .from(productos)
+    .where(eq(productos.codigoBarras, codigo.trim()));
+}
+
+/**
  * El catálogo como lo necesita el mostrador: nombre, código, a cuánto se vende
  * y cuánto costó.
  *
