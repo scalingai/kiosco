@@ -20,6 +20,19 @@
  * Los EAN argentinos arrancan en 779, pero eso NO se exige: en la góndola hay
  * importados y productos con código de otro país.
  */
+/**
+ * Lo escaneado, en la forma en que se guarda.
+ *
+ * Los importados de Estados Unidos traen UPC-A: 12 dígitos (Skittles,
+ * 040000001638). Es el mismo número que el EAN-13 con un 0 adelante, y así se
+ * guarda, para que haya una sola forma de cada código: según el lector, el
+ * mismo paquete llega con 12 o con 13 dígitos.
+ */
+export function normalizarCodigo(codigo: string): string {
+  const limpio = codigo.replace(/\D/g, "");
+  return limpio.length === 12 ? "0" + limpio : limpio;
+}
+
 export function codigoValido(codigo: string): boolean {
   if (!/^\d+$/.test(codigo)) return false;
   if (codigo.length !== 8 && codigo.length !== 13) return false;

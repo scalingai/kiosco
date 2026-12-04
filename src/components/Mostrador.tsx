@@ -43,7 +43,7 @@ import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
 import { distancia, normalizarNombre } from "@/lib/nombres";
 import { repartirPago, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos, parsearMonto } from "@/lib/plata";
-import { pareceCodigoDeBarras } from "@/lib/codigos";
+import { normalizarCodigo, pareceCodigoDeBarras } from "@/lib/codigos";
 import type { ProductoVendible } from "@/lib/stock";
 
 /** Cuántas sugerencias se dibujan mientras se escribe. */
@@ -330,7 +330,7 @@ export default function Mostrador({
 
     // 1) Un código que existe entra derecho: es el camino del lector y tiene
     //    que ganarle a cualquier otra interpretación.
-    const porEscaneo = porCodigo.get(texto.replace(/\D/g, ""));
+    const porEscaneo = porCodigo.get(normalizarCodigo(texto));
     if (porEscaneo) return void meter(porEscaneo);
 
     /*
