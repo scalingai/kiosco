@@ -486,6 +486,20 @@ export default function Chat({
     const l = listaRef.current;
     if (l && pegado.current) l.scrollTop = l.scrollHeight;
   }, [charla, pendiente, botones.length]);
+  // Al entrar, la charla se abre en lo último que se habló (Agustín D, 04/12). El historial
+  // llega de a tandas y las fotos y tarjetas cambian de alto DESPUÉS de dibujarse: si no se
+  // vuelve a bajar cuando crece el contenido, queda a mitad de camino o arriba de todo.
+  const contenidoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const l = listaRef.current;
+    const c = contenidoRef.current;
+    if (!l || !c || typeof ResizeObserver === "undefined") return;
+    const obs = new ResizeObserver(() => {
+      if (pegado.current) l.scrollTop = l.scrollHeight;
+    });
+    obs.observe(c);
+    return () => obs.disconnect();
+  }, []);
 
   // La caja de texto crece con lo que escribís (hasta un tope).
   useEffect(() => {
@@ -681,7 +695,7 @@ export default function Chat({
       </div>
 
       <div ref={listaRef} onScroll={alScrollear} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto w-full max-w-3xl px-4 pt-4">
+      <div ref={contenidoRef} className="mx-auto w-full max-w-3xl px-4 pt-4">
       {!configurado && (
         <div className="rounded-2xl border border-linea bg-tarjeta p-6 text-sm text-tinta-suave">
           <p className="font-medium text-tinta">El asistente todavía no está conectado.</p>
