@@ -1,5 +1,12 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import BotonAnularFila from "@/components/BotonAnularFila";
+import DetalleVenta from "@/components/DetalleVenta";
+import CierreDeCaja from "@/components/CierreDeCaja";
+import FotosVenta from "@/components/FotosVenta";
+import { normalizarNombre } from "@/lib/nombres";
 import Pastilla, { Tilde } from "@/components/Pastilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import { MEDIOS, ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
@@ -45,11 +52,29 @@ function sumar(filas: FilaVenta[], valor: (f: FilaVenta) => number): number {
 export default function TablaVentas({
   filas,
   conFecha,
+  mostrarCierre = false,
 }: {
   filas: FilaVenta[];
   /** `true` cuando el período abarca más de un día: la hora sola no alcanza */
   conFecha: boolean;
+  /** el arqueo sólo tiene sentido mirando un día */
+  mostrarCierre?: boolean;
 }) {
+  const [abierta, setAbierta] = useState<FilaVenta | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+
+  // Busca en lo que ya está dibujado (el período, hasta el tope de filas):
+  // producto, cliente o nota. Misma normalización que los nombres de la base,
+  // así «coca cola» encuentra «Coca-Cola».
+  const q = normalizarNombre(busqueda);
+  const vistas = q
+    ? filas.filter((f) =>
+        [f.cliente?.nombre, f.nota, f.detalle, ...f.items.map((i) => i.descripcion)]
+          .filter(Boolean)
+          .some((t) => normalizarNombre(t as string).includes(q)),
+      )
+    : filas;
+
   const columnas: Columna<FilaVenta>[] = [
     {
       clave: "cuando",
@@ -72,6 +97,7 @@ export default function TablaVentas({
         f.cliente ? (
           <Link
             href={`/cliente/${f.cliente.id}`}
+            onClick={(e) => e.stopPropagation()}
             className="underline-offset-4 hover:underline"
           >
             {f.cliente.nombre}
@@ -83,15 +109,19 @@ export default function TablaVentas({
     {
       clave: "detalle",
       titulo: "Detalle",
-      ancho: "min-w-48",
-      celda: (f) =>
-        f.detalle ? (
-          <span className="block max-w-72 truncate" title={f.detalle}>
-            <Apagable fila={f}>{f.detalle}</Apagable>
-          </span>
-        ) : (
-          <Nada />
-        ),
+      ancho: "min-w-56",
+      celda: (f) => (
+        <span className={"flex items-center gap-2.5" + (f.anulada ? " opacity-50" : "")}>
+          <FotosVenta items={f.items} />
+          {f.detalle ? (
+            <span className="block max-w-72 truncate" title={f.detalle}>
+              <Apagable fila={f}>{f.detalle}</Apagable>
+            </span>
+          ) : (
+            <Nada />
+          )}
+        </span>
+      ),
     },
     {
       clave: "total",
@@ -159,16 +189,85 @@ export default function TablaVentas({
       clave: "accion",
       titulo: "",
       ancho: "w-20",
-      celda: (f) => (f.anulada ? <Nada /> : <BotonAnularFila que="venta" id={f.id} />),
+      // El click de la fila abre el detalle; anular no tiene que abrir nada.
+      celda: (f) =>
+        f.anulada ? (
+          <Nada />
+        ) : (
+          <span onClick={(e) => e.stopPropagation()}>
+            <BotonAnularFila que="venta" id={f.id} />
+          </span>
+        ),
     },
   ];
 
   return (
-    <Tabla
-      columnas={columnas}
-      filas={filas}
-      claveDe={(f) => f.id}
-      vacio="No hay ventas en este período."
-    />
+    <>
+      <div className="flex flex-wrap items-center gap-2 py-2">
+        <input
+          type="search"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar producto, cliente o nota…"
+          aria-label="Buscar en las ventas"
+          className="min-h-control-m w-full rounded-control border border-linea bg-tarjeta px-3 text-sm sm:max-w-80"
+        />
+        {q && (
+          <span className="text-xs text-tinta-suave">
+            {vistas.length} de {filas.length} ventas
+          </span>
+        )}
+        {mostrarCierre && <CierreDeCaja filas={filas} />}
+      </div>
+
+      {/* En el celular, una tarjeta por venta: nueve columnas no entran. */}
+      <ul className="divide-y divide-linea/70 sm:hidden">
+        {vistas.length === 0 && (
+          <li className="py-3 text-sm text-tinta-suave">No hay ventas para mostrar.</li>
+        )}
+        {vistas.map((f) => (
+          <li key={f.id}>
+            <button
+              type="button"
+              onClick={() => setAbierta(f)}
+              className={"flex w-full items-center gap-3 py-2.5 text-left" + (f.anulada ? " opacity-50" : "")}
+            >
+              <FotosVenta items={f.items} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">
+                  <Apagable fila={f}>{f.detalle ?? "Venta suelta"}</Apagable>
+                </span>
+                <span className="block text-xs text-tinta-suave">
+                  {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)} ·{" "}
+                  {f.anulada
+                    ? "Anulada"
+                    : f.pendiente
+                      ? "Esperando cobro"
+                      : (Object.keys(f.porMedio) as MedioPago[])
+                          .map((m) => ETIQUETA_MEDIO[m])
+                          .join(" + ")}
+                  {f.cliente ? ` · ${f.cliente.nombre}` : ""}
+                </span>
+              </span>
+              <span className="cifra text-sm font-medium">
+                <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden sm:block">
+      <Tabla
+        columnas={columnas}
+        filas={vistas}
+        claveDe={(f) => f.id}
+        vacio="No hay ventas en este período."
+        alClickearFila={setAbierta}
+        cabeceraFija
+      />
+      </div>
+      <DetalleVenta venta={abierta} onCerrar={() => setAbierta(null)} />
+    </>
   );
 }

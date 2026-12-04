@@ -75,7 +75,9 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
             : undefined
         }
       >
-        <TablaVentas filas={filas} conFecha={rango.periodo !== "dia"} />
+        <TablaVentas filas={filas} conFecha={rango.periodo !== "dia"}
+          mostrarCierre={rango.periodo === "dia"}
+        />
       </TarjetaPlanilla>
     </div>
   );
