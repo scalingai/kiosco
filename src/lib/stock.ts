@@ -102,6 +102,22 @@ export async function listarNombresDeProductos() {
 }
 
 /**
+ * Los productos activos a los que nadie les puso precio de venta.
+ *
+ * Existe para el asistente: el catálogo entero no entra en una respuesta de
+ * `/api/carga`, y «¿qué no tiene precio?» es una pregunta de todos los días.
+ * Solo nombre e id: es una lista para completar, no una ficha.
+ */
+export async function listarSinPrecio() {
+  const db = await getDb();
+  return db
+    .select({ id: productos.id, nombre: productos.nombre })
+    .from(productos)
+    .where(and(isNull(productos.archivadoEn), isNull(productos.precioVentaCentavos)))
+    .orderBy(asc(productos.nombre));
+}
+
+/**
  * El catálogo como lo necesita el mostrador: nombre, código, a cuánto se vende
  * y cuánto costó.
  *
