@@ -11,8 +11,9 @@ import {
   TransactionRollbackError,
 } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { clientes, cobrosMp, ventas } from "@/db/schema";
-import { nombreParaCliente, type CobroLeido } from "@/lib/conciliacion";
+import { clientes, cobrosMp, sucursales, ventas, ventasPagos } from "@/db/schema";
+import { leerPagoMp, nombreParaCliente, type CobroLeido } from "@/lib/conciliacion";
+import { obtenerPago } from "@/lib/mercadopago";
 import { normalizarNombre } from "@/lib/nombres";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -203,5 +204,93 @@ async function confirmarEn(
         .where(eq(ventas.id, venta.id));
     }
     return { cobrada: true, cliente } as const;
+  });
+}
+
+/** El día argentino (YYYY-MM-DD) de un momento, sin depender del TZ del server. */
+function diaArgentino(momento: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(momento);
+}
+
+/**
+ * Carga como venta un cobro de Mercado Pago que nadie anotó (el mostrador en
+ * hora pico). Es una venta por total suelto: no dice qué se llevó, así que no
+ * descuenta stock ni suma ganancia —como cualquier venta sin ítems—.
+ *
+ * No se confía en lo que manda la pantalla: el monto y la hora se le vuelven a
+ * pedir a Mercado Pago con el id. Y `cobros_mp.mp_id` es único, así que el
+ * mismo cobro no se puede cargar dos veces.
+ */
+export async function cargarVentaDeCobro(mpId: string): Promise<{ id: string }> {
+  if (!/^\d{1,20}$/.test(mpId)) throw new Error("Ese cobro no existe");
+  const db = await getDb();
+  const conectadas = await db
+    .select({ id: sucursales.id })
+    .from(sucursales)
+    .where(isNotNull(sucursales.mpAccessToken));
+
+  let cobro: CobroLeido | null = null;
+  let sucursalId: string | null = null;
+  for (const s of conectadas) {
+    try {
+      cobro = leerPagoMp(await obtenerPago(s.id, mpId));
+    } catch {
+      cobro = null;
+    }
+    if (cobro) {
+      sucursalId = s.id;
+      break;
+    }
+  }
+  if (!cobro) throw new Error("Mercado Pago no encuentra ese cobro");
+  if (cobro.estado !== "approved" || cobro.montoCentavos <= 0) {
+    throw new Error("Ese cobro no está aprobado");
+  }
+
+  return db.transaction(async (tx) => {
+    const [ya] = await tx
+      .select({ id: cobrosMp.id })
+      .from(cobrosMp)
+      .where(eq(cobrosMp.mpId, mpId))
+      .limit(1);
+    if (ya) throw new Error("Ese cobro ya tiene su venta");
+
+    const [venta] = await tx
+      .insert(ventas)
+      .values({
+        montoCentavos: cobro.montoCentavos,
+        totalDeclarado: true,
+        medio: "mercadopago",
+        fecha: diaArgentino(cobro.fechaEn),
+        creadoEn: cobro.fechaEn,
+        sucursalId,
+        nota: "Cargada desde Mercado Pago (no se anotó en el mostrador)",
+      })
+      .returning({ id: ventas.id });
+
+    await tx.insert(ventasPagos).values({
+      ventaId: venta.id,
+      medio: "mercadopago",
+      importeCentavos: cobro.montoCentavos,
+    });
+
+    await tx.insert(cobrosMp).values({
+      mpId: cobro.mpId,
+      sucursalId,
+      fechaEn: cobro.fechaEn,
+      montoCentavos: cobro.montoCentavos,
+      netoCentavos: cobro.netoCentavos,
+      tipo: cobro.tipo,
+      medio: cobro.medio,
+      estado: cobro.estado,
+      pagadorNombre: cobro.pagadorNombre,
+      pagadorDocumento: cobro.pagadorDocumento,
+      descripcion: cobro.descripcion,
+      referenciaExterna: cobro.referenciaExterna,
+      ventaId: venta.id,
+      conciliadoEn: new Date(),
+    });
+
+    return { id: venta.id };
   });
 }

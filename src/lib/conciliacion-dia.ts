@@ -16,6 +16,12 @@ import { listarVentas, type FilaVenta } from "@/lib/ventas";
 export type VentaCruzada = FilaVenta & { montoCentavos: number };
 
 export type ConciliacionDia = Conciliacion<VentaCruzada> & {
+  /**
+   * Para cada cobro sin venta, la venta EN EFECTIVO del mismo monto más
+   * cercana (±15 min): casi siempre es una transferencia que se cargó como
+   * efectivo. Es una sospecha para que la mire una persona, no se corrige sola.
+   */
+  posibles: Map<string, FilaVenta>;
   entroCentavos: number;
   cargadoCentavos: number;
   /** sucursales que no se pudieron leer, con el motivo */
@@ -56,7 +62,8 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
   );
   const cobros = [...porId.values()];
 
-  const ventas: VentaCruzada[] = (await listarVentas(rango))
+  const todas = await listarVentas(rango);
+  const ventas: VentaCruzada[] = todas
     .filter((v) => !v.anulada && !v.pendiente)
     .map((v) => ({
       ...v,
@@ -74,8 +81,36 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
   }
 
   const resultado = conciliarDia(ventas, cobros, vinculos);
+
+  const efectivo = todas.filter(
+    (v) =>
+      !v.anulada &&
+      !v.pendiente &&
+      Object.keys(v.porMedio).length === 1 &&
+      (v.porMedio.efectivo ?? 0) === v.totalCentavos,
+  );
+  const posibles = new Map<string, FilaVenta>();
+  const tomadas = new Set<string>();
+  for (const c of [...resultado.cobrosSinVenta].sort((a, b) => a.fechaEn.getTime() - b.fechaEn.getTime())) {
+    let mejor: FilaVenta | null = null;
+    let distancia = Infinity;
+    for (const v of efectivo) {
+      if (tomadas.has(v.id) || v.totalCentavos !== c.montoCentavos) continue;
+      const d = Math.abs(v.cuando.getTime() - c.fechaEn.getTime());
+      if (d <= 15 * 60_000 && d < distancia) {
+        mejor = v;
+        distancia = d;
+      }
+    }
+    if (mejor) {
+      tomadas.add(mejor.id);
+      posibles.set(c.mpId, mejor);
+    }
+  }
+
   return {
     ...resultado,
+    posibles,
     entroCentavos: cobros
       .filter((c) => c.estado === "approved" && c.montoCentavos > 0)
       .reduce((t, c) => t + c.montoCentavos, 0),

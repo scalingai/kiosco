@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
+import BotonCargarCobro from "@/components/BotonCargarCobro";
 import FormSucursal from "@/components/FormSucursal";
 import Planilla from "@/components/Planilla";
 import TarjetaSucursal from "@/components/TarjetaSucursal";
@@ -139,9 +140,43 @@ export default async function Conciliacion({
         }}
       />
 
+      {c.posibles.size > 0 && (
+        <Aviso>
+          {c.posibles.size} de los cobros sin venta tienen una venta en efectivo del mismo monto a
+          la misma hora: seguramente se cobraron por transferencia y se cargaron como efectivo. Se
+          corrigen desde la solapa Ventas, tocando la venta y cambiando el medio. Los demás, si no se
+          anotaron, se cargan con «Cargar como venta».
+        </Aviso>
+      )}
+
       <Planilla titulo={`Entró y no hay venta (${c.cobrosSinVenta.length})`}>
         <Tabla
-          columnas={colCobro}
+          columnas={[
+            ...colCobro,
+            {
+              clave: "posible",
+              titulo: "¿Será esta venta en efectivo?",
+              ancho: "min-w-56",
+              celda: (x) => {
+                const v = c.posibles.get(x.mpId);
+                return v ? (
+                  <span>
+                    <span className="cifra">{HORA.format(v.cuando)}</span> · {v.detalle ?? "venta suelta"}
+                  </span>
+                ) : (
+                  <Nada />
+                );
+              },
+            },
+            {
+              clave: "cargar",
+              titulo: "",
+              ancho: "w-36",
+              // Si hay una venta en efectivo sospechosa, primero se corrige esa:
+              // cargar otra duplicaría la venta.
+              celda: (x) => (c.posibles.has(x.mpId) ? <Nada /> : <BotonCargarCobro mpId={x.mpId} />),
+            },
+          ]}
           filas={c.cobrosSinVenta}
           claveDe={(x) => x.mpId}
           vacio="Todo lo que entró tiene su venta."
