@@ -594,6 +594,22 @@ export default function Chat({
     if (e.key === "Enter" && !e.shiftKey && !tactil && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void enviar();
+      return;
+    }
+    // Flechas: suben y bajan la charla mientras escribís (Agustín D, 04/12), para leer lo de
+    // arriba sin soltar la caja. Solo cuando la flecha no tiene adónde ir dentro del texto:
+    // en la primera línea ↑, en la última ↓. Si no, mueve el cursor como siempre.
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const c = e.currentTarget;
+      const arriba = e.key === "ArrowUp";
+      const enBorde = arriba
+        ? !c.value.slice(0, c.selectionStart).includes("\n")
+        : !c.value.slice(c.selectionEnd).includes("\n");
+      const l = listaRef.current;
+      if (enBorde && l) {
+        e.preventDefault();
+        l.scrollBy({ top: arriba ? -120 : 120 });
+      }
     }
   }
 
