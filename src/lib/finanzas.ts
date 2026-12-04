@@ -102,6 +102,8 @@ function comprasPagadas(tramo: Tramo) {
   return and(
     isNull(compras.anuladoEn),
     isNotNull(compras.pagadoEn),
+    // La que pagó un socio de su bolsillo no salió de la caja del negocio.
+    isNull(compras.socioId),
     ...fechasDe(compras.pagadoEn, tramo),
   );
 }

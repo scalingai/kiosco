@@ -1,3 +1,4 @@
+import { listarSocios } from "@/lib/inversion";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -37,9 +38,10 @@ export default async function DiaDeCompras({
   const { fecha } = await params;
   if (!FECHA.test(fecha)) notFound();
 
-  const [lista, pedidosAbiertos] = await Promise.all([
+  const [lista, pedidosAbiertos, socios] = await Promise.all([
     historialDeCompras({ desde: fecha, hasta: fecha }),
     contarPedidosAbiertos(),
+    listarSocios(),
   ]);
 
   const total = lista.reduce((t, c) => t + c.montoCentavos, 0);
@@ -110,6 +112,7 @@ export default async function DiaDeCompras({
             key={compra.id}
             compra={compra}
             hoy={hoy}
+            socios={socios}
             titulo={
               <Link
                 href={`/compras/proveedor/${compra.proveedorId}?periodo=mes&fecha=${fecha}`}

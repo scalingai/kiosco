@@ -432,6 +432,15 @@ export const compras = pgTable(
     /** con qué se le pagó. Va junto con `pagadoEn`: sin pago no hay medio. */
     medio: medioPago("medio"),
     /**
+     * Quién la pagó, si no fue la caja: un socio que puso la plata de su
+     * bolsillo. Esa compra es mercadería del negocio igual, pero NO es una
+     * salida de la caja: si la restara, el cajón no cerraría. null = la pagó
+     * el negocio.
+     */
+    socioId: uuid("socio_id").references((): AnyPgColumn => socios.id, {
+      onDelete: "set null",
+    }),
+    /**
      * Si la compra vino con factura. Cambia el costo real: cuando se compra en
      * blanco el mayorista factura + IVA, así que lo que sale de verdad cada
      * unidad es el importe por 1,21. En negro, el importe es el costo.

@@ -76,11 +76,13 @@ export default function CompraEnPlanilla({
   compra,
   titulo,
   hoy,
+  socios = [],
 }: {
   compra: CompraDelHistorial;
   /** quién o cuándo: lo que identifica a ESTA compra en la pantalla donde está */
   titulo: ReactNode;
   hoy: string;
+  socios?: { id: string; nombre: string }[];
 }) {
   const detallado = compra.renglones.reduce(
     (t, r) => t + (r.importeCentavos ?? 0),
@@ -139,13 +141,17 @@ export default function CompraEnPlanilla({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-linea py-2 text-xs text-tinta-suave">
         <span>
-          {compra.medio ? MEDIO_CORTO[compra.medio] : "a cuenta"}
+          {compra.socioId
+            ? `la pagó ${socios.find((s) => s.id === compra.socioId)?.nombre ?? "un socio"}`
+            : compra.medio
+              ? MEDIO_CORTO[compra.medio]
+              : "a cuenta"}
           {compra.enBlanco ? " · en blanco" : " · en negro"}
           {compra.comprobante && ` · N.º ${compra.comprobante}`}
           {compra.nota && ` · ${compra.nota}`}
         </span>
         <span className="ml-auto flex items-center gap-3">
-          <BotonPagarCompra id={compra.id} pagadoEn={compra.pagadoEn} hoy={hoy} />
+          <BotonPagarCompra id={compra.id} pagadoEn={compra.pagadoEn} hoy={hoy} socios={socios} />
           <BotonAnularFila que="compra" id={compra.id} />
         </span>
       </div>

@@ -44,6 +44,8 @@ export type CompraDelHistorial = {
   fecha: string;
   pagadoEn: string | null;
   medio: MedioPago | null;
+  /** el socio que la pagó de su bolsillo; null = la caja */
+  socioId: string | null;
   enBlanco: boolean;
   comprobante: string | null;
   nota: string | null;
@@ -100,6 +102,7 @@ export async function historialDeCompras(
       fecha: compras.fecha,
       pagadoEn: compras.pagadoEn,
       medio: compras.medio,
+      socioId: compras.socioId,
       enBlanco: compras.enBlanco,
       comprobante: compras.comprobante,
       nota: compras.nota,
