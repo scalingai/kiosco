@@ -435,14 +435,20 @@ export async function marcarCompraPagada(
   fecha: string,
   medio: MedioPago,
   pagos?: RepartoPorMedio[],
+  socioId?: string | null,
 ) {
   if (!UUID.test(id)) return null;
+  if (socioId && !UUID.test(socioId)) throw new Error("Ese socio no existe");
   const db = await getDb();
 
   return db.transaction(async (tx) => {
     const [fila] = await tx
       .update(compras)
-      .set({ pagadoEn: validarFecha(fecha, "La fecha de pago"), medio })
+      .set({
+        pagadoEn: validarFecha(fecha, "La fecha de pago"),
+        medio,
+        socioId: socioId || null,
+      })
       .where(and(eq(compras.id, id), isNull(compras.anuladoEn)))
       .returning();
     if (!fila) return null;
@@ -451,7 +457,8 @@ export async function marcarCompraPagada(
     // pisar lo anterior, no sumarse.
     await tx.delete(comprasPagos).where(eq(comprasPagos.compraId, id));
 
-    const reparto = pagos?.length
+    // Si la pagó un socio no salió de ninguna caja: no hay reparto.
+    const reparto = pagos?.length && !socioId
       ? repartirPago(pagos, fila.montoCentavos)
       : null;
     if (reparto) {
@@ -475,7 +482,7 @@ export async function marcarCompraImpaga(id: string) {
   return db.transaction(async (tx) => {
     const [fila] = await tx
       .update(compras)
-      .set({ pagadoEn: null, medio: null })
+      .set({ pagadoEn: null, medio: null, socioId: null })
       .where(and(eq(compras.id, id), isNull(compras.anuladoEn)))
       .returning();
     if (!fila) return null;
@@ -591,6 +598,8 @@ export type FilaCompra = {
   fecha: string;
   pagadoEn: string | null;
   medio: MedioPago | null;
+  /** el socio que la pagó de su bolsillo; null = la caja */
+  socioId: string | null;
   /**
    * Con qué se pagó de verdad. Uno solo en el caso normal, varios cuando se
    * repartió. Vacío si todavía no se pagó.
@@ -702,6 +711,7 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
           fecha: compras.fecha,
           pagadoEn: compras.pagadoEn,
           medio: compras.medio,
+          socioId: compras.socioId,
           enBlanco: compras.enBlanco,
           comprobante: compras.comprobante,
           nota: compras.nota,
@@ -797,15 +807,18 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
   const inversionCentavos = sumar(deInversion, (g) => g.montoCentavos);
   // Sólo las pagadas ESE día mueven plata. Las que llegaron y siguen impagas
   // aparecen en la lista pero no tocan el resultado.
+  // La que pagó un socio de su bolsillo no salió de la caja.
   const pagosProveedoresCentavos = sumar(
-    listaCompras.filter((c) => c.pagadoEn === fecha),
+    listaCompras.filter((c) => c.pagadoEn === fecha && !c.socioId),
     (c) => c.montoCentavos,
   );
 
   const entroCentavos = ventasCentavos + cobrosCentavos;
   const salioCentavos = gastosCentavos + pagosProveedoresCentavos;
 
-  const pagadasHoy = listaCompras.filter((c) => c.pagadoEn === fecha);
+  const pagadasHoy = listaCompras.filter(
+    (c) => c.pagadoEn === fecha && !c.socioId,
+  );
 
   /*
    * Cómo se repartió cada compra entre los medios. Una compra que se pagó con
@@ -1075,6 +1088,7 @@ export async function resumenDelMes(fecha: string): Promise<ResumenMes> {
           isNotNull(compras.pagadoEn),
           enElMes(compras.pagadoEn),
           isNull(compras.anuladoEn),
+          isNull(compras.socioId),
         ),
       ),
     db

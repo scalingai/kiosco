@@ -1,3 +1,4 @@
+import { listarSocios } from "@/lib/inversion";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -46,7 +47,7 @@ export default async function FichaProveedor({
   const verProductos = verParam !== "compras";
   const hoy = hoyLocal();
 
-  const [lista, deuda, proveedores, catalogo, pedidosAbiertos] =
+  const [lista, deuda, proveedores, catalogo, pedidosAbiertos, socios] =
     await Promise.all([
       historialDeCompras({
         desde: rango.desde ?? undefined,
@@ -57,6 +58,7 @@ export default async function FichaProveedor({
       listarProveedores(),
       listarNombresDeProductos(),
       contarPedidosAbiertos(),
+      listarSocios(),
     ]);
 
   const total = lista.reduce((t, c) => t + c.montoCentavos, 0);
@@ -156,6 +158,7 @@ export default async function FichaProveedor({
             key={compra.id}
             compra={compra}
             hoy={hoy}
+            socios={socios}
             titulo={
               <Link
                 href={`/compras/dia/${compra.fecha}`}

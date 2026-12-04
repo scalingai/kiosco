@@ -1,0 +1,2 @@
+ALTER TABLE "compras" ADD COLUMN "socio_id" uuid;--> statement-breakpoint
+ALTER TABLE "compras" ADD CONSTRAINT "compras_socio_id_socios_id_fk" FOREIGN KEY ("socio_id") REFERENCES "public"."socios"("id") ON DELETE set null ON UPDATE no action;

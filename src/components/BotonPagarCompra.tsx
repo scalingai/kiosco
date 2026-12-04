@@ -14,9 +14,12 @@ export default function BotonPagarCompra({
   id,
   pagadoEn,
   hoy,
+  socios = [],
 }: {
   id: string;
   pagadoEn: string | null;
+  /** los socios que pueden haberla pagado de su bolsillo */
+  socios?: { id: string; nombre: string }[];
   /** el día que se está mirando: es el que se propone por defecto */
   hoy: string;
 }) {
@@ -24,6 +27,8 @@ export default function BotonPagarCompra({
   const [abierto, setAbierto] = useState(false);
   const [fecha, setFecha] = useState(hoy);
   const [medio, setMedio] = useState<MedioPago>("efectivo");
+  // "" = la pagó la caja del negocio
+  const [socioId, setSocioId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pendiente, empezar] = useTransition();
 
@@ -75,6 +80,21 @@ export default function BotonPagarCompra({
         aria-label="Día en que se pagó"
         className="cifra rounded-lg border border-linea bg-white px-2 py-1"
       />
+      {socios.length > 0 && (
+        <select
+          value={socioId}
+          onChange={(e) => setSocioId(e.target.value)}
+          aria-label="Quién la pagó"
+          className="rounded-lg border border-linea bg-white px-2 py-1"
+        >
+          <option value="">La caja del negocio</option>
+          {socios.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.nombre}, de su bolsillo
+            </option>
+          ))}
+        </select>
+      )}
       <select
         value={medio}
         onChange={(e) => setMedio(e.target.value as MedioPago)}
@@ -90,7 +110,7 @@ export default function BotonPagarCompra({
       <button
         type="button"
         disabled={pendiente}
-        onClick={() => correr(() => pagarCompra(id, fecha, medio))}
+        onClick={() => correr(() => pagarCompra(id, fecha, medio, socioId || null))}
         className="rounded-full bg-acento px-2.5 py-1 font-medium text-white disabled:opacity-45"
       >
         Pagada

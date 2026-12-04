@@ -218,6 +218,13 @@
       "when": 1796315064399,
       "tag": "0030_gifted_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796418366097,
+      "tag": "0031_plain_the_watchers",
+      "breakpoints": true
     }
   ]
 }

@@ -186,9 +186,10 @@ export async function pagarCompra(
   id: string,
   fecha: string,
   medio: MedioPago,
+  socioId?: string | null,
 ): Promise<Resultado> {
   try {
-    const fila = await marcarCompraPagada(id, fecha, medio);
+    const fila = await marcarCompraPagada(id, fecha, medio, undefined, socioId);
     if (!fila) return { ok: false, error: "Esa compra ya no está" };
     revalidatePath("/", "layout");
     return { ok: true, datos: null };
