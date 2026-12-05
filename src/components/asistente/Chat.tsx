@@ -325,6 +325,7 @@ export default function Chat({
   onCerrar,
   grande,
   onGrande,
+  abierto = true,
 }: {
   /** De qué socio es este chat: cada uno habla con su propio asistente. */
   quien?: Quien;
@@ -333,6 +334,8 @@ export default function Chat({
   /** en la compu: el panel ocupa todo el alto y hasta 960 px de ancho */
   grande?: boolean;
   onGrande?: () => void;
+  /** si la ventana está a la vista: la burbuja deja la charla montada aunque esté cerrada */
+  abierto?: boolean;
 }) {
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [conexion, setConexion] = useState<Conexion>("conectando");
@@ -490,6 +493,19 @@ export default function Chat({
   // llega de a tandas y las fotos y tarjetas cambian de alto DESPUÉS de dibujarse: si no se
   // vuelve a bajar cuando crece el contenido, queda a mitad de camino o arriba de todo.
   const contenidoRef = useRef<HTMLDivElement>(null);
+  // La burbuja no desmonta la charla al cerrarla: la esconde. Sin esto, al volver a
+  // entrar aparecía donde había quedado (arriba, si habías subido a leer), no en lo
+  // último que se habló (Agustín D, 05/12).
+  useEffect(() => {
+    if (!abierto) return;
+    pegado.current = true;
+    const l = listaRef.current;
+    if (l) l.scrollTop = l.scrollHeight;
+    const cuadro = requestAnimationFrame(() => {
+      if (listaRef.current) listaRef.current.scrollTop = listaRef.current.scrollHeight;
+    });
+    return () => cancelAnimationFrame(cuadro);
+  }, [abierto]);
   useEffect(() => {
     const l = listaRef.current;
     const c = contenidoRef.current;
