@@ -121,6 +121,7 @@ export default function BurbujaAsistente({ configurado, quien = "p" }: { configu
           onCerrar={() => setAbierto(false)}
           grande={grande}
           onGrande={() => setGrande((g) => !g)}
+          abierto={abierto}
         />
       </div>
     </>
