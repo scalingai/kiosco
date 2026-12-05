@@ -147,6 +147,33 @@ export async function buscarPorCodigo(codigo: string) {
 }
 
 /**
+ * Productos ACTIVOS cuyo nombre normalizado contiene TODAS las palabras dadas
+ * ("lucky 20" encuentra "Lucky Strike Común 20"). Para el asistente: antes de
+ * dar de alta, ver si ya está con otro nombre. Hasta 30 filas.
+ */
+export async function buscarPorNombre(texto: string) {
+  const palabras = normalizarNombre(texto).split(" ").filter(Boolean);
+  if (palabras.length === 0) return [];
+  const db = await getDb();
+  return db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      codigoBarras: productos.codigoBarras,
+      precioVentaCentavos: productos.precioVentaCentavos,
+    })
+    .from(productos)
+    .where(
+      and(
+        isNull(productos.archivadoEn),
+        ...palabras.map((p) => like(productos.nombreNormalizado, `%${p.replace(/[%_\\]/g, "")}%`)),
+      ),
+    )
+    .orderBy(asc(productos.nombre))
+    .limit(30);
+}
+
+/**
  * El catálogo como lo necesita el mostrador: nombre, código, a cuánto se vende
  * y cuánto costó.
  *
