@@ -63,6 +63,14 @@ export type RenglonCarrito = {
   /** «2 por $1.500»: se aplica sola al juntar la cantidad, en efectivo */
   promoCantidad?: number | null;
   promoPrecioCentavos?: number | null;
+  /**
+   * Con qué otros renglones se junta para llegar a la promo. Los gustos de una
+   * misma línea se mezclan —«5 Tang por $2.500», de los sabores que quieran—:
+   * si cada renglón tuviera que llegar solo a la cantidad, dos de naranja y
+   * tres de manzana se cobrarían sueltos. Lo arma `grupoDePromo()`; null =
+   * la promo es sólo de este producto.
+   */
+  promoGrupo?: string | null;
   cantidad: number;
   precioUnitarioCentavos: number;
   /** lo que costaba esa unidad; null si el producto nunca se compró por la app */
@@ -70,54 +78,122 @@ export type RenglonCarrito = {
 };
 
 /**
- * Cuántas tandas de promo entran en el renglón. Cero si no tiene promo, si no
- * llega a la cantidad o si se está cobrando a otro precio que el de lista en
- * efectivo (la promo es de ese precio, no del de transferencia).
+ * La clave con la que se mezclan gustos en una promo: misma marca, mismo precio
+ * suelto y la misma promo. Es lo que comparten los sabores de una línea (los
+ * Tang, los Mentho-Plus) y lo que NO comparten dos productos de la marca que
+ * se venden distinto. Sin marca no se mezcla con nada: no hay cómo saber que
+ * dos productos sueltos son «la misma cosa en otro gusto».
  */
-export function tandasDePromo(r: RenglonCarrito): number {
-  const n = r.promoCantidad ?? 0;
-  const x = r.promoPrecioCentavos ?? 0;
-  if (n < 2 || x <= 0) return 0;
-  if (r.precioBaseCentavos == null || r.precioUnitarioCentavos !== r.precioBaseCentavos) {
-    return 0;
-  }
-  return Math.floor(r.cantidad / n);
+export function grupoDePromo(p: {
+  marca: string | null;
+  precioVentaCentavos: number | null;
+  promoCantidad: number | null;
+  promoPrecioCentavos: number | null;
+}): string | null {
+  const n = p.promoCantidad ?? 0;
+  const x = p.promoPrecioCentavos ?? 0;
+  if (!p.marca || n < 2 || x <= 0 || p.precioVentaCentavos == null) return null;
+  return [p.marca.trim().toLowerCase(), p.precioVentaCentavos, n, x].join("|");
 }
 
-/** Lo que se cobra por el renglón, con la promo aplicada si corresponde. */
-export function importeDelRenglon(r: RenglonCarrito): number {
-  const tandas = tandasDePromo(r);
-  if (!tandas) return r.precioUnitarioCentavos * r.cantidad;
-  const sueltas = r.cantidad - tandas * (r.promoCantidad ?? 0);
-  return tandas * (r.promoPrecioCentavos ?? 0) + sueltas * r.precioUnitarioCentavos;
+/**
+ * Si el renglón puede entrar en una promo: tiene una, y se está cobrando al
+ * precio de lista en efectivo (la promo es de ese precio, no del de
+ * transferencia).
+ */
+function entraEnPromo(r: RenglonCarrito): boolean {
+  const n = r.promoCantidad ?? 0;
+  const x = r.promoPrecioCentavos ?? 0;
+  if (n < 2 || x <= 0) return false;
+  return r.precioBaseCentavos != null && r.precioUnitarioCentavos === r.precioBaseCentavos;
+}
+
+/** Cuánto de cada renglón va en promo y a cuánto sale cada una de esas unidades. */
+type Reparto = {
+  /** unidades del renglón que van a precio de promo */
+  enPromo: number;
+  /** lo que sale cada unidad en promo (la promo dividida, para abajo) */
+  cada: number;
+  /** los centavos que no se dividen justo; van a UNA unidad de este renglón */
+  sobra: number;
+};
+
+/**
+ * Reparte las promos del carrito. Los renglones del mismo grupo se suman para
+ * ver cuántas tandas se completan, y las unidades en promo se asignan en el
+ * orden del carrito. Si la promo no se divide justo —3 por $1.000— los
+ * centavos que sobran van a la última unidad en promo del grupo, para que la
+ * suma dé exacto lo que se cobró.
+ */
+export function repartirPromos(renglones: RenglonCarrito[]): Reparto[] {
+  const reparto: Reparto[] = renglones.map(() => ({ enPromo: 0, cada: 0, sobra: 0 }));
+  const grupos = new Map<string, number[]>();
+  renglones.forEach((r, i) => {
+    if (!entraEnPromo(r)) return;
+    const clave = r.promoGrupo ?? `solo:${i}`;
+    const lista = grupos.get(clave) ?? [];
+    lista.push(i);
+    grupos.set(clave, lista);
+  });
+
+  for (const indices of grupos.values()) {
+    const primero = renglones[indices[0]];
+    const n = primero.promoCantidad ?? 0;
+    const x = primero.promoPrecioCentavos ?? 0;
+    const unidades = indices.reduce((t, i) => t + renglones[i].cantidad, 0);
+    const tandas = Math.floor(unidades / n);
+    if (!tandas) continue;
+    const cada = Math.floor(x / n);
+    let quedan = tandas * n;
+    let ultimo = -1;
+    for (const i of indices) {
+      if (quedan === 0) break;
+      const toma = Math.min(quedan, renglones[i].cantidad);
+      reparto[i] = { enPromo: toma, cada, sobra: 0 };
+      quedan -= toma;
+      ultimo = i;
+    }
+    const sobra = tandas * x - cada * tandas * n;
+    if (ultimo >= 0) reparto[ultimo].sobra = sobra;
+  }
+  return reparto;
+}
+
+/** Lo que se cobra por cada renglón, con las promos aplicadas. */
+export function importesDelCarrito(renglones: RenglonCarrito[]): number[] {
+  const reparto = repartirPromos(renglones);
+  return renglones.map((r, i) => {
+    const { enPromo, cada, sobra } = reparto[i];
+    return enPromo * cada + sobra + (r.cantidad - enPromo) * r.precioUnitarioCentavos;
+  });
+}
+
+/** Cuántas unidades del renglón van a precio de promo (0 si ninguna). */
+export function unidadesEnPromo(renglones: RenglonCarrito[]): number[] {
+  return repartirPromos(renglones).map((p) => p.enPromo);
 }
 
 /** Lo que suma el carrito. */
 export function totalDelCarrito(renglones: RenglonCarrito[]): number {
-  return renglones.reduce((total, r) => total + importeDelRenglon(r), 0);
+  return importesDelCarrito(renglones).reduce((t, x) => t + x, 0);
 }
 
 /**
  * Los renglones como se GUARDAN: la venta guarda precio por unidad, así que
  * un renglón con promo se parte en las unidades de la promo (a lo que salió
- * cada una) y las sueltas (a lista). Si la promo no se divide justo —3 por
- * $1.000— los centavos que sobran van a una unidad, para que la suma dé
- * exacto lo que se cobró.
+ * cada una) y las sueltas (a lista). La suma de los ítems da exacto lo que
+ * se cobró.
  */
 export function aItemsDeVenta(renglones: RenglonCarrito[]): RenglonCarrito[] {
+  const reparto = repartirPromos(renglones);
   const salida: RenglonCarrito[] = [];
-  for (const r of renglones) {
-    const tandas = tandasDePromo(r);
-    if (!tandas) {
+  renglones.forEach((r, i) => {
+    const { enPromo, cada, sobra } = reparto[i];
+    if (!enPromo) {
       salida.push(r);
-      continue;
+      return;
     }
-    const n = r.promoCantidad ?? 0;
-    const x = r.promoPrecioCentavos ?? 0;
-    const enPromo = tandas * n;
-    const cada = Math.floor(x / n);
-    const sobra = tandas * x - cada * enPromo;
-    const base = { ...r, promoCantidad: null, promoPrecioCentavos: null };
+    const base = { ...r, promoCantidad: null, promoPrecioCentavos: null, promoGrupo: null };
     if (sobra === 0) {
       salida.push({ ...base, cantidad: enPromo, precioUnitarioCentavos: cada });
     } else {
@@ -128,7 +204,7 @@ export function aItemsDeVenta(renglones: RenglonCarrito[]): RenglonCarrito[] {
     }
     const sueltas = r.cantidad - enPromo;
     if (sueltas > 0) salida.push({ ...base, cantidad: sueltas });
-  }
+  });
   return salida;
 }
 
@@ -150,16 +226,15 @@ export function gananciaDelCarrito(renglones: RenglonCarrito[]): {
 } {
   let centavos = 0;
   let completa = true;
+  const importes = importesDelCarrito(renglones);
 
-  for (const renglon of renglones) {
+  renglones.forEach((renglon, i) => {
     if (renglon.costoUnitarioCentavos == null) {
       completa = false;
-      continue;
+      return;
     }
-    centavos +=
-      importeDelRenglon(renglon) -
-      renglon.costoUnitarioCentavos * renglon.cantidad;
-  }
+    centavos += importes[i] - renglon.costoUnitarioCentavos * renglon.cantidad;
+  });
 
   return { centavos, completa };
 }
