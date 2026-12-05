@@ -32,9 +32,10 @@ import {
   cambiarCantidad,
   conRecargo,
   gananciaDelCarrito,
-  importeDelRenglon,
+  grupoDePromo,
+  importesDelCarrito,
   sacar,
-  tandasDePromo,
+  unidadesEnPromo,
   totalDelCarrito,
   unidadesDelCarrito,
   type RenglonCarrito,
@@ -194,6 +195,8 @@ export default function Mostrador({
   const total = totalDelCarrito(renglones);
   const unidades = unidadesDelCarrito(renglones);
   const ganancia = gananciaDelCarrito(renglones);
+  const importes = importesDelCarrito(renglones);
+  const enPromo = unidadesEnPromo(renglones);
   const sinPrecio = renglones.filter(
     (r) => r.precioUnitarioCentavos <= 0,
   ).length;
@@ -265,6 +268,7 @@ export default function Mostrador({
         precioOtroMedioCentavos: producto.precioOtroMedioCentavos,
         promoCantidad: producto.promoCantidad,
         promoPrecioCentavos: producto.promoPrecioCentavos,
+        promoGrupo: grupoDePromo(producto),
         cantidad: 1,
         // Sin precio cargado entra en cero y la fila pide el número. Frenar la
         // venta porque falta un precio sería dejar de cobrar por un dato que se
@@ -1141,8 +1145,8 @@ export default function Mostrador({
               </span>
 
               <span className="cifra w-24 shrink-0 text-right text-sm font-medium">
-                {formatearCentavos(importeDelRenglon(renglon))}
-                {tandasDePromo(renglon) > 0 && (
+                {formatearCentavos(importes[i])}
+                {enPromo[i] > 0 && (
                   <span className="block text-xs font-normal text-pago">
                     promo {renglon.promoCantidad} x{" "}
                     {formatearCentavos(renglon.promoPrecioCentavos ?? 0)}
