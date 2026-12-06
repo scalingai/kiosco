@@ -36,6 +36,7 @@ import {
   importesDelCarrito,
   sacar,
   desglosarCarrito,
+  descontar,
   type Combo,
   totalDelCarrito,
   unidadesDelCarrito,
@@ -173,6 +174,12 @@ export default function Mostrador({
    */
   const [precios, setPrecios] = useState<Record<string, string>>({});
   /*
+   * Un descuento a toda la venta, en pesos («te lo dejo en $10.000»). No toca
+   * el catálogo: se reparte entre los ítems al guardar (`descontar()`).
+   */
+  const [descuentoTexto, setDescuentoTexto] = useState("");
+  const [conDescuento, setConDescuento] = useState(false);
+  /*
    * Si esta venta se cobra con algo que no es efectivo. Es UNA decisión para
    * todo el carrito y no una por renglón, porque así se pregunta en el
    * mostrador: "¿efectivo o tarjeta?" antes de cantar el total.
@@ -204,9 +211,13 @@ export default function Mostrador({
   const [guardandoCodigo, setGuardandoCodigo] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
 
-  const total = totalDelCarrito(renglones, combos);
+  const totalDeLista = totalDelCarrito(renglones, combos);
+  const descuentoPedido = descuentoTexto.trim() ? (parsearMonto(descuentoTexto) ?? 0) : 0;
+  const descuento = descuentoPedido > 0 && descuentoPedido < totalDeLista ? descuentoPedido : 0;
+  const total = totalDeLista - descuento;
   const unidades = unidadesDelCarrito(renglones);
-  const ganancia = gananciaDelCarrito(renglones, combos);
+  const gananciaDeLista = gananciaDelCarrito(renglones, combos);
+  const ganancia = { ...gananciaDeLista, centavos: gananciaDeLista.centavos - descuento };
   const importes = importesDelCarrito(renglones, combos);
   const etiquetas = desglosarCarrito(renglones, combos).map((d) => d.etiqueta);
   const sinPrecio = renglones.filter(
@@ -633,7 +644,7 @@ export default function Mostrador({
         // la pantalla y el servidor puedan discrepar sobre el mismo total.
         fecha,
         medio,
-        items: aItemsDeVenta(renglones, combos),
+        items: descontar(aItemsDeVenta(renglones, combos), descuento),
         pagos: reparto,
         clienteId,
         // Sólo si es alguien nuevo: con el id ya elegido, mandar el nombre
@@ -655,6 +666,8 @@ export default function Mostrador({
 
     setRenglones([]);
     setPrecios({});
+    setDescuentoTexto("");
+    setConDescuento(false);
     setMontos(montosVacios());
     setBusqueda("");
     setConTarjeta(false);
@@ -697,7 +710,7 @@ export default function Mostrador({
         fecha,
         // Lo que entra por QR entra por Mercado Pago: el medio no se pregunta.
         medio: "mercadopago",
-        items: aItemsDeVenta(renglones, combos),
+        items: descontar(aItemsDeVenta(renglones, combos), descuento),
         sucursalId: sucursalConQr.id,
         clienteId,
         nombreCliente: clienteId ? null : cliente.trim() || null,
@@ -725,6 +738,8 @@ export default function Mostrador({
     });
     setRenglones([]);
     setPrecios({});
+    setDescuentoTexto("");
+    setConDescuento(false);
     setMontos(montosVacios());
     setBusqueda("");
     router.refresh();
@@ -761,7 +776,7 @@ export default function Mostrador({
       cobrarPorTransferencia({
         fecha,
         medio: "mercadopago",
-        items: aItemsDeVenta(renglones, combos),
+        items: descontar(aItemsDeVenta(renglones, combos), descuento),
         sucursalId: sucursalConQr.id,
         clienteId,
         nombreCliente: clienteId ? null : cliente.trim() || null,
@@ -787,6 +802,8 @@ export default function Mostrador({
     });
     setRenglones([]);
     setPrecios({});
+    setDescuentoTexto("");
+    setConDescuento(false);
     setMontos(montosVacios());
     setBusqueda("");
     router.refresh();
@@ -1158,9 +1175,20 @@ export default function Mostrador({
                   tipearlo de a una cifra, volviendo a tocar cada vez. */}
               {renglon.precioUnitarioCentavos > 0 &&
               !(llaveDe(renglon) in precios) ? (
-                <span className="cifra block text-xs text-tinta-suave">
-                  {formatearCentavos(renglon.precioUnitarioCentavos)} c/u
-                </span>
+                <button
+                  type="button"
+                  aria-label={"Cambiar el precio de " + renglon.descripcion}
+                  title="Cambiar el precio sólo en esta venta"
+                  onClick={() =>
+                    setPrecios((previo) => ({
+                      ...previo,
+                      [llaveDe(renglon)]: String(renglon.precioUnitarioCentavos / 100),
+                    }))
+                  }
+                  className="cifra block text-left text-xs text-tinta-suave underline decoration-dotted underline-offset-2"
+                >
+                  {formatearCentavos(renglon.precioUnitarioCentavos)} c/u ✎
+                </button>
               ) : (
                 <input
                   value={precios[llaveDe(renglon)] ?? ""}
@@ -1311,7 +1339,55 @@ export default function Mostrador({
               </div>
             )}
 
+            {renglones.length > 0 && (
+              <div className="flex items-center justify-end gap-2 px-1 text-sm">
+                {conDescuento ? (
+                  <>
+                    <span className="text-tinta-suave">Descuento $</span>
+                    <input
+                      value={descuentoTexto}
+                      inputMode="decimal"
+                      autoFocus
+                      placeholder="0"
+                      aria-label="Descuento a toda la venta"
+                      onChange={(e) => setDescuentoTexto(e.target.value)}
+                      className="cifra w-24 rounded-lg border border-linea bg-white px-2 py-1 text-right"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDescuentoTexto("");
+                        setConDescuento(false);
+                      }}
+                      className="text-xs text-tinta-suave underline"
+                    >
+                      sacar
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConDescuento(true)}
+                    className="text-xs text-tinta-suave underline"
+                  >
+                    + Descuento
+                  </button>
+                )}
+              </div>
+            )}
+            {descuentoPedido > 0 && descuento === 0 && (
+              <p className="px-1 text-right text-xs text-deuda">
+                El descuento tiene que ser menor que el total.
+              </p>
+            )}
+
             <div className="rounded-xl bg-papel-hondo px-4 py-3">
+              {descuento > 0 && (
+                <p className="cifra text-right text-xs text-tinta-suave">
+                  <span className="line-through">{formatearCentavos(totalDeLista)}</span>{" "}
+                  − {formatearCentavos(descuento)} de descuento
+                </p>
+              )}
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-sm text-tinta-suave">
                   {unidades === 1 ? "1 producto" : `${unidades} productos`}

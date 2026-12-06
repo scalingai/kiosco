@@ -393,3 +393,31 @@ export function sacar(
 ): RenglonCarrito[] {
   return renglones.filter((_, i) => i !== indice);
 }
+
+/**
+ * Un descuento a toda la venta, puesto a mano en el mostrador («te lo dejo en
+ * $10.000»). No toca ningún producto: se reparte entre los ítems en
+ * proporción a lo que pesa cada uno, y cada renglón se parte si hace falta
+ * para que la suma dé EXACTO lo que se cobró (la venta guarda precio por
+ * unidad). Un descuento mayor o igual al total no se aplica.
+ */
+export function descontar(items: RenglonCarrito[], descuento: number): RenglonCarrito[] {
+  const importes = items.map((r) => r.cantidad * r.precioUnitarioCentavos);
+  const total = importes.reduce((t, x) => t + x, 0);
+  if (!(descuento > 0) || descuento >= total) return items;
+
+  let repartido = 0;
+  const ultimo = importes.reduce((k, x, i) => (x > 0 ? i : k), -1);
+  return items.flatMap((r, i) => {
+    if (importes[i] <= 0) return [r];
+    const corte = i === ultimo ? descuento - repartido : Math.floor((descuento * importes[i]) / total);
+    repartido += corte;
+    const neto = importes[i] - corte;
+    const cada = Math.floor(neto / r.cantidad);
+    const sobra = neto - cada * r.cantidad;
+    if (!sobra) return [{ ...r, precioUnitarioCentavos: cada }];
+    const partes = [{ ...r, cantidad: 1, precioUnitarioCentavos: cada + sobra }];
+    if (r.cantidad > 1) partes.unshift({ ...r, cantidad: r.cantidad - 1, precioUnitarioCentavos: cada });
+    return partes;
+  });
+}
