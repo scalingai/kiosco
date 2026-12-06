@@ -211,6 +211,12 @@ export type ProductoVendible = {
   /** «2 por $1.500»: cuántas y cuánto la tanda; null = sin promo */
   promoCantidad: number | null;
   promoPrecioCentavos: number | null;
+  /**
+   * Si se arma partiendo otro (el cigarrillo suelto del atado): de cuál. Lo
+   * usa el mostrador para que, al escanear el atado, ofrezca también el
+   * suelto: el suelto no tiene código propio, y el lector lee el del atado.
+   */
+  fraccionDeId: string | null;
 };
 
 export async function listarParaVender(): Promise<ProductoVendible[]> {
@@ -230,6 +236,7 @@ export async function listarParaVender(): Promise<ProductoVendible[]> {
     precioOtroMedioCentavos: f.precioOtroMedioCentavos,
     promoCantidad: f.promoCantidad,
     promoPrecioCentavos: f.promoPrecioCentavos,
+    fraccionDeId: f.fraccion?.origenId ?? null,
   }));
 }
 

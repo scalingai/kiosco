@@ -184,6 +184,14 @@ export default function Mostrador({
   const [guardando, setGuardando] = useState(false);
   /** un código que se escaneó y no es de ningún producto todavía */
   const [codigoHuerfano, setCodigoHuerfano] = useState<string | null>(null);
+  /**
+   * Se escaneó algo que también se vende suelto (el atado y el cigarrillo):
+   * el lector lee el mismo código para los dos, así que elige quien atiende.
+   */
+  const [eligiendo, setEligiendo] = useState<{
+    entero: ProductoVendible;
+    sueltos: ProductoVendible[];
+  } | null>(null);
   /** qué dice el catálogo del supermercado que es ese código */
   const [candidato, setCandidato] = useState<CandidatoEan | null>(null);
   /** lo que YA está en el catálogo y podría ser lo mismo, sin el código */
@@ -205,6 +213,16 @@ export default function Mostrador({
   const porCodigo = useMemo(() => {
     const mapa = new Map<string, ProductoVendible>();
     for (const p of productos) if (p.codigoBarras) mapa.set(p.codigoBarras, p);
+    return mapa;
+  }, [productos]);
+
+  /** De cada producto, los que se arman partiéndolo (el suelto del atado). */
+  const sueltosDe = useMemo(() => {
+    const mapa = new Map<string, ProductoVendible[]>();
+    for (const p of productos) {
+      if (!p.fraccionDeId) continue;
+      mapa.set(p.fraccionDeId, [...(mapa.get(p.fraccionDeId) ?? []), p]);
+    }
     return mapa;
   }, [productos]);
 
@@ -335,7 +353,17 @@ export default function Mostrador({
     // 1) Un código que existe entra derecho: es el camino del lector y tiene
     //    que ganarle a cualquier otra interpretación.
     const porEscaneo = porCodigo.get(normalizarCodigo(texto));
-    if (porEscaneo) return void meter(porEscaneo);
+    if (porEscaneo) {
+      // Si también se vende suelto, que elija: no hay cómo adivinar si se
+      // lleva el atado o un cigarrillo, y el código es el mismo.
+      const sueltos = sueltosDe.get(porEscaneo.id);
+      if (sueltos?.length) {
+        setBusqueda("");
+        setError(null);
+        return void setEligiendo({ entero: porEscaneo, sueltos });
+      }
+      return void meter(porEscaneo);
+    }
 
     /*
      * 2) Un escaneo que no encontró producto TERMINA ACÁ.
@@ -427,6 +455,7 @@ export default function Mostrador({
       precioOtroMedioCentavos: null,
       promoCantidad: null,
       promoPrecioCentavos: null,
+      fraccionDeId: null,
     });
 
     olvidarCodigo();
@@ -845,6 +874,38 @@ export default function Mostrador({
         asigna a un producto: el escaneo que falló es justo el momento en que
         se sabe qué código tiene esa cosa, con el envase en la mano.
       */}
+      {eligiendo && (
+        <div className="mt-2 rounded-xl border border-linea bg-tarjeta p-3 shadow-sm">
+          <p className="text-sm font-semibold">¿Entero o suelto?</p>
+          <div className="mt-2 grid gap-2">
+            {[eligiendo.entero, ...eligiendo.sueltos].map((p) => (
+              <Boton
+                key={p.id}
+                variante="secundario"
+                tamano="grande"
+                ancho
+                onClick={() => {
+                  meter(p);
+                  setEligiendo(null);
+                  campo.current?.focus();
+                }}
+              >
+                {p.nombre}
+                {p.precioVentaCentavos != null &&
+                  ` · ${formatearCentavos(p.precioVentaCentavos)}`}
+              </Boton>
+            ))}
+            <button
+              type="button"
+              onClick={() => setEligiendo(null)}
+              className="text-sm text-tinta-suave"
+            >
+              Ninguno
+            </button>
+          </div>
+        </div>
+      )}
+
       {codigoHuerfano && (
         <div className="mt-2 rounded-xl border border-linea bg-tarjeta p-3 shadow-sm">
           <p className="font-mono text-[11px] tracking-tight text-tinta-suave">
