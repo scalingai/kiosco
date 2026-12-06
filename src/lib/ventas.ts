@@ -321,3 +321,39 @@ export async function contarDeudores(): Promise<number> {
     );
   return filas.length;
 }
+
+/**
+ * Para armar el pedido: cuántas unidades de cada producto se vendieron en el
+ * rango (ventas cobradas, sin anuladas), con lo que queda según el stock
+ * calculado. Corto a propósito: es lo que lee el asistente, y la lista de
+ * ventas completa no le entra.
+ */
+export async function vendidoParaReponer(rango: Rango) {
+  const db = await getDb();
+  const filas = await db
+    .select({
+      productoId: ventasItems.productoId,
+      unidades: sql<string>`sum(${ventasItems.cantidad})`,
+    })
+    .from(ventasItems)
+    .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
+    .where(and(condicionVentas(rango), isNull(ventas.anuladoEn)))
+    .groupBy(ventasItems.productoId);
+
+  const vendidas = new Map<string, number>();
+  for (const f of filas) if (f.productoId) vendidas.set(f.productoId, Number(f.unidades));
+
+  const { listarStock } = await import("@/lib/stock");
+  const stock = await listarStock();
+  return stock
+    .filter((p) => vendidas.has(p.id))
+    .map((p) => ({
+      nombre: p.nombre,
+      vendidas: vendidas.get(p.id)!,
+      hay: p.hay,
+      minimo: p.stockMinimo,
+      proveedor: p.proveedor,
+      rubro: p.subcategoria ?? p.categoria,
+    }))
+    .sort((a, b) => b.vendidas - a.vendidas);
+}
