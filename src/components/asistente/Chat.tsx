@@ -231,8 +231,8 @@ function Tarjeta({ bloque }: { bloque: Extract<Bloque, { tipo: "tarjeta" }> }) {
 function Respuesta({ m, vivo }: { m: Extract<Mensaje, { rol: "asistente" }>; vivo: boolean }) {
   const contenido = m.bloques.filter((b) => b.tipo !== "botones");
   return (
-    <div className="flex items-start gap-2.5">
-      <Avatar chico />
+    // Sin el oso al lado (D, 06/12): en el celu le comía el ancho al texto.
+    <div className="flex items-start">
       <div className="min-w-0 max-w-[min(42rem,100%)] flex-1 pt-0.5">
         <Pasos pasos={m.pasos} vivo={vivo && !m.terminado} />
         {contenido.length > 0 ? (
@@ -788,7 +788,6 @@ export default function Chat({
         {pendiente && <DeAgus texto={pendiente.texto} fotos={pendiente.vistas} ts={0} enviando />}
         {trabajando && ultimo?.rol !== "asistente" && (
           <div className="flex items-center gap-2.5">
-            <Avatar chico />
             <span className="flex gap-1 rounded-2xl bg-tarjeta px-3.5 py-3 shadow-sm" aria-label="El asistente está escribiendo">
               {[0, 1, 2].map((k) => (
                 <span
