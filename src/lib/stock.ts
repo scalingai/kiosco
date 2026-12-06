@@ -1352,3 +1352,46 @@ export async function historialDeStock(productoId: string, limite = 40): Promise
   ];
   return todos.sort((a, b) => b.en.localeCompare(a.en)).slice(0, limite);
 }
+
+/**
+ * Lo que entró al kiosco SIN pasar por una compra: tiene un conteo (stock que
+ * se trajo) y ninguna compra que lo respalde. Es lo que puso un socio de su
+ * bolsillo, y sirve para controlar que esté anotado como inversión. Por cada
+ * producto: el PRIMER conteo (lo que entró) y su valor al costo a mano.
+ * Los fraccionados no van: su stock sale del origen.
+ */
+export async function entradoSinCompra() {
+  const db = await getDb();
+  const filas = await db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      costo: productos.costoManualCentavos,
+      archivado: productos.archivadoEn,
+      cantidad: stockAjustes.cantidad,
+      en: stockAjustes.en,
+    })
+    .from(stockAjustes)
+    .innerJoin(productos, eq(productos.id, stockAjustes.productoId))
+    .where(
+      and(
+        eq(stockAjustes.tipo, "conteo"),
+        isNull(stockAjustes.anuladoEn),
+        isNull(productos.fraccionDeId),
+        sql`not exists (select 1 from ${comprasItems} ci join ${compras} c on c.id = ci.compra_id
+             where ci.producto_id = ${productos.id} and c.anulado_en is null)`,
+      ),
+    )
+    .orderBy(asc(stockAjustes.en));
+
+  const primero = new Map<string, (typeof filas)[number]>();
+  for (const f of filas) if (!primero.has(f.id)) primero.set(f.id, f);
+  return [...primero.values()].map((f) => ({
+    nombre: f.nombre,
+    contado: f.cantidad,
+    dia: f.en.toISOString().slice(0, 10),
+    costo: f.costo,
+    valor: f.costo == null ? null : f.costo * f.cantidad,
+    archivado: f.archivado != null,
+  }));
+}
