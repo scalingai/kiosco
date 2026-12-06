@@ -30,6 +30,9 @@ export const viewport: Viewport = {
   themeColor: COLOR_MARCA,
   width: "device-width",
   initialScale: 1,
+  // Sin esto, el iPhone hace zoom al tocar un campo con letra de menos de
+  // 16px y no vuelve solo (D, 06/12). Pellizcar para agrandar sigue andando.
+  maximumScale: 1,
   // En standalone la app ocupa la pantalla entera del celular.
   viewportFit: "cover",
 };
