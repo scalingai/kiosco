@@ -1252,3 +1252,37 @@ export const cobrosMp = pgTable(
 );
 
 export type CobroMp = typeof cobrosMp.$inferSelect;
+
+/**
+ * ── Combos ──────────────────────────────────────────────────────────────────
+ *
+ * Productos DISTINTOS que juntos salen un precio: Fernet + Coca por $30.000.
+ * No es la promo por cantidad (`productos.promo_cantidad`), que es de un mismo
+ * producto o de gustos de una línea. El combo no es un producto: no tiene
+ * stock propio, así que vender uno descuenta sus partes como cualquier venta.
+ * El carrito lo arma solo cuando están todas las partes (`desglosarCarrito`).
+ */
+export const combos = pgTable("combos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  /** lo que sale el combo entero, en efectivo */
+  precioCentavos: bigint("precio_centavos", { mode: "number" }).notNull(),
+  /** igual que todo acá: no se borra, se archiva */
+  archivadoEn: timestamp("archivado_en", { withTimezone: true }),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const combosItems = pgTable(
+  "combos_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    comboId: uuid("combo_id")
+      .notNull()
+      .references(() => combos.id, { onDelete: "cascade" }),
+    productoId: uuid("producto_id")
+      .notNull()
+      .references(() => productos.id, { onDelete: "restrict" }),
+    cantidad: integer("cantidad").notNull().default(1),
+  },
+  (t) => [uniqueIndex("combos_items_unico").on(t.comboId, t.productoId)],
+);

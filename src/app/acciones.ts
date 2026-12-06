@@ -41,6 +41,7 @@ import {
   type TipoAjuste,
 } from "@/lib/stock";
 import { codigoValido, normalizarCodigo } from "@/lib/codigos";
+import { archivarCombo as archivarCombo_, crearCombo as crearCombo_, type ComboACrear } from "@/lib/combos";
 import {
   buscarParecidos,
   identificarEan,
@@ -492,6 +493,30 @@ export async function archivarVarios(
     if (!archivados) return { ok: false, error: "No se archivó ninguno" };
     revalidatePath("/", "layout");
     return { ok: true, datos: { archivados } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Un combo: productos distintos que juntos salen un precio (Fernet + Coca). */
+export async function crearCombo(
+  entrada: ComboACrear,
+): Promise<Resultado<{ id: string }>> {
+  try {
+    const combo = await crearCombo_(entrada);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: combo };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Dar de baja un combo: deja de armarse en el mostrador. Las ventas quedan. */
+export async function archivarCombo(id: string): Promise<Resultado<null>> {
+  try {
+    if (!(await archivarCombo_(id))) return { ok: false, error: "No encontré ese combo" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

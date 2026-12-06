@@ -35,7 +35,8 @@ import {
   grupoDePromo,
   importesDelCarrito,
   sacar,
-  unidadesEnPromo,
+  desglosarCarrito,
+  type Combo,
   totalDelCarrito,
   unidadesDelCarrito,
   type RenglonCarrito,
@@ -132,6 +133,7 @@ function Miniatura({
 export default function Mostrador({
   fecha,
   productos,
+  combos = [],
   clientes,
   sucursalConQr,
   alGuardar,
@@ -139,6 +141,8 @@ export default function Mostrador({
 }: {
   fecha: string;
   productos: ProductoVendible[];
+  /** los combos vigentes: se arman solos cuando están todas las partes */
+  combos?: Combo[];
   /** para poder poner la venta a nombre de alguien que ya existe */
   clientes: { id: string; nombre: string }[];
   /**
@@ -200,11 +204,11 @@ export default function Mostrador({
   const [guardandoCodigo, setGuardandoCodigo] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
 
-  const total = totalDelCarrito(renglones);
+  const total = totalDelCarrito(renglones, combos);
   const unidades = unidadesDelCarrito(renglones);
-  const ganancia = gananciaDelCarrito(renglones);
-  const importes = importesDelCarrito(renglones);
-  const enPromo = unidadesEnPromo(renglones);
+  const ganancia = gananciaDelCarrito(renglones, combos);
+  const importes = importesDelCarrito(renglones, combos);
+  const etiquetas = desglosarCarrito(renglones, combos).map((d) => d.etiqueta);
   const sinPrecio = renglones.filter(
     (r) => r.precioUnitarioCentavos <= 0,
   ).length;
@@ -629,7 +633,7 @@ export default function Mostrador({
         // la pantalla y el servidor puedan discrepar sobre el mismo total.
         fecha,
         medio,
-        items: aItemsDeVenta(renglones),
+        items: aItemsDeVenta(renglones, combos),
         pagos: reparto,
         clienteId,
         // Sólo si es alguien nuevo: con el id ya elegido, mandar el nombre
@@ -693,7 +697,7 @@ export default function Mostrador({
         fecha,
         // Lo que entra por QR entra por Mercado Pago: el medio no se pregunta.
         medio: "mercadopago",
-        items: aItemsDeVenta(renglones),
+        items: aItemsDeVenta(renglones, combos),
         sucursalId: sucursalConQr.id,
         clienteId,
         nombreCliente: clienteId ? null : cliente.trim() || null,
@@ -757,7 +761,7 @@ export default function Mostrador({
       cobrarPorTransferencia({
         fecha,
         medio: "mercadopago",
-        items: aItemsDeVenta(renglones),
+        items: aItemsDeVenta(renglones, combos),
         sucursalId: sucursalConQr.id,
         clienteId,
         nombreCliente: clienteId ? null : cliente.trim() || null,
@@ -1207,10 +1211,9 @@ export default function Mostrador({
 
               <span className="cifra w-24 shrink-0 text-right text-sm font-medium">
                 {formatearCentavos(importes[i])}
-                {enPromo[i] > 0 && (
+                {etiquetas[i] && (
                   <span className="block text-xs font-normal text-pago">
-                    promo {renglon.promoCantidad} x{" "}
-                    {formatearCentavos(renglon.promoPrecioCentavos ?? 0)}
+                    {etiquetas[i]}
                   </span>
                 )}
               </span>

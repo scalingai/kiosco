@@ -14,6 +14,7 @@ import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
 import { pareceCodigoDeBarras } from "@/lib/codigos";
 import { hoyLocal } from "@/lib/fechas";
 import type { ProductoVendible } from "@/lib/stock";
+import type { Combo } from "@/lib/carrito";
 import {
   aItemsAGuardar,
   itemsCargados,
@@ -54,6 +55,7 @@ export default function AccionesFlotantes({
   clientes,
   conSalir,
   productos,
+  combos = [],
   proveedores,
   sucursalConQr,
 }: {
@@ -61,6 +63,8 @@ export default function AccionesFlotantes({
   conSalir: boolean;
   /** el catálogo entero: lo usa el mostrador para escanear sin ir al servidor */
   productos: ProductoVendible[];
+  /** los combos vigentes: el mostrador los arma solo (Fernet + Coca) */
+  combos?: Combo[];
   proveedores: { id: string; nombre: string }[];
   /** la sucursal con el QR listo, si hay alguna */
   sucursalConQr: { id: string; nombre: string; alias: string | null } | null;
@@ -293,6 +297,7 @@ export default function AccionesFlotantes({
         <Mostrador
           fecha={hoyLocal()}
           productos={productos}
+          combos={combos}
           clientes={clientes}
           sucursalConQr={sucursalConQr}
           escaneo={escaneo}
