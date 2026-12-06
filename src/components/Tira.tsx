@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import CifraOculta from "@/components/CifraOculta";
 
 /**
  * La tira de cifras que va arriba de cada planilla.
@@ -105,7 +106,8 @@ export default function Tira({
               TONO[destacado.tono ?? "pago"]
             }
           >
-            {destacado.valor}
+            {/* la plata del período: se puede tapar (ver `CifraOculta`) */}
+            <CifraOculta>{destacado.valor}</CifraOculta>
           </p>
           {destacado.pie && (
             <p className="mt-1 text-xs text-tinta-suave">{destacado.pie}</p>
