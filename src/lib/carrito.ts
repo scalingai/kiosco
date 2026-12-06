@@ -159,53 +159,158 @@ export function repartirPromos(renglones: RenglonCarrito[]): Reparto[] {
   return reparto;
 }
 
-/** Lo que se cobra por cada renglón, con las promos aplicadas. */
-export function importesDelCarrito(renglones: RenglonCarrito[]): number[] {
-  const reparto = repartirPromos(renglones);
+/**
+ * Un combo: productos DISTINTOS que juntos salen un precio (Fernet + Coca por
+ * $30.000). Distinto de la promo por cantidad, que es de un mismo producto o
+ * de gustos de una línea. Se arma solo en el carrito cuando están todas las
+ * partes, y sólo en efectivo, igual que la promo.
+ */
+export type Combo = {
+  id: string;
+  nombre: string;
+  precioCentavos: number;
+  items: { productoId: string; cantidad: number }[];
+};
+
+/** Un pedazo del renglón: tantas unidades a tal precio cada una. */
+type Tramo = { cantidad: number; precio: number };
+
+type Desglose = {
+  tramos: Tramo[];
+  /** cómo se explica en pantalla, si algo del renglón entró en oferta */
+  etiqueta: string | null;
+};
+
+function sumarTramo(tramos: Map<number, number>, precio: number, cantidad: number) {
+  if (cantidad > 0) tramos.set(precio, (tramos.get(precio) ?? 0) + cantidad);
+}
+
+/**
+ * Cómo se cobra cada renglón: primero los combos (el que más ahorra primero,
+ * tantas veces como entre), y lo que queda suelto pasa por la promo por
+ * cantidad. El precio del combo se reparte entre sus unidades en proporción a
+ * su precio de lista, para que la venta guardada diga cuánto salió cada cosa
+ * y la suma dé exacto lo cobrado.
+ */
+export function desglosarCarrito(
+  renglones: RenglonCarrito[],
+  combos: Combo[] = [],
+): Desglose[] {
+  const libres = renglones.map((r) => (entraEnPrecioDeLista(r) && r.productoId ? r.cantidad : 0));
+  const enCombo = renglones.map(() => new Map<number, number>());
+  const nombresCombo = renglones.map(() => new Set<string>());
+
+  const lista = (productoId: string) => {
+    const i = renglones.findIndex((r) => r.productoId === productoId && entraEnPrecioDeLista(r));
+    return i === -1 ? null : renglones[i].precioUnitarioCentavos;
+  };
+
+  const utiles = combos
+    .filter((c) => c.items.length > 0 && c.precioCentavos > 0)
+    .map((c) => {
+      const precios = c.items.map((it) => lista(it.productoId));
+      const deLista = precios.every((p) => p != null)
+        ? c.items.reduce((t, it, k) => t + (precios[k] ?? 0) * it.cantidad, 0)
+        : 0;
+      return { c, deLista, ahorro: deLista - c.precioCentavos };
+    })
+    .filter((x) => x.ahorro > 0)
+    .sort((x, y) => y.ahorro - x.ahorro);
+
+  for (const { c, deLista } of utiles) {
+    for (;;) {
+      const disponible = (id: string) =>
+        renglones.reduce((t, r, i) => t + (r.productoId === id ? libres[i] : 0), 0);
+      if (!c.items.every((it) => disponible(it.productoId) >= it.cantidad)) break;
+
+      // Las unidades de esta vuelta del combo, cada una con su precio de lista.
+      const unidades: { i: number; lista: number }[] = [];
+      for (const it of c.items) {
+        let faltan = it.cantidad;
+        renglones.forEach((r, i) => {
+          if (faltan === 0 || r.productoId !== it.productoId) return;
+          const toma = Math.min(faltan, libres[i]);
+          libres[i] -= toma;
+          faltan -= toma;
+          for (let k = 0; k < toma; k++) unidades.push({ i, lista: r.precioUnitarioCentavos });
+        });
+      }
+      let repartido = 0;
+      unidades.forEach((u, k) => {
+        const precio =
+          k === unidades.length - 1
+            ? c.precioCentavos - repartido
+            : Math.floor((c.precioCentavos * u.lista) / deLista);
+        repartido += precio;
+        sumarTramo(enCombo[u.i], precio, 1);
+        nombresCombo[u.i].add(c.nombre);
+      });
+    }
+  }
+
+  // Lo que no entró en un combo, por la promo por cantidad.
+  const resto = renglones.map((r, i) => ({
+    ...r,
+    cantidad: r.productoId && entraEnPrecioDeLista(r) ? libres[i] : r.cantidad,
+  }));
+  const reparto = repartirPromos(resto);
+
   return renglones.map((r, i) => {
+    const tramos = new Map(enCombo[i]);
     const { enPromo, cada, sobra } = reparto[i];
-    return enPromo * cada + sobra + (r.cantidad - enPromo) * r.precioUnitarioCentavos;
+    if (enPromo) {
+      if (sobra) {
+        sumarTramo(tramos, cada, enPromo - 1);
+        sumarTramo(tramos, cada + sobra, 1);
+      } else {
+        sumarTramo(tramos, cada, enPromo);
+      }
+    }
+    sumarTramo(tramos, r.precioUnitarioCentavos, resto[i].cantidad - enPromo);
+    const partes: string[] = [];
+    if (nombresCombo[i].size) partes.push([...nombresCombo[i]].join(", "));
+    if (enPromo) {
+      const precio = ((r.promoPrecioCentavos ?? 0) / 100).toLocaleString("es-AR");
+      partes.push(`promo ${r.promoCantidad} x $${precio}`);
+    }
+    return {
+      tramos: [...tramos].map(([precio, cantidad]) => ({ precio, cantidad })),
+      etiqueta: partes.length ? partes.join(" · ") : null,
+    };
   });
 }
 
-/** Cuántas unidades del renglón van a precio de promo (0 si ninguna). */
-export function unidadesEnPromo(renglones: RenglonCarrito[]): number[] {
-  return repartirPromos(renglones).map((p) => p.enPromo);
+/** Si el renglón se está cobrando al precio de lista en efectivo. */
+function entraEnPrecioDeLista(r: RenglonCarrito): boolean {
+  return r.precioBaseCentavos != null && r.precioUnitarioCentavos === r.precioBaseCentavos;
+}
+
+/** Lo que se cobra por cada renglón, con combos y promos aplicados. */
+export function importesDelCarrito(renglones: RenglonCarrito[], combos: Combo[] = []): number[] {
+  return desglosarCarrito(renglones, combos).map((d) =>
+    d.tramos.reduce((t, x) => t + x.precio * x.cantidad, 0),
+  );
 }
 
 /** Lo que suma el carrito. */
-export function totalDelCarrito(renglones: RenglonCarrito[]): number {
-  return importesDelCarrito(renglones).reduce((t, x) => t + x, 0);
+export function totalDelCarrito(renglones: RenglonCarrito[], combos: Combo[] = []): number {
+  return importesDelCarrito(renglones, combos).reduce((t, x) => t + x, 0);
 }
 
 /**
  * Los renglones como se GUARDAN: la venta guarda precio por unidad, así que
- * un renglón con promo se parte en las unidades de la promo (a lo que salió
- * cada una) y las sueltas (a lista). La suma de los ítems da exacto lo que
+ * un renglón en combo o en promo se parte en tramos (cada uno a lo que salió
+ * de verdad) y las sueltas (a lista). La suma de los ítems da exacto lo que
  * se cobró.
  */
-export function aItemsDeVenta(renglones: RenglonCarrito[]): RenglonCarrito[] {
-  const reparto = repartirPromos(renglones);
-  const salida: RenglonCarrito[] = [];
-  renglones.forEach((r, i) => {
-    const { enPromo, cada, sobra } = reparto[i];
-    if (!enPromo) {
-      salida.push(r);
-      return;
-    }
+export function aItemsDeVenta(renglones: RenglonCarrito[], combos: Combo[] = []): RenglonCarrito[] {
+  const desglose = desglosarCarrito(renglones, combos);
+  return renglones.flatMap((r, i) => {
     const base = { ...r, promoCantidad: null, promoPrecioCentavos: null, promoGrupo: null };
-    if (sobra === 0) {
-      salida.push({ ...base, cantidad: enPromo, precioUnitarioCentavos: cada });
-    } else {
-      if (enPromo > 1) {
-        salida.push({ ...base, cantidad: enPromo - 1, precioUnitarioCentavos: cada });
-      }
-      salida.push({ ...base, cantidad: 1, precioUnitarioCentavos: cada + sobra });
-    }
-    const sueltas = r.cantidad - enPromo;
-    if (sueltas > 0) salida.push({ ...base, cantidad: sueltas });
+    const tramos = desglose[i].tramos;
+    if (tramos.length === 0) return [r];
+    return tramos.map((t) => ({ ...base, cantidad: t.cantidad, precioUnitarioCentavos: t.precio }));
   });
-  return salida;
 }
 
 /** Cuántas unidades hay adentro, para poder decir "4 productos". */
@@ -220,13 +325,13 @@ export function unidadesDelCarrito(renglones: RenglonCarrito[]): number {
  * la ganancia que se puede calcular es menor que la real, y mostrarla como si
  * fuera el número final haría tomar decisiones con plata que no está contada.
  */
-export function gananciaDelCarrito(renglones: RenglonCarrito[]): {
+export function gananciaDelCarrito(renglones: RenglonCarrito[], combos: Combo[] = []): {
   centavos: number;
   completa: boolean;
 } {
   let centavos = 0;
   let completa = true;
-  const importes = importesDelCarrito(renglones);
+  const importes = importesDelCarrito(renglones, combos);
 
   renglones.forEach((renglon, i) => {
     if (renglon.costoUnitarioCentavos == null) {

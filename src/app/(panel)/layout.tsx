@@ -4,6 +4,8 @@ import { asistenteConfigurado } from "@/lib/asistente";
 import FondoMarca from "@/components/Lava";
 import RegistrarSW from "@/components/RegistrarSW";
 import { listarProveedores } from "@/lib/caja";
+import type { Combo } from "@/lib/carrito";
+import { listarCombos } from "@/lib/combos";
 import { listarCandidatos } from "@/lib/consultas";
 import { haySesion, pinConfigurado } from "@/lib/sesion";
 import { listarParaVender, type ProductoVendible } from "@/lib/stock";
@@ -23,6 +25,7 @@ export default async function PanelLayout({
   let candidatos: { id: string; nombre: string }[] = [];
   let productos: ProductoVendible[] = [];
   let proveedores: { id: string; nombre: string }[] = [];
+  let combosVigentes: Combo[] = [];
   let sucursalConQr: {
     id: string;
     nombre: string;
@@ -44,13 +47,14 @@ export default async function PanelLayout({
   const haySesionAbierta = await haySesion();
   if (haySesionAbierta) {
     try {
-      [candidatos, productos, proveedores] = await Promise.all([
+      [candidatos, productos, proveedores, combosVigentes] = await Promise.all([
         listarCandidatos(),
         // El catálogo va en el layout y no en la página de ventas porque la
         // venta se arranca desde donde sea que estés: el cliente llega al
         // mostrador sin fijarse qué pantalla tenías abierta.
         listarParaVender(),
         listarProveedores(),
+        listarCombos(),
       ]);
 
       // El QR del mostrador: la primera sucursal que ya lo tenga creado. Con
@@ -75,6 +79,7 @@ export default async function PanelLayout({
       candidatos = [];
       productos = [];
       proveedores = [];
+      combosVigentes = [];
     }
   }
 
@@ -124,6 +129,7 @@ export default async function PanelLayout({
         clientes={candidatos}
         conSalir={Boolean(pinConfigurado())}
         productos={productos}
+        combos={combosVigentes}
         proveedores={proveedores}
         sucursalConQr={sucursalConQr}
       />
