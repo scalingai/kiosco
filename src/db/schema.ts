@@ -1286,3 +1286,86 @@ export const combosItems = pgTable(
   },
   (t) => [uniqueIndex("combos_items_unico").on(t.comboId, t.productoId)],
 );
+
+/**
+ * ── Avisos al celular y tareas (Agus, 07/12) ────────────────────────────────
+ *
+ * Los dos socios comparten el PIN, así que la app no sabe quién es quién: cada
+ * teléfono, al tocar «Activar avisos», dice si es de P o de D, y queda anotado
+ * acá. Un mismo socio puede tener varios aparatos (celu y compu).
+ *
+ * La suscripción la da el navegador (endpoint + llaves del aparato, NO las
+ * nuestras). Cuando el navegador la da por muerta (410/404 al mandar) se le
+ * pone `baja_en` en vez de borrarla, como todo acá.
+ */
+export const avisosSuscripciones = pgTable(
+  "avisos_suscripciones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** «p» o «d» */
+    quien: text("quien").notNull(),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** cómo se llama el aparato, para reconocerlo en la lista («iPhone», «compu») */
+    aparato: text("aparato"),
+    bajaEn: timestamp("baja_en", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("avisos_suscripciones_endpoint_key").on(t.endpoint),
+    check("avisos_suscripciones_quien", sql`${t.quien} in ('p', 'd')`),
+  ],
+);
+
+/**
+ * Las llaves VAPID de los avisos las genera la app sola la primera vez que las
+ * necesita y las guarda acá (Agus, 07/12: «sin claves a mano»). Una fila con
+ * id fijo 1. Si en el entorno están `VAPID_PUBLICA` y `VAPID_PRIVADA`, mandan
+ * ésas. No se rotan: cambiarlas deja muertas todas las suscripciones.
+ */
+export const avisosLlaves = pgTable(
+  "avisos_llaves",
+  {
+    id: integer("id").primaryKey(),
+    publica: text("publica").notNull(),
+    privada: text("privada").notNull(),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("avisos_llaves_una", sql`${t.id} = 1`)],
+);
+
+/**
+ * Una tarea es una responsabilidad con dueño: «contar las bebidas», «pagarle
+ * a MDB». Si tiene `avisar_en`, a esa hora le llega un aviso al celular a quien
+ * le toca; si además tiene `repetir_cada_min`, se le vuelve a avisar hasta que
+ * la marque hecha. No se borra: se marca hecha o se anula.
+ */
+export const tareas = pgTable(
+  "tareas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    titulo: text("titulo").notNull(),
+    detalle: text("detalle"),
+    /** a quién le toca: «p» o «d» */
+    para: text("para").notNull(),
+    /** quién la cargó: «p», «d» o «asistente» */
+    creadaPor: text("creada_por").notNull(),
+    /** cuándo mandar el primer aviso; null = sin aviso, sólo queda en la lista */
+    avisarEn: timestamp("avisar_en", { withTimezone: true }),
+    /** cada cuánto insistir mientras no esté hecha; null = un solo aviso */
+    repetirCadaMin: integer("repetir_cada_min"),
+    ultimoAvisoEn: timestamp("ultimo_aviso_en", { withTimezone: true }),
+    avisosEnviados: integer("avisos_enviados").notNull().default(0),
+    hechaEn: timestamp("hecha_en", { withTimezone: true }),
+    anuladaEn: timestamp("anulada_en", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("tareas_pendientes_idx").on(t.avisarEn),
+    check("tareas_para", sql`${t.para} in ('p', 'd')`),
+    check("tareas_repetir", sql`${t.repetirCadaMin} is null or ${t.repetirCadaMin} >= 15`),
+  ],
+);
+
+export type Tarea = typeof tareas.$inferSelect;

@@ -94,7 +94,7 @@ function IconoNuevaVenta() {
  * solapa de Fiado apagaba Ventas y el menú dejaba de decirte dónde estás.
  */
 const SECCIONES = [
-  { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/"] },
+  { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/", "/tareas"] },
   {
     href: "/ventas",
     etiqueta: "Ventas",

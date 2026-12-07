@@ -12,7 +12,7 @@
  * Si no hay red, que la pantalla de error la ponga el navegador, que no se
  * equivoca.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 const CACHE_ESTATICO = `osito-estatico-${VERSION}`;
 
 self.addEventListener("install", () => {
@@ -52,6 +52,46 @@ self.addEventListener("fetch", (evento) => {
       const respuesta = await fetch(pedido);
       if (respuesta.ok) cache.put(pedido, respuesta.clone());
       return respuesta;
+    }),
+  );
+});
+
+/*
+ * Avisos al celular (Agus, 07/12). Esto NO toca la navegación: sólo muestra
+ * el aviso que manda el servidor y, al tocarlo, trae la app al frente en la
+ * pantalla que corresponde (o la abre si estaba cerrada).
+ */
+self.addEventListener("push", (evento) => {
+  let datos = {};
+  try {
+    datos = evento.data ? evento.data.json() : {};
+  } catch {
+    datos = { texto: evento.data ? evento.data.text() : "" };
+  }
+  const titulo = datos.titulo || "El Osito";
+  evento.waitUntil(
+    self.registration.showNotification(titulo, {
+      body: datos.texto || "",
+      icon: "/iconos/icono-192.png",
+      badge: "/iconos/icono-192.png",
+      tag: datos.etiqueta || undefined,
+      renotify: Boolean(datos.etiqueta),
+      data: { url: datos.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (evento) => {
+  evento.notification.close();
+  const destino = new URL(evento.notification.data?.url || "/", self.location.origin).href;
+  evento.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => {
+      for (const v of ventanas) {
+        if (v.url.startsWith(self.location.origin) && "focus" in v) {
+          return v.focus().then(() => ("navigate" in v ? v.navigate(destino) : undefined));
+        }
+      }
+      return self.clients.openWindow(destino);
     }),
   );
 });

@@ -99,6 +99,7 @@ import {
   type EstadoAsistente,
   type Quien,
 } from "@/lib/asistente";
+import type { TareaACrear } from "@/lib/tareas";
 
 export type Resultado<T = null> =
   | { ok: true; datos: T }
@@ -1036,6 +1037,101 @@ export async function cargarVentaDesdeCobro(
     const datos = await cargarVentaDeCobro(mpId);
     revalidatePath("/", "layout");
     return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/* ── Avisos al celular y tareas (Agus, 07/12) ─────────────────────────────── */
+
+/** Anotar este aparato para que le lleguen los avisos de P o de D. */
+export async function activarAvisos(
+  quien: string,
+  suscripcion: unknown,
+  aparato?: string | null,
+): Promise<Resultado<null>> {
+  try {
+    const { suscribir } = await import("@/lib/avisos");
+    await suscribir(quienValido(quien), suscripcion, aparato);
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function desactivarAvisos(endpoint: string): Promise<Resultado<null>> {
+  try {
+    const { darDeBaja } = await import("@/lib/avisos");
+    await darDeBaja(endpoint);
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Mandar un aviso ya mismo al celular de P o de D, sin tarea (para probar, o
+ * para un «ya llegó el proveedor»). Devuelve a cuántos aparatos salió.
+ */
+export async function mandarAviso(
+  quien: string,
+  titulo: string,
+  texto: string,
+  url?: string | null,
+): Promise<Resultado<{ aparatos: number }>> {
+  try {
+    const { avisarA } = await import("@/lib/avisos");
+    const aparatos = await avisarA(quienValido(quien), { titulo, texto, url: url ?? "/" });
+    if (!aparatos) return { ok: false, error: "No hay ningún celular con los avisos activados para ese socio" };
+    return { ok: true, datos: { aparatos } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Una tarea con dueño. `avisarEn` en hora de Argentina («2026-12-08T10:00») o
+ * ISO con zona; `repetirCadaMin` para insistir hasta que esté hecha.
+ */
+export async function crearTarea(tarea: TareaACrear): Promise<Resultado<{ id: string }>> {
+  try {
+    const { crearTarea: crear } = await import("@/lib/tareas");
+    const t = await crear(tarea);
+    revalidatePath("/tareas");
+    return { ok: true, datos: { id: t.id } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function marcarTareaHecha(id: string): Promise<Resultado<null>> {
+  try {
+    const { marcarHecha } = await import("@/lib/tareas");
+    if (!(await marcarHecha(id))) return { ok: false, error: "Esa tarea no está pendiente" };
+    revalidatePath("/tareas");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function reabrirTarea(id: string): Promise<Resultado<null>> {
+  try {
+    const { reabrir } = await import("@/lib/tareas");
+    if (!(await reabrir(id))) return { ok: false, error: "Esa tarea no estaba hecha" };
+    revalidatePath("/tareas");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function anularTarea(id: string): Promise<Resultado<null>> {
+  try {
+    const { anularTarea: anular } = await import("@/lib/tareas");
+    if (!(await anular(id))) return { ok: false, error: "No encontré esa tarea" };
+    revalidatePath("/tareas");
+    return { ok: true, datos: null };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

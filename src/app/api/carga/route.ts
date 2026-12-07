@@ -12,6 +12,8 @@ import * as periodo from "@/lib/periodo";
 import * as reposicion from "@/lib/reposicion";
 import * as stock from "@/lib/stock";
 import * as sucursales from "@/lib/sucursales";
+import * as tareas from "@/lib/tareas";
+import * as avisos from "@/lib/avisos";
 import * as tienda from "@/lib/tienda";
 import * as ventas from "@/lib/ventas";
 import { cargaAutorizada, tokenDeCarga } from "@/lib/sesion";
@@ -86,6 +88,9 @@ const LECTURAS: Record<string, Funcion> = {
   "reposicion.leerPedido": reposicion.leerPedido,
   "reposicion.listarPedidos": reposicion.listarPedidos,
   "reposicion.contarPedidosAbiertos": reposicion.contarPedidosAbiertos,
+  "tareas.listarTareas": tareas.listarTareas,
+  "tareas.contarPendientes": tareas.contarPendientes,
+  "avisos.listarAparatos": avisos.listarAparatos,
   "stock.listarStock": stock.listarStock,
   "stock.listarNombresDeProductos": stock.listarNombresDeProductos,
   "stock.listarSinPrecio": stock.listarSinPrecio,
