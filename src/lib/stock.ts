@@ -217,10 +217,12 @@ export type ProductoVendible = {
    * suelto: el suelto no tiene código propio, y el lector lee el del atado.
    */
   fraccionDeId: string | null;
+  /** unidades vendidas en los últimos 30 días: ordena el buscador */
+  vendidas: number;
 };
 
 export async function listarParaVender(): Promise<ProductoVendible[]> {
-  const filas = await listarStock();
+  const [filas, vendidas] = await Promise.all([listarStock(), vendidasRecientes()]);
   return filas.map((f) => ({
     id: f.id,
     nombre: f.nombre,
@@ -237,7 +239,29 @@ export async function listarParaVender(): Promise<ProductoVendible[]> {
     promoCantidad: f.promoCantidad,
     promoPrecioCentavos: f.promoPrecioCentavos,
     fraccionDeId: f.fraccion?.origenId ?? null,
+    vendidas: vendidas.get(f.id) ?? 0,
   }));
+}
+
+/**
+ * Unidades vendidas por producto en los últimos 30 días. El buscador del
+ * mostrador las usa para ordenar: escribiendo «agua» tiene que salir primero
+ * la que se vende todo el día, no la primera por orden alfabético.
+ */
+async function vendidasRecientes(): Promise<Map<string, number>> {
+  const db = await getDb();
+  const filas = await db
+    .select({
+      productoId: ventasItems.productoId,
+      unidades: sql<string>`sum(${ventasItems.cantidad})`,
+    })
+    .from(ventasItems)
+    .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
+    .where(and(isNull(ventas.anuladoEn), sql`${ventas.fecha} >= current_date - 30`))
+    .groupBy(ventasItems.productoId);
+  const mapa = new Map<string, number>();
+  for (const f of filas) if (f.productoId) mapa.set(f.productoId, Number(f.unidades));
+  return mapa;
 }
 
 export type Envase = "botella" | "retornable" | "lata" | "tetra" | "otro";
