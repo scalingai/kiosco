@@ -306,6 +306,19 @@ asistente en Agents; `/asistente` (solapa de Inicio) la lee en vivo por
 servidor con `KIOSCO_AGENTS_SECRETO` (`src/lib/asistente.ts`): el secreto no va
 al navegador. Guardar los mensajes también acá serían dos verdades.
 
+**Avisos al celular y tareas** (2026-12-07, pedido de Agus). Una tarea tiene
+dueño (`para` = «p» o «d»), hora de aviso y, si se quiere, insistencia cada N
+minutos hasta que se marca hecha. Vive en la solapa Tareas de Inicio y se crea
+también desde el chat (`crearTarea` por `/api/carga`). El aviso sale por dos
+lados: push al celular (Web Push, `src/lib/avisos.ts`, llaves `VAPID_PUBLICA` /
+`VAPID_PRIVADA` / `VAPID_CONTACTO` en el entorno; sin ellas el push está
+apagado y la app lo dice) y un mensaje al asistente de ese socio, que se lo
+dice en su burbuja. El reloj es un `setInterval` de un minuto en
+`src/instrumentation.ts`, no un cron aparte. Como el PIN es uno solo, el
+aparato se anota a nombre de P o de D al activar los avisos. En iPhone sólo
+anda con la app instalada en la pantalla de inicio. Las tareas no se borran:
+se hacen o se anulan.
+
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas
 planas y el problema no era el largo: Fiado es una venta que todavía no se

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import BloqueInicio from "@/components/BloqueInicio";
+import CabeceraInicio from "@/components/CabeceraInicio";
+import { contarPendientes } from "@/lib/tareas";
 import Pastilla from "@/components/Pastilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
@@ -41,7 +43,7 @@ export default async function Inicio() {
   const hoy = hoyLocal();
   const rangoHoy = resolverRango("dia", hoy);
 
-  const [balance, resumen, ventasDeHoy, clientes, deudas, faltantes, pedidos] =
+  const [balance, resumen, ventasDeHoy, clientes, deudas, faltantes, pedidos, tareasPendientes] =
     await Promise.all([
       balanceDelDia(hoy),
       resumenDeVentas(rangoHoy),
@@ -50,6 +52,7 @@ export default async function Inicio() {
       deudaProveedores(),
       listarFaltantes(),
       listarPedidos(60),
+      contarPendientes(),
     ]);
 
   const fiadoCentavos = clientes.reduce(
@@ -226,6 +229,7 @@ export default async function Inicio() {
         <h1 className="font-display text-2xl leading-none">Inicio</h1>
         <p className="text-sm text-tinta-suave">{fechaLarga(hoy)}</p>
       </div>
+      <CabeceraInicio activa="/" pendientes={tareasPendientes} />
 
       <Tira
         datos={[
