@@ -131,6 +131,13 @@ function Miniatura({
  * resuelve en el acto, sin pedirle nada al servidor, y sigue andando con el
  * wifi caído. En un mostrador eso es la diferencia entre cobrar y esperar.
  */
+/*
+ * «A nombre de» escondido por ahora (Agus, 07/12: «de momento lo sacaría»).
+ * El código queda: la venta sigue aceptando cliente y el asistente lo puede
+ * poner. Para volver a mostrarlo, esto en true.
+ */
+const PEDIR_CLIENTE = false;
+
 export default function Mostrador({
   fecha,
   productos,
@@ -1331,7 +1338,7 @@ export default function Mostrador({
 
       <div className="min-w-0 space-y-3">
         {buscador}
-        {fichaCliente}
+        {PEDIR_CLIENTE && fichaCliente}
       </div>
 
       <div className="min-w-0 space-y-3">
