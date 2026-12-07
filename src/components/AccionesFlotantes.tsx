@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FormCompra from "@/components/FormCompra";
 import Menu from "@/components/Menu";
@@ -90,6 +90,11 @@ export default function AccionesFlotantes({
   const [escaneo, setEscaneo] = useState<{ codigo: string; vez: number } | null>(
     null,
   );
+  const [tipeo, setTipeo] = useState<string | null>(null);
+  const ventaAbiertaRef = useRef(false);
+  useEffect(() => {
+    ventaAbiertaRef.current = ventaAbierta;
+  }, [ventaAbierta]);
 
   /*
    * Escanear con la app abierta en cualquier pantalla abre la venta con ese
@@ -131,8 +136,31 @@ export default function AccionesFlotantes({
         setEscaneo((previo) => ({ codigo, vez: (previo?.vez ?? 0) + 1 }));
         return;
       }
-      if (/^\d$/.test(e.key)) buffer += e.key;
-      else buffer = "";
+      if (/^\d$/.test(e.key)) {
+        buffer += e.key;
+        return;
+      }
+      buffer = "";
+      /*
+       * Tipear una letra en cualquier pantalla (Agus, 07/12: «escribís Malb
+       * para vender un Marlboro») abre la venta con eso en el buscador, igual
+       * que el lector. Sólo letras sueltas y sin Ctrl/Cmd/Alt: los atajos del
+       * navegador siguen andando. Los dígitos no: ésos son del lector.
+       */
+      if (
+        e.key.length === 1 &&
+        /^\p{L}$/u.test(e.key) &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        // Con la venta ya abierta se sigue sumando (las letras que llegan
+        // antes de que el buscador tome el foco); con otra hoja abierta, no.
+        (ventaAbiertaRef.current || !document.querySelector("[role='dialog'][aria-modal='true']"))
+      ) {
+        e.preventDefault();
+        setVentaAbierta(true);
+        setTipeo((previo) => (previo ?? "") + e.key);
+      }
     }
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
@@ -258,7 +286,7 @@ export default function AccionesFlotantes({
     <>
       {/* Los cartelitos van sobre los botones, no adentro de la hoja: se ven
           aunque la hoja ya se haya cerrado. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 escritorio:bottom-6">
         {error && (
           <p
             role="alert"
@@ -281,6 +309,23 @@ export default function AccionesFlotantes({
       <Menu conSalir={conSalir} onNuevaVenta={() => setVentaAbierta(true)} />
 
       {/*
+        En el celular el menú es un cajón: «Nueva venta» quedaba a dos toques.
+        Acá queda a uno, abajo al centro, donde llega el pulgar (Agus, 07/12).
+        En la compu no hace falta: el botón está siempre a la vista en la
+        columna del menú.
+      */}
+      {!ventaAbierta && (
+        <button
+          type="button"
+          onClick={() => setVentaAbierta(true)}
+          className="fixed bottom-5 left-1/2 z-30 flex min-h-control-g -translate-x-1/2 items-center gap-2 rounded-full bg-marca px-6 text-base font-semibold text-white shadow-lg shadow-black/25 active:scale-95 escritorio:hidden"
+        >
+          <span aria-hidden className="text-xl leading-none">+</span>
+          Venta
+        </button>
+      )}
+
+      {/*
         El micrófono flotante del fiado se sacó (Agus, 01/12: «al pedo»). La
         voz ahora vive en el asistente, que dicta con el mismo Whisper.
       */}
@@ -292,6 +337,7 @@ export default function AccionesFlotantes({
         onCerrar={() => {
           setVentaAbierta(false);
           setEscaneo(null);
+          setTipeo(null);
         }}
       >
         <Mostrador
@@ -301,9 +347,11 @@ export default function AccionesFlotantes({
           clientes={clientes}
           sucursalConQr={sucursalConQr}
           escaneo={escaneo}
+          tipeo={tipeo}
           alGuardar={() => {
             setVentaAbierta(false);
             setEscaneo(null);
+            setTipeo(null);
             setAviso("Venta cobrada.");
           }}
         />
