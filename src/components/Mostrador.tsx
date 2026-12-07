@@ -260,8 +260,14 @@ export default function Mostrador({
       const marca = normalizarNombre(p.marca ?? "");
       const donde = marca ? nombre + " " + marca : nombre;
       if (palabras.every((palabra) => donde.includes(palabra))) {
-        // Lo que empieza con lo escrito va primero: es lo más probable.
-        puntuadas.push({ p, puntaje: nombre.startsWith(palabras[0]) ? 0 : 1 });
+        /*
+         * Alcanza con el principio de cada palabra: «ag man 2» es el Agua
+         * Manaos 2 L. Si cada cosa escrita arranca una palabra del producto,
+         * va primero; si sólo aparece en el medio ("ola" en "Coca-Cola"), después.
+         */
+        const suyas = donde.split(" ");
+        const alInicio = palabras.every((palabra) => suyas.some((suya) => suya.startsWith(palabra)));
+        puntuadas.push({ p, puntaje: alInicio ? 0 : 1 });
         continue;
       }
       /*
@@ -284,8 +290,12 @@ export default function Mostrador({
       if (parecido) puntuadas.push({ p, puntaje: 2 });
     }
 
+    // Dentro de cada grupo, lo que más se vende arriba: es lo que se busca.
     puntuadas.sort(
-      (a, b) => a.puntaje - b.puntaje || a.p.nombre.localeCompare(b.p.nombre),
+      (a, b) =>
+        a.puntaje - b.puntaje ||
+        (b.p.vendidas ?? 0) - (a.p.vendidas ?? 0) ||
+        a.p.nombre.localeCompare(b.p.nombre),
     );
     return puntuadas.slice(0, MAXIMO).map((x) => x.p);
   }, [productos, busqueda]);
@@ -471,6 +481,7 @@ export default function Mostrador({
       promoCantidad: null,
       promoPrecioCentavos: null,
       fraccionDeId: null,
+      vendidas: 0,
     });
 
     olvidarCodigo();
