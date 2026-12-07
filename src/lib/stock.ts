@@ -1419,3 +1419,12 @@ export async function entradoSinCompra() {
     archivado: f.archivado != null,
   }));
 }
+
+/**
+ * El catálogo activo en una línea por producto: «nombre | marca | vendidas en
+ * 30 días». Para el asistente: el listado completo no entra en una respuesta.
+ */
+export async function catalogoCompacto(): Promise<string[]> {
+  const productos = await listarParaVender();
+  return productos.map((p) => `${p.nombre} | ${p.marca ?? "-"} | ${p.vendidas}`);
+}

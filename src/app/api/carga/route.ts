@@ -95,6 +95,7 @@ const LECTURAS: Record<string, Funcion> = {
   "stock.listarParaVender": stock.listarParaVender,
   "stock.listarFaltantes": stock.listarFaltantes,
   "stock.entradoSinCompra": stock.entradoSinCompra,
+  "stock.catalogoCompacto": stock.catalogoCompacto,
   "stock.historialDeStock": stock.historialDeStock,
   "stock.contarFaltantes": stock.contarFaltantes,
   "stock.listarMarcas": stock.listarMarcas,
