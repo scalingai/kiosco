@@ -24,7 +24,11 @@ function aPantalla(t: Tarea): TareaEnPantalla {
 }
 
 export default async function PaginaTareas() {
-  const [{ pendientes, hechas }, aparatos] = await Promise.all([listarTareas(), listarAparatos()]);
+  const [{ pendientes, hechas }, aparatos, llave] = await Promise.all([
+    listarTareas(),
+    listarAparatos(),
+    llavePublica().catch(() => null),
+  ]);
 
   return (
     <div className="space-y-3">
@@ -34,7 +38,7 @@ export default async function PaginaTareas() {
       <CabeceraInicio activa="/tareas" pendientes={pendientes.length} />
 
       <ActivarAvisos
-        llave={llavePublica()}
+        llave={llave}
         aparatos={{
           p: aparatos.filter((a) => a.quien === "p").length,
           d: aparatos.filter((a) => a.quien === "d").length,

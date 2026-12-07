@@ -1,3 +1,11 @@
+CREATE TABLE "avisos_llaves" (
+	"id" integer PRIMARY KEY NOT NULL,
+	"publica" text NOT NULL,
+	"privada" text NOT NULL,
+	"creado_en" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "avisos_llaves_una" CHECK ("avisos_llaves"."id" = 1)
+);
+--> statement-breakpoint
 CREATE TABLE "avisos_suscripciones" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"quien" text NOT NULL,

@@ -2,7 +2,9 @@ import AccionesFlotantes from "@/components/AccionesFlotantes";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
 import { asistenteConfigurado } from "@/lib/asistente";
 import FondoMarca from "@/components/Lava";
+import PedirAvisos from "@/components/PedirAvisos";
 import RegistrarSW from "@/components/RegistrarSW";
+import { llavePublica } from "@/lib/avisos";
 import { listarProveedores } from "@/lib/caja";
 import type { Combo } from "@/lib/carrito";
 import { listarCombos } from "@/lib/combos";
@@ -31,6 +33,7 @@ export default async function PanelLayout({
     nombre: string;
     alias: string | null;
   } | null = null;
+  let llaveAvisos: string | null = null;
 
   /*
    * NADA de esto se carga sin sesión, y la razón no es obvia: `/entrar` está
@@ -61,6 +64,9 @@ export default async function PanelLayout({
       // dos locales, cada aparato atiende en el suyo, y preguntar la sucursal
       // en cada venta sería preguntar todo el día algo que no cambia.
       const locales = await listarSucursales();
+      // La llave pública de los avisos (la genera la app la primera vez).
+      // Si falla, la ventanita no aparece y nada más.
+      llaveAvisos = await llavePublica().catch(() => null);
       const conQr = locales.find((l) => l.conectada && l.qrImagen);
       // El alias para transferencias es UNO para la caja y es de la cuenta de
       // Mercado Pago conectada: si fuera de otra cuenta, la app no vería las
@@ -136,6 +142,7 @@ export default async function PanelLayout({
       {/* Un globito por socio (P y D, Agus 03/12): cada uno con su asistente. */}
       {haySesionAbierta && <BurbujaAsistente quien="p" configurado={asistenteConfigurado()} />}
       {haySesionAbierta && <BurbujaAsistente quien="d" configurado={asistenteConfigurado()} />}
+      {haySesionAbierta && <PedirAvisos llave={llaveAvisos} />}
       <RegistrarSW />
     </>
   );

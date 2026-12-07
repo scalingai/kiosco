@@ -2,7 +2,7 @@ import { and, asc, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm
 import { getDb } from "@/db/client";
 import { tareas, type Tarea } from "@/db/schema";
 import { enviarAlAsistente, quienValido, type Quien } from "@/lib/asistente";
-import { avisarA, avisosConfigurados } from "@/lib/avisos";
+import { avisarA } from "@/lib/avisos";
 
 /**
  * Tareas con dueño y aviso al celular (Agus, 07/12): «contar las bebidas»
@@ -190,18 +190,16 @@ export async function mandarAvisosPendientes(ahora = new Date()): Promise<number
     // recordatorio en el chat de su asistente (Agus, 07/12: «que traigan acá
     // al chat, como un mensaje tuyo»). El asistente lo recibe y se lo dice al
     // socio en su burbuja, con los botones para marcarla hecha.
-    if (avisosConfigurados()) {
-      try {
-        await avisarA(t.para as Quien, {
-          titulo: `Tarea${insistencia}: ${t.titulo}`,
-          texto,
-          url: "/tareas",
-          etiqueta: `tarea-${t.id}`,
-        });
-        mandados++;
-      } catch (error) {
-        console.error("[tareas] no salió el aviso de", t.id, error);
-      }
+    try {
+      await avisarA(t.para as Quien, {
+        titulo: `Tarea${insistencia}: ${t.titulo}`,
+        texto,
+        url: "/tareas",
+        etiqueta: `tarea-${t.id}`,
+      });
+      mandados++;
+    } catch (error) {
+      console.error("[tareas] no salió el aviso de", t.id, error);
     }
     try {
       await enviarAlAsistente(

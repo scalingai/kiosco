@@ -1,9 +1,52 @@
 {
-  "id": "0dd8dc0b-75bb-4a3c-b545-43e345497b3b",
+  "id": "5d40080d-898f-47e0-9ad9-be6edb5c0fde",
   "prevId": "40fb4890-9f1d-47c7-96d9-2483ea64f62f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "public.avisos_llaves": {
+      "name": "avisos_llaves",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "publica": {
+          "name": "publica",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "privada": {
+          "name": "privada",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "creado_en": {
+          "name": "creado_en",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "avisos_llaves_una": {
+          "name": "avisos_llaves_una",
+          "value": "\"avisos_llaves\".\"id\" = 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.avisos_suscripciones": {
       "name": "avisos_suscripciones",
       "schema": "",

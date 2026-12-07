@@ -1319,6 +1319,23 @@ export const avisosSuscripciones = pgTable(
 );
 
 /**
+ * Las llaves VAPID de los avisos las genera la app sola la primera vez que las
+ * necesita y las guarda acá (Agus, 07/12: «sin claves a mano»). Una fila con
+ * id fijo 1. Si en el entorno están `VAPID_PUBLICA` y `VAPID_PRIVADA`, mandan
+ * ésas. No se rotan: cambiarlas deja muertas todas las suscripciones.
+ */
+export const avisosLlaves = pgTable(
+  "avisos_llaves",
+  {
+    id: integer("id").primaryKey(),
+    publica: text("publica").notNull(),
+    privada: text("privada").notNull(),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [check("avisos_llaves_una", sql`${t.id} = 1`)],
+);
+
+/**
  * Una tarea es una responsabilidad con dueño: «contar las bebidas», «pagarle
  * a MDB». Si tiene `avisar_en`, a esa hora le llega un aviso al celular a quien
  * le toca; si además tiene `repetir_cada_min`, se le vuelve a avisar hasta que

@@ -1,40 +1,58 @@
 import { and, eq, isNull } from "drizzle-orm";
 import webpush from "web-push";
 import { getDb } from "@/db/client";
-import { avisosSuscripciones } from "@/db/schema";
+import { avisosLlaves, avisosSuscripciones } from "@/db/schema";
 import { quienValido, type Quien } from "@/lib/asistente";
 
 /**
  * Avisos al celular (Web Push) — Agus, 07/12.
  *
- * Las llaves VAPID son del SERVIDOR y viven en variables de entorno:
- * `VAPID_PUBLICA`, `VAPID_PRIVADA` y `VAPID_CONTACTO` (un mailto: o https:).
- * La pública viaja al navegador (es pública de verdad: con ella el celular
- * sabe que el aviso viene de nosotros); la privada nunca sale de acá.
- * Sin las tres, los avisos están apagados y la app lo dice: no falla.
+ * Las llaves VAPID son del SERVIDOR: con la privada se firma cada aviso y con
+ * la pública el celular sabe que viene de nosotros. Las genera la app sola la
+ * primera vez y las guarda en `avisos_llaves` (nadie las copia a mano). Si en
+ * el entorno están `VAPID_PUBLICA` y `VAPID_PRIVADA`, mandan ésas. La privada
+ * nunca sale del servidor.
  *
  * En iPhone sólo funciona con la app instalada en la pantalla de inicio
  * (iOS 16.4+). Desde Safari suelto el navegador ni ofrece el permiso.
  */
 
-export function llavePublica(): string | null {
-  return process.env.VAPID_PUBLICA?.trim() || null;
-}
+type Llaves = { publica: string; privada: string };
+let llavesEnMemoria: Promise<Llaves> | null = null;
 
-let configurado: boolean | null = null;
-
-function configurar(): boolean {
-  if (configurado !== null) return configurado;
-  const publica = llavePublica();
+async function cargarLlaves(): Promise<Llaves> {
+  const publica = process.env.VAPID_PUBLICA?.trim();
   const privada = process.env.VAPID_PRIVADA?.trim();
-  const contacto = process.env.VAPID_CONTACTO?.trim() || "mailto:avisos@elosito.invalid";
-  if (!publica || !privada) return (configurado = false);
-  webpush.setVapidDetails(contacto, publica, privada);
-  return (configurado = true);
+  if (publica && privada) return { publica, privada };
+
+  const db = await getDb();
+  const [hay] = await db.select().from(avisosLlaves).where(eq(avisosLlaves.id, 1));
+  if (hay) return { publica: hay.publica, privada: hay.privada };
+
+  const nuevas = webpush.generateVAPIDKeys();
+  // Si dos procesos llegan a la vez, gana el primero y el otro lee ésa.
+  await db
+    .insert(avisosLlaves)
+    .values({ id: 1, publica: nuevas.publicKey, privada: nuevas.privateKey })
+    .onConflictDoNothing();
+  const [guardadas] = await db.select().from(avisosLlaves).where(eq(avisosLlaves.id, 1));
+  return { publica: guardadas.publica, privada: guardadas.privada };
 }
 
-export function avisosConfigurados(): boolean {
-  return configurar();
+async function llaves(): Promise<Llaves> {
+  llavesEnMemoria ??= cargarLlaves().catch((e) => {
+    llavesEnMemoria = null;
+    throw e;
+  });
+  const l = await llavesEnMemoria;
+  const contacto = process.env.VAPID_CONTACTO?.trim() || "mailto:avisos@elosito.com.ar";
+  webpush.setVapidDetails(contacto, l.publica, l.privada);
+  return l;
+}
+
+/** La llave pública, para que el navegador se suscriba. */
+export async function llavePublica(): Promise<string> {
+  return (await llaves()).publica;
 }
 
 export type SuscripcionDelNavegador = {
@@ -122,7 +140,7 @@ export type AvisoAMandar = {
  * de nosotros). Un aparato que el navegador da por muerto queda dado de baja.
  */
 export async function avisarA(quien: Quien, aviso: AvisoAMandar): Promise<number> {
-  if (!configurar()) throw new Error("Los avisos están apagados: faltan las llaves VAPID en el servidor");
+  await llaves();
   const q = quienValido(quien);
   const db = await getDb();
   const subs = await db

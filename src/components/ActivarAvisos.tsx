@@ -1,28 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { activarAvisos, desactivarAvisos } from "@/app/acciones";
+import { desactivarAvisos } from "@/app/acciones";
+import { CLAVE_QUIEN, suscribir } from "@/lib/suscribir-avisos";
 import Boton from "@/components/ui/Boton";
 import Aviso from "@/components/ui/Aviso";
-
-/** La llave pública VAPID viene en base64url; el navegador la quiere en bytes. */
-function aBytes(base64: string): Uint8Array<ArrayBuffer> {
-  const relleno = "=".repeat((4 - (base64.length % 4)) % 4);
-  const crudo = atob((base64 + relleno).replace(/-/g, "+").replace(/_/g, "/"));
-  const bytes = new Uint8Array(new ArrayBuffer(crudo.length));
-  for (let i = 0; i < crudo.length; i++) bytes[i] = crudo.charCodeAt(i);
-  return bytes;
-}
-
-function nombreDelAparato(): string {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return "iPhone";
-  if (/iPad/.test(ua)) return "iPad";
-  if (/Android/.test(ua)) return "Android";
-  if (/Mac/.test(ua)) return "Mac";
-  if (/Windows/.test(ua)) return "Windows";
-  return "Otro";
-}
 
 type Estado =
   | { tipo: "cargando" }
@@ -31,7 +13,6 @@ type Estado =
   | { tipo: "apagado" }
   | { tipo: "activo"; quien: "p" | "d" | null; endpoint: string };
 
-const CLAVE_QUIEN = "osito_avisos_quien";
 
 /**
  * Activar los avisos en ESTE aparato, a nombre de P o de D. Como los dos
@@ -75,25 +56,8 @@ export default function ActivarAvisos({
     setOcupado(true);
     setError(null);
     try {
-      const permiso = await Notification.requestPermission();
-      if (permiso !== "granted") {
-        setEstado({ tipo: permiso === "denied" ? "bloqueado" : "apagado" });
-        return;
-      }
-      const registro =
-        (await navigator.serviceWorker.getRegistration()) ??
-        (await navigator.serviceWorker.register("/sw.js"));
-      await navigator.serviceWorker.ready;
-      const sub =
-        (await registro.pushManager.getSubscription()) ??
-        (await registro.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: aBytes(llave),
-        }));
-      const r = await activarAvisos(quien, JSON.parse(JSON.stringify(sub)), nombreDelAparato());
-      if (!r.ok) throw new Error(r.error);
-      localStorage.setItem(CLAVE_QUIEN, quien);
-      setEstado({ tipo: "activo", quien, endpoint: sub.endpoint });
+      const endpoint = await suscribir(llave, quien);
+      setEstado({ tipo: "activo", quien, endpoint });
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo activar");
     } finally {
@@ -128,10 +92,10 @@ export default function ActivarAvisos({
         {!llave ? null : estado.tipo === "apagado" ? (
           <div className="flex gap-2">
             <Boton tamano="medio" cargando={ocupado} onClick={() => activar("p")}>
-              Soy P
+              Soy Agustín P
             </Boton>
             <Boton tamano="medio" variante="secundario" cargando={ocupado} onClick={() => activar("d")}>
-              Soy D
+              Soy Agustín D
             </Boton>
           </div>
         ) : estado.tipo === "activo" ? (
@@ -145,11 +109,6 @@ export default function ActivarAvisos({
           </div>
         ) : null}
       </div>
-      {!llave && (
-        <Aviso tono="atencion">
-          Los avisos todavía no están prendidos en el servidor: faltan las llaves (VAPID).
-        </Aviso>
-      )}
       {llave && estado.tipo === "sin-soporte" && (
         <Aviso tono="info">
           {estado.ios
