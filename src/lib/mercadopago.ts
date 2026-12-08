@@ -342,6 +342,30 @@ export function estaPagada(estado: string, detalle: string | null): boolean {
 }
 
 /**
+ * Saca de una búsqueda los pagos que HIZO la cuenta (Agus, 08/12: una
+ * transferencia de $448.577 a un proveedor aparecía como cobro). La búsqueda
+ * de Mercado Pago trae los dos lados; lo que nos importa es lo que entró. Un
+ * pago es nuestro si el pagador es la cuenta, o si el cobrador es otra.
+ * Sin `mp_user_id` guardado no se puede saber, y se deja todo como estaba.
+ */
+async function soloEntrantes(sucursalId: string, crudos: unknown[]): Promise<unknown[]> {
+  const db = await getDb();
+  const [fila] = await db
+    .select({ cuenta: sucursales.mpUserId })
+    .from(sucursales)
+    .where(eq(sucursales.id, sucursalId))
+    .limit(1);
+  const cuenta = fila?.cuenta ? String(fila.cuenta) : null;
+  if (!cuenta) return crudos;
+  return crudos.filter((c) => {
+    const p = c as { payer?: { id?: unknown } | null; collector_id?: unknown };
+    if (p.payer?.id != null && String(p.payer.id) === cuenta) return false;
+    if (p.collector_id != null && String(p.collector_id) !== cuenta) return false;
+    return true;
+  });
+}
+
+/**
  * Los cobros que entraron a la cuenta de esa sucursal desde `desde`, los más
  * nuevos primero: QR, posnet y transferencias al alias.
  *
@@ -367,7 +391,7 @@ export async function buscarPagosRecientes(
   const datos = await pedir(token, `/v1/payments/search?${parametros}`, {
     metodo: "GET",
   });
-  return Array.isArray(datos.results) ? datos.results : [];
+  return soloEntrantes(sucursalId, Array.isArray(datos.results) ? datos.results : []);
 }
 
 /**
@@ -397,12 +421,15 @@ export async function buscarPagosEntre(
     todos.push(...pagina);
     if (pagina.length < 50) break;
   }
-  return todos;
+  return soloEntrantes(sucursalId, todos);
 }
 
 /** Un pago puntual, para verificarlo antes de cargarlo como venta. */
 export async function obtenerPago(sucursalId: string, mpId: string): Promise<unknown> {
   const token = await tokenDeSucursal(sucursalId);
   if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
-  return pedir(token, `/v1/payments/${encodeURIComponent(mpId)}`, { metodo: "GET" });
+  const pago = await pedir(token, `/v1/payments/${encodeURIComponent(mpId)}`, { metodo: "GET" });
+  const [entrante] = await soloEntrantes(sucursalId, [pago]);
+  if (!entrante) throw new MercadoPagoError("Ese pago salió de la cuenta: no es un cobro.");
+  return entrante;
 }
