@@ -3,7 +3,9 @@ import "server-only";
 import {
   and,
   eq,
+  gte,
   inArray,
+  or,
   isNull,
   isNotNull,
   lt,
@@ -12,8 +14,14 @@ import {
 } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { clientes, cobrosMp, sucursales, ventas, ventasPagos } from "@/db/schema";
-import { leerPagoMp, nombreParaCliente, type CobroLeido } from "@/lib/conciliacion";
-import { obtenerPago } from "@/lib/mercadopago";
+import {
+  elegirTransferencia,
+  leerPagoMp,
+  nombreParaCliente,
+  TOLERANCIA_ANTES_MS,
+  type CobroLeido,
+} from "@/lib/conciliacion";
+import { buscarPagosRecientes, obtenerPago } from "@/lib/mercadopago";
 import { normalizarNombre } from "@/lib/nombres";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -222,30 +230,8 @@ function diaArgentino(momento: Date): string {
  * mismo cobro no se puede cargar dos veces.
  */
 export async function cargarVentaDeCobro(mpId: string): Promise<{ id: string }> {
-  if (!/^\d{1,20}$/.test(mpId)) throw new Error("Ese cobro no existe");
+  const { cobro, sucursalId } = await traerCobroAprobado(mpId);
   const db = await getDb();
-  const conectadas = await db
-    .select({ id: sucursales.id })
-    .from(sucursales)
-    .where(isNotNull(sucursales.mpAccessToken));
-
-  let cobro: CobroLeido | null = null;
-  let sucursalId: string | null = null;
-  for (const s of conectadas) {
-    try {
-      cobro = leerPagoMp(await obtenerPago(s.id, mpId));
-    } catch {
-      cobro = null;
-    }
-    if (cobro) {
-      sucursalId = s.id;
-      break;
-    }
-  }
-  if (!cobro) throw new Error("Mercado Pago no encuentra ese cobro");
-  if (cobro.estado !== "approved" || cobro.montoCentavos <= 0) {
-    throw new Error("Ese cobro no está aprobado");
-  }
 
   return db.transaction(async (tx) => {
     const [ya] = await tx
@@ -293,4 +279,177 @@ export async function cargarVentaDeCobro(mpId: string): Promise<{ id: string }> 
 
     return { id: venta.id };
   });
+}
+
+/**
+ * Un cobro pedido de nuevo a Mercado Pago por su id, en la cuenta que lo
+ * tenga. No se confía en lo que diga quien llama: monto, hora y estado salen
+ * de Mercado Pago. Tira si no existe o no está aprobado.
+ */
+export async function traerCobroAprobado(
+  mpId: string,
+): Promise<{ cobro: CobroLeido; sucursalId: string }> {
+  if (!/^\d{1,20}$/.test(mpId)) throw new Error("Ese cobro no existe");
+  const db = await getDb();
+  const conectadas = await db
+    .select({ id: sucursales.id })
+    .from(sucursales)
+    .where(isNotNull(sucursales.mpAccessToken));
+
+  for (const s of conectadas) {
+    let cobro: CobroLeido | null = null;
+    try {
+      cobro = leerPagoMp(await obtenerPago(s.id, mpId));
+    } catch {
+      cobro = null;
+    }
+    if (!cobro) continue;
+    if (cobro.estado !== "approved" || cobro.montoCentavos <= 0) {
+      throw new Error("Ese cobro no está aprobado");
+    }
+    return { cobro, sucursalId: s.id };
+  }
+  throw new Error("Mercado Pago no encuentra ese cobro");
+}
+
+/* ── Cobrar una transferencia que espera (mostrador y reloj del servidor) ── */
+
+export type IntentoDeCobro =
+  | { estado: "esperando" }
+  | { estado: "cancelada" }
+  | {
+      estado: "cobrada";
+      cobro: CobroLeido | null;
+      cliente: { id: string; nombre: string; nuevo: boolean } | null;
+    };
+
+/**
+ * ¿Llegó la transferencia de esta venta? Si aparece el cobro (monto exacto y
+ * hora, `elegirTransferencia`), se confirma. La usa el mostrador mientras
+ * espera y el reloj del servidor para las que quedaron esperando con la
+ * pantalla cerrada: el criterio es UNO solo.
+ */
+export async function intentarCobrarTransferencia(ventaId: string): Promise<IntentoDeCobro> {
+  const venta = await ventaQueEspera(ventaId);
+  if (!venta || venta.anuladoEn) return { estado: "cancelada" };
+  // Ya la cobró otra revisión (dos pestañas, un doble toque, el reloj).
+  if (!venta.pendienteEn) return { estado: "cobrada", cobro: null, cliente: null };
+  if (venta.mpOrderId) return { estado: "esperando" };
+  if (!venta.sucursalId) {
+    throw new Error("La venta no tiene sucursal: no sé en qué cuenta mirar.");
+  }
+
+  const crudos = await buscarPagosRecientes(
+    venta.sucursalId,
+    new Date(venta.creadoEn.getTime() - TOLERANCIA_ANTES_MS),
+  );
+  const pagos = crudos.map(leerPagoMp).filter((p): p is CobroLeido => p != null);
+  const [usados, fila] = await Promise.all([
+    cobrosYaUsados(pagos.map((p) => p.mpId)),
+    lugarEnLaFila(venta),
+  ]);
+  const cobro = elegirTransferencia(venta, pagos, usados, fila);
+  if (!cobro) return { estado: "esperando" };
+
+  const confirmacion = await confirmarTransferencia(venta, cobro);
+  if (!confirmacion.cobrada) return { estado: "esperando" };
+  return { estado: "cobrada", cobro, cliente: confirmacion.cliente };
+}
+
+/** Las ventas que esperan una transferencia (sin orden de QR) desde `desde`. */
+export async function ventasEsperandoTransferencia(desde: Date) {
+  const db = await getDb();
+  return db
+    .select({ id: ventas.id, montoCentavos: ventas.montoCentavos, creadoEn: ventas.creadoEn })
+    .from(ventas)
+    .where(
+      and(
+        isNotNull(ventas.pendienteEn),
+        isNull(ventas.anuladoEn),
+        isNull(ventas.mpOrderId),
+        gte(ventas.creadoEn, desde),
+      ),
+    )
+    .orderBy(ventas.creadoEn);
+}
+
+/* ── Asociar a mano (el asistente, después de validar) ───────────────────── */
+
+/**
+ * Une un cobro de Mercado Pago con una venta que ya existe y no tiene cobro:
+ * la que quedó esperando, o la que se cargó como Mercado Pago/banco sin que
+ * el cobro se cruzara solo. Lo usa el asistente después de mirar la
+ * conciliación del día y validarlo.
+ *
+ * Qué se exige, para que no sea adivinar:
+ * - el cobro se le vuelve a pedir a Mercado Pago y tiene que estar aprobado;
+ * - no puede estar ya usado por otra venta (`cobros_mp.mp_id` es único);
+ * - el monto tiene que ser EXACTO: el total, si la venta espera, o lo cobrado
+ *   por Mercado Pago + banco, si ya está cargada;
+ * - una venta en efectivo NO se pasa por acá: cambiarle el medio es corregir
+ *   la venta (cargar la buena y anular la vieja), y eso lo decide una persona.
+ */
+export async function asociarCobroConVenta(
+  mpId: string,
+  ventaId: string,
+): Promise<{ cliente: { id: string; nombre: string; nuevo: boolean } | null }> {
+  if (!UUID.test(ventaId)) throw new Error("Esa venta no existe");
+  const { cobro } = await traerCobroAprobado(mpId);
+  const venta = await ventaQueEspera(ventaId);
+  if (!venta || venta.anuladoEn) throw new Error("Esa venta no existe o está anulada");
+
+  const db = await getDb();
+  const [ya] = await db
+    .select({ mpId: cobrosMp.mpId, ventaId: cobrosMp.ventaId })
+    .from(cobrosMp)
+    .where(or(eq(cobrosMp.mpId, mpId), eq(cobrosMp.ventaId, ventaId)))
+    .limit(1);
+  if (ya) {
+    throw new Error(
+      ya.mpId === mpId ? "Ese cobro ya tiene su venta" : "Esa venta ya tiene su cobro",
+    );
+  }
+
+  if (venta.pendienteEn) {
+    if (venta.montoCentavos !== cobro.montoCentavos) {
+      throw new Error("El monto del cobro no es el de la venta");
+    }
+    const r = await confirmarTransferencia(venta, cobro);
+    if (!r.cobrada) throw new Error("La venta dejó de esperar mientras la asociaba");
+    return { cliente: r.cliente };
+  }
+
+  const pagos = await db
+    .select({ medio: ventasPagos.medio, importe: ventasPagos.importeCentavos })
+    .from(ventasPagos)
+    .where(eq(ventasPagos.ventaId, ventaId));
+  const porMp = pagos
+    .filter((p) => p.medio === "mercadopago" || p.medio === "banco")
+    .reduce((t, p) => t + p.importe, 0);
+  if (porMp === 0) {
+    throw new Error(
+      "Esa venta está en efectivo: para pasarla a transferencia hay que corregir la venta",
+    );
+  }
+  if (porMp !== cobro.montoCentavos) {
+    throw new Error("El monto del cobro no es lo que la venta cobró por Mercado Pago o banco");
+  }
+
+  await db.insert(cobrosMp).values({
+    mpId: cobro.mpId,
+    sucursalId: venta.sucursalId,
+    fechaEn: cobro.fechaEn,
+    montoCentavos: cobro.montoCentavos,
+    netoCentavos: cobro.netoCentavos,
+    tipo: cobro.tipo,
+    medio: cobro.medio,
+    estado: cobro.estado,
+    pagadorNombre: cobro.pagadorNombre,
+    pagadorDocumento: cobro.pagadorDocumento,
+    descripcion: cobro.descripcion,
+    referenciaExterna: cobro.referenciaExterna,
+    ventaId: venta.id,
+    conciliadoEn: new Date(),
+  });
+  return { cliente: null };
 }

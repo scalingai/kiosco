@@ -63,22 +63,11 @@ import type {
   VentaAGuardar,
 } from "@/lib/negocio";
 import {
-  buscarPagosRecientes,
   cancelarOrden,
   crearCaja,
   crearOrden,
 } from "@/lib/mercadopago";
-import {
-  cobrosYaUsados,
-  confirmarTransferencia,
-  lugarEnLaFila,
-  ventaQueEspera,
-} from "@/lib/cobros";
-import {
-  elegirTransferencia,
-  leerPagoMp,
-  TOLERANCIA_ANTES_MS,
-} from "@/lib/conciliacion";
+import { intentarCobrarTransferencia } from "@/lib/cobros";
 import {
   agregarSucursal,
   guardarCajaDeSucursal,
@@ -775,42 +764,38 @@ export async function revisarTransferencia(ventaId: string): Promise<
   >
 > {
   try {
-    const venta = await ventaQueEspera(ventaId);
-    if (!venta || venta.anuladoEn) return { ok: true, datos: { estado: "cancelada" } };
-    if (!venta.pendienteEn) {
-      // Ya la cobró otra revisión (dos pestañas, un doble toque).
-      return { ok: true, datos: { estado: "cobrada", pagador: null, cliente: null } };
-    }
-    if (!venta.sucursalId) {
-      return { ok: false, error: "La venta no tiene sucursal: no sé en qué cuenta mirar." };
-    }
-
-    const crudos = await buscarPagosRecientes(
-      venta.sucursalId,
-      new Date(venta.creadoEn.getTime() - TOLERANCIA_ANTES_MS),
-    );
-    const pagos = crudos
-      .map(leerPagoMp)
-      .filter((p): p is NonNullable<typeof p> => p != null);
-    const [usados, fila] = await Promise.all([
-      cobrosYaUsados(pagos.map((p) => p.mpId)),
-      lugarEnLaFila(venta),
-    ]);
-    const cobro = elegirTransferencia(venta, pagos, usados, fila);
-    if (!cobro) return { ok: true, datos: { estado: "esperando" } };
-
-    const confirmacion = await confirmarTransferencia(venta, cobro);
-    if (!confirmacion.cobrada) return { ok: true, datos: { estado: "esperando" } };
-
+    const r = await intentarCobrarTransferencia(ventaId);
+    if (r.estado !== "cobrada") return { ok: true, datos: { estado: r.estado } };
     revalidatePath("/", "layout");
     return {
       ok: true,
       datos: {
         estado: "cobrada",
-        pagador: cobro.pagadorNombre,
-        cliente: confirmacion.cliente,
+        pagador: r.cobro?.pagadorNombre ?? null,
+        cliente: r.cliente,
       },
     };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Une un cobro de Mercado Pago con una venta que existe y no tiene cobro (la
+ * que quedó esperando o la cargada como MP/banco). Es para el asistente,
+ * después de validar la conciliación del día: monto exacto y el cobro vuelto
+ * a pedir a Mercado Pago (`asociarCobroConVenta`). Una venta en efectivo no
+ * se cambia por acá.
+ */
+export async function asociarCobro(
+  mpId: string,
+  ventaId: string,
+): Promise<Resultado<{ cliente: { id: string; nombre: string; nuevo: boolean } | null }>> {
+  try {
+    const { asociarCobroConVenta } = await import("@/lib/cobros");
+    const datos = await asociarCobroConVenta(String(mpId), String(ventaId));
+    revalidatePath("/", "layout");
+    return { ok: true, datos };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
