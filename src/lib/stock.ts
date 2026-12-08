@@ -1421,6 +1421,50 @@ export async function entradoSinCompra() {
 }
 
 /**
+ * Lo que había al arrancar: el PRIMER conteo de cada producto hecho hasta
+ * `hasta` (inclusive, día argentino), con su costo a mano. A diferencia de
+ * `entradoSinCompra`, incluye los productos que después se compraron: es la
+ * mercadería que se recibió sin factura (la de Karina, 08/12), para rendirle
+ * cuentas a quien la dio. Archivados incluidos: un duplicado archivado también
+ * fue mercadería que entró.
+ */
+export async function stockInicial(hasta: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) throw new Error("Fecha inválida");
+  const db = await getDb();
+  const filas = await db
+    .select({
+      id: productos.id,
+      nombre: productos.nombre,
+      costo: productos.costoManualCentavos,
+      archivado: productos.archivadoEn,
+      cantidad: stockAjustes.cantidad,
+      en: stockAjustes.en,
+    })
+    .from(stockAjustes)
+    .innerJoin(productos, eq(productos.id, stockAjustes.productoId))
+    .where(
+      and(
+        eq(stockAjustes.tipo, "conteo"),
+        isNull(stockAjustes.anuladoEn),
+        isNull(productos.fraccionDeId),
+        sql`${stockAjustes.en} < (${hasta}::date + 1)::timestamp at time zone 'America/Argentina/Buenos_Aires'`,
+      ),
+    )
+    .orderBy(asc(stockAjustes.en));
+
+  const primero = new Map<string, (typeof filas)[number]>();
+  for (const f of filas) if (!primero.has(f.id)) primero.set(f.id, f);
+  return [...primero.values()].map((f) => ({
+    nombre: f.nombre,
+    contado: f.cantidad,
+    dia: f.en.toISOString().slice(0, 10),
+    costo: f.costo,
+    valor: f.costo == null ? null : f.costo * f.cantidad,
+    archivado: f.archivado != null,
+  }));
+}
+
+/**
  * El catálogo activo en una línea por producto: «nombre | marca | vendidas en
  * 30 días». Para el asistente: el listado completo no entra en una respuesta.
  */
