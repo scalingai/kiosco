@@ -423,7 +423,14 @@ export async function asociarCobroConVenta(
     .select({ medio: ventasPagos.medio, importe: ventasPagos.importeCentavos })
     .from(ventasPagos)
     .where(eq(ventasPagos.ventaId, ventaId));
-  const porMp = pagos
+  // Una venta cobrada con UN solo medio no tiene filas en `ventas_pagos`: su
+  // medio es `ventas.medio` por el total (la misma regla que `listarVentas`).
+  const [cabecera] = await db
+    .select({ medio: ventas.medio, monto: ventas.montoCentavos })
+    .from(ventas)
+    .where(eq(ventas.id, ventaId));
+  const repartido = pagos.length ? pagos : [{ medio: cabecera.medio, importe: cabecera.monto }];
+  const porMp = repartido
     .filter((p) => p.medio === "mercadopago" || p.medio === "banco")
     .reduce((t, p) => t + p.importe, 0);
   if (porMp === 0) {
