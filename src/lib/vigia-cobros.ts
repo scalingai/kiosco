@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import { cobrosMp, sucursales, ventas } from "@/db/schema";
 import { QUIENES } from "@/lib/asistente";
 import { avisarA, type AvisoAMandar } from "@/lib/avisos";
+import { anotarEnPantalla } from "@/lib/avisos-en-pantalla";
 import { intentarCobrarTransferencia, ventasEsperandoTransferencia } from "@/lib/cobros";
 import { leerPagoMp, type CobroLeido } from "@/lib/conciliacion";
 import { buscarPagosRecientes } from "@/lib/mercadopago";
@@ -85,6 +86,8 @@ const MEDIO: Record<string, string> = {
 };
 
 async function avisarATodos(aviso: AvisoAMandar) {
+  // También como cartelito adentro de la app abierta en la compu.
+  anotarEnPantalla(aviso);
   for (const q of QUIENES) {
     await avisarA(q, aviso).catch((e) => console.error("[vigía] aviso fallido:", e));
   }
