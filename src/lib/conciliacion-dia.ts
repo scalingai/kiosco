@@ -119,3 +119,60 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
     conectadas: conectadas.length,
   };
 }
+
+/**
+ * La conciliación de un día en JSON plano, para el asistente (`/api/carga`):
+ * lo que no cruzó solo, para revisarlo y, si se valida, asociarlo con la
+ * acción `asociarCobro` o cargarlo con `cargarVentaDesdeCobro`.
+ */
+export async function resumenConciliacion(fecha?: string) {
+  const dia =
+    fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)
+      ? fecha
+      : new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(
+          new Date(),
+        );
+  const c = await leerConciliacionDia({
+    periodo: "dia",
+    fecha: dia,
+    desde: dia,
+    hasta: dia,
+    titulo: dia,
+    esActual: false,
+  });
+  const cobro = (x: CobroLeido) => ({
+    mpId: x.mpId,
+    cuando: x.fechaEn,
+    montoCentavos: x.montoCentavos,
+    tipo: x.tipo,
+    medio: x.medio,
+    pagador: x.pagadorNombre,
+    esQr: !!x.referenciaExterna,
+  });
+  const venta = (v: FilaVenta) => ({
+    id: v.id,
+    cuando: v.cuando,
+    totalCentavos: v.totalCentavos,
+    porMedio: v.porMedio,
+    detalle: v.detalle,
+    pendiente: v.pendiente,
+  });
+  return {
+    fecha: dia,
+    conectadas: c.conectadas,
+    errores: c.errores,
+    entroCentavos: c.entroCentavos,
+    cargadoCentavos: c.cargadoCentavos,
+    pareadas: c.pareadas.length,
+    /** cruzadas por monto y hora pero SIN vínculo guardado: se pueden asociar */
+    cruzadasSinVinculo: c.pareadas
+      .filter((p) => !p.porVinculo)
+      .map((p) => ({ venta: venta(p.venta), cobro: cobro(p.cobro) })),
+    cobrosSinVenta: c.cobrosSinVenta.map((x) => ({
+      ...cobro(x),
+      /** venta EN EFECTIVO del mismo monto a ±15 min: sospecha, no certeza */
+      posibleEnEfectivo: c.posibles.has(x.mpId) ? venta(c.posibles.get(x.mpId)!) : null,
+    })),
+    ventasSinCobro: c.ventasSinCobro.map(venta),
+  };
+}

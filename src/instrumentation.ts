@@ -2,7 +2,9 @@
  * Lo que arranca una sola vez con el servidor (convención de Next:
  * `register()` en `src/instrumentation.ts`).
  *
- * Acá corre el reloj de los avisos de tareas: cada minuto mira si hay alguna
+ * Acá corren el reloj de los avisos de tareas y el vigía de cobros y ventas.
+ *
+ * El de las tareas: cada minuto mira si hay alguna
  * a la que le llegó la hora y le manda el aviso a quien le toca (Agus, 07/12).
  * Es un `setInterval` del proceso y no un cron aparte porque la app corre en
  * un solo contenedor; si un día corren varios, cada aviso igual sale una sola
@@ -23,4 +25,10 @@ export async function register() {
     mandarAvisosPendientes().catch((error) => console.error("[avisos] vuelta fallida:", error));
   setTimeout(vuelta, 15_000);
   setInterval(vuelta, 60_000);
+
+  // El vigía de la plata (08/12): cobra las transferencias que esperan y
+  // avisa cobros y ventas al celular. Ver `src/lib/vigia-cobros.ts`.
+  const { vueltaDelVigia } = await import("@/lib/vigia-cobros");
+  setTimeout(vueltaDelVigia, 20_000);
+  setInterval(vueltaDelVigia, 60_000);
 }
