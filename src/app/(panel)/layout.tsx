@@ -1,4 +1,5 @@
 import AccionesFlotantes from "@/components/AccionesFlotantes";
+import AvisosEnPantalla from "@/components/AvisosEnPantalla";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
 import { asistenteConfigurado } from "@/lib/asistente";
 import FondoMarca from "@/components/Lava";
@@ -143,6 +144,7 @@ export default async function PanelLayout({
       {haySesionAbierta && <BurbujaAsistente quien="p" configurado={asistenteConfigurado()} />}
       {haySesionAbierta && <BurbujaAsistente quien="d" configurado={asistenteConfigurado()} />}
       {haySesionAbierta && <PedirAvisos llave={llaveAvisos} />}
+      {haySesionAbierta && <AvisosEnPantalla />}
       <RegistrarSW />
     </>
   );
