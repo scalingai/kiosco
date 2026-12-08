@@ -195,15 +195,16 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
         onClick={() => setAbierto(false)}
         aria-label="El Osito, inicio"
       >
-        {/* El logo solo, sin el texto al lado: el dibujo ya dice cómo se llama,
-            y el nombre repetido era lo que obligaba a la columna a ser ancha. */}
+        {/* El logo del cartel sobre rojo, el mismo del ícono de la app (Agus,
+            08/12). Cuadrado y sin texto al lado: el nombre ya está adentro, y
+            repetirlo era lo que obligaba a la columna a ser ancha. */}
         <Image
-          src="/oso.png"
+          src="/logo-rojo.png"
           alt="El Osito"
-          width={52}
-          height={52}
+          width={64}
+          height={64}
           priority
-          className="h-13 w-13 object-contain drop-shadow"
+          className="h-16 w-16 rounded-2xl shadow"
         />
       </Link>
 
@@ -285,7 +286,7 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
         </button>
 
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <Image src="/oso.png" alt="" width={28} height={28} className="h-7 w-7 object-contain" />
+          <Image src="/logo-rojo.png" alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
           <span className="truncate font-display text-lg font-semibold leading-none">El Osito</span>
         </span>
       </header>
