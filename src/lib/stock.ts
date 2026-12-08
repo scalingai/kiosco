@@ -1428,7 +1428,7 @@ export async function entradoSinCompra() {
  * cuentas a quien la dio. Archivados incluidos: un duplicado archivado también
  * fue mercadería que entró.
  */
-export async function stockInicial(hasta: string) {
+export async function stockInicial(hasta: string, compacto = false) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(hasta)) throw new Error("Fecha inválida");
   const db = await getDb();
   const filas = await db
@@ -1454,7 +1454,7 @@ export async function stockInicial(hasta: string) {
 
   const primero = new Map<string, (typeof filas)[number]>();
   for (const f of filas) if (!primero.has(f.id)) primero.set(f.id, f);
-  return [...primero.values()].map((f) => ({
+  const lista = [...primero.values()].map((f) => ({
     nombre: f.nombre,
     contado: f.cantidad,
     dia: f.en.toISOString().slice(0, 10),
@@ -1462,6 +1462,14 @@ export async function stockInicial(hasta: string) {
     valor: f.costo == null ? null : f.costo * f.cantidad,
     archivado: f.archivado != null,
   }));
+  // Una línea por producto («nombre|contado|día|costo|archivado»): la lista
+  // entera no entra en una respuesta del asistente.
+  if (compacto) {
+    return lista.map(
+      (f) => `${f.nombre}|${f.contado}|${f.dia}|${f.costo ?? ""}|${f.archivado ? "a" : ""}`,
+    );
+  }
+  return lista;
 }
 
 /**
