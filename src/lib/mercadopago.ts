@@ -344,8 +344,8 @@ export function estaPagada(estado: string, detalle: string | null): boolean {
 /**
  * Saca de una búsqueda los pagos que HIZO la cuenta (Agus, 08/12: una
  * transferencia de $448.577 a un proveedor aparecía como cobro). La búsqueda
- * de Mercado Pago trae los dos lados; lo que nos importa es lo que entró. Un
- * pago es nuestro si el pagador es la cuenta, o si el cobrador es otra.
+ * de Mercado Pago trae los dos lados; lo que nos importa es lo que entró: el
+ * pago cuyo cobrador es la cuenta.
  * Sin `mp_user_id` guardado no se puede saber, y se deja todo como estaba.
  */
 async function soloEntrantes(sucursalId: string, crudos: unknown[]): Promise<unknown[]> {
@@ -358,9 +358,14 @@ async function soloEntrantes(sucursalId: string, crudos: unknown[]): Promise<unk
   const cuenta = fila?.cuenta ? String(fila.cuenta) : null;
   if (!cuenta) return crudos;
   return crudos.filter((c) => {
-    const p = c as { payer?: { id?: unknown } | null; collector_id?: unknown };
-    if (p.payer?.id != null && String(p.payer.id) === cuenta) return false;
-    if (p.collector_id != null && String(p.collector_id) !== cuenta) return false;
+    const p = c as { collector_id?: unknown; collector?: { id?: unknown } | null };
+    // Lo que entra trae `collector_id` = la cuenta. Lo que sale no trae
+    // `collector_id` y su `collector.id` es el de quien lo recibió (visto el
+    // 08/12 con un cobro de $1.900 y la salida de $448.577). Ojo: NO se mira
+    // el pagador: las transferencias desde un banco al CVU vienen con la
+    // propia cuenta como pagador, y son cobros.
+    if (p.collector_id != null) return String(p.collector_id) === cuenta;
+    if (p.collector?.id != null) return String(p.collector.id) === cuenta;
     return true;
   });
 }
