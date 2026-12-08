@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ajustarElAsistente,
@@ -110,20 +109,6 @@ function cuando(ts: number): string {
 }
 
 /* ── Piezas ─────────────────────────────────────────────────────────────── */
-
-function Avatar({ chico = false }: { chico?: boolean }) {
-  const lado = chico ? 28 : 40;
-  return (
-    <span
-      className={
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-marca ring-2 ring-tarjeta " +
-        (chico ? "h-7 w-7" : "h-10 w-10")
-      }
-    >
-      <Image src="/oso.png" alt="" width={lado} height={lado} className="h-[78%] w-[78%] object-contain" />
-    </span>
-  );
-}
 
 function Girando({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return (
@@ -682,7 +667,6 @@ export default function Chat({
       )}
       {/* Cabecera: quién es, cómo está y cerrar */}
       <div className="flex shrink-0 items-center gap-3 border-b border-linea bg-tarjeta/90 px-4 py-2.5 backdrop-blur">
-        <Avatar />
         <div className="min-w-0 flex-1">
           <h1 className="text-base leading-tight text-tinta">Asistente · {NOMBRE_DE[quien]}</h1>
           <p className="flex items-center gap-1.5 text-xs text-tinta-suave">
@@ -748,8 +732,7 @@ export default function Chat({
 
         {vacio && (
           <div className="flex flex-col items-center px-2 py-10 text-center">
-            <Avatar />
-            <p className="mt-3 text-lg font-semibold text-tinta">¿En qué te doy una mano?</p>
+            <p className="text-lg font-semibold text-tinta">¿En qué te doy una mano?</p>
             <p className="mt-1 max-w-sm text-sm text-tinta-suave">
               Cargo compras desde la foto de la factura, pongo precios, armo productos y, si hace falta, cambio la app.
             </p>
