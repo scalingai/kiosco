@@ -460,3 +460,48 @@ export async function asociarCobroConVenta(
   });
   return { cliente: null };
 }
+
+/**
+ * Los campos de un pago de Mercado Pago que dicen de qué lado está la cuenta,
+ * para que el asistente distinga un cobro de una salida (08/12: una
+ * transferencia a un proveedor aparecía como cobro). Sin datos de la
+ * persona: sólo tipos y si cada id es o no el de la cuenta.
+ */
+export async function verPagoMp(mpId: string) {
+  if (!/^\d{1,20}$/.test(mpId)) throw new Error("Ese pago no existe");
+  const db = await getDb();
+  const conectadas = await db
+    .select({ id: sucursales.id, cuenta: sucursales.mpUserId })
+    .from(sucursales)
+    .where(isNotNull(sucursales.mpAccessToken));
+  for (const s of conectadas) {
+    let p: Record<string, unknown>;
+    try {
+      p = (await obtenerPago(s.id, mpId)) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const cuenta = s.cuenta ? String(s.cuenta) : null;
+    const payer = (p.payer ?? {}) as Record<string, unknown>;
+    const collector = (p.collector ?? {}) as Record<string, unknown>;
+    const poi = (p.point_of_interaction ?? {}) as Record<string, unknown>;
+    const es = (v: unknown) => (v == null || !cuenta ? null : String(v) === cuenta);
+    return {
+      operation_type: p.operation_type ?? null,
+      payment_type_id: p.payment_type_id ?? null,
+      payment_method_id: p.payment_method_id ?? null,
+      status: p.status ?? null,
+      monto: p.transaction_amount ?? null,
+      descripcion: p.description ?? null,
+      poi_type: poi.type ?? null,
+      poi_sub_type: poi.sub_type ?? null,
+      payer_type: payer.type ?? null,
+      payer_es_la_cuenta: es(payer.id),
+      collector_id_es_la_cuenta: es(p.collector_id),
+      collector_es_la_cuenta: es(collector.id),
+      hay_collector_id: p.collector_id != null,
+      hay_payer_id: payer.id != null,
+    };
+  }
+  throw new Error("Mercado Pago no encuentra ese pago");
+}
