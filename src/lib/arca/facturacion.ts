@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, isNotNull, isNull, or, desc } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, desc } from "drizzle-orm";
 import forge from "node-forge";
 import { getDb } from "@/db/client";
 import { arcaConfig, cobrosMp, facturas, type Factura } from "@/db/schema";
@@ -473,7 +473,7 @@ export async function facturarPendientes(): Promise<{ emitidas: number; fallidas
 }
 
 /** Link del QR de ARCA (RG 4892) de una factura emitida. */
-function urlDelQr(f: Factura, cuit: string): string | null {
+export function urlDelQr(f: Factura, cuit: string): string | null {
   if (f.estado !== "emitida" || !f.cae || !f.numero) return null;
   const json = JSON.stringify({
     ver: 1,
@@ -518,4 +518,39 @@ export async function listarFacturas(fecha?: string | null) {
   const db = await getDb();
   const filas = await db.select().from(facturas).where(eq(facturas.fecha, dia)).orderBy(asc(facturas.numero));
   return filas.map((f) => ({ ...resumenFactura(f), qr: c ? urlDelQr(f, c.cuit) : null }));
+}
+
+/**
+ * Las facturas entre dos días (AAAA-MM-DD, inclusive; null = sin límite), de
+ * la más nueva a la más vieja, con la hora en que se hicieron.
+ */
+export async function facturasEntre(desde: string | null, hasta: string | null) {
+  const db = await getDb();
+  const filtros = [];
+  if (desde) filtros.push(gte(facturas.fecha, desde));
+  if (hasta) filtros.push(lte(facturas.fecha, hasta));
+  const filas = await db
+    .select()
+    .from(facturas)
+    .where(filtros.length ? and(...filtros) : undefined)
+    .orderBy(desc(facturas.creadoEn));
+  return filas.map((f) => ({ ...resumenFactura(f), hora: f.creadoEn }));
+}
+
+/** Las facturas EMITIDAS pedidas, en orden de número: lo que va al PDF. */
+export async function facturasParaImprimir(filtro: { ids?: string[]; desde?: string | null; hasta?: string | null }) {
+  const db = await getDb();
+  const filtros = [eq(facturas.estado, "emitida")];
+  if (filtro.ids) {
+    const ids = filtro.ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
+    if (!ids.length) return [];
+    filtros.push(inArray(facturas.id, ids));
+  }
+  if (filtro.desde) filtros.push(gte(facturas.fecha, filtro.desde));
+  if (filtro.hasta) filtros.push(lte(facturas.fecha, filtro.hasta));
+  return db
+    .select()
+    .from(facturas)
+    .where(and(...filtros))
+    .orderBy(asc(facturas.puntoVenta), asc(facturas.numero));
 }
