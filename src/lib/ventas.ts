@@ -54,10 +54,14 @@ export type FilaVenta = {
 };
 
 export type ItemVenta = {
+  /** null cuando se vendió algo que no está en el catálogo */
+  productoId: string | null;
   descripcion: string;
   cantidad: number;
   /** null = no se sabe, no cero */
   precioCentavos: number | null;
+  /** el costo congelado al vender; lo necesita «Modificar» para no reescribirlo */
+  costoCentavos: number | null;
   imagen: string | null;
   /** plan B si la del producto no está o no carga */
   imagenRubro: string | null;
@@ -155,6 +159,8 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
     db
       .select({
         ventaId: ventasItems.ventaId,
+        productoId: ventasItems.productoId,
+        costo: ventasItems.costoUnitarioCentavos,
         descripcion: ventasItems.descripcion,
         producto: productos.nombre,
         cantidad: ventasItems.cantidad,
@@ -183,6 +189,8 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
   for (const i of items) {
     const lista = itemsDe.get(i.ventaId) ?? [];
     lista.push({
+      productoId: i.productoId,
+      costoCentavos: i.costo === null ? null : Number(i.costo),
       descripcion: i.descripcion?.trim() || i.producto || "Sin nombre",
       cantidad: i.cantidad,
       precio: Number(i.precio),
@@ -217,6 +225,8 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       anulada: v.anuladoEn !== null,
       nota: v.nota?.trim() || null,
       items: suyos.map((i) => ({
+        productoId: i.productoId,
+        costoCentavos: i.costoCentavos,
         descripcion: i.descripcion,
         cantidad: i.cantidad,
         precioCentavos: i.precioCentavos,

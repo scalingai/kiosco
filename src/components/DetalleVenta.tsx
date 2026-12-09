@@ -6,11 +6,13 @@ import { corregirVenta } from "@/app/acciones";
 import BotonAnularFila from "@/components/BotonAnularFila";
 import { Miniatura } from "@/components/FotosVenta";
 import Hoja from "@/components/Hoja";
+import ModificarVenta from "@/components/ModificarVenta";
 import Aviso from "@/components/ui/Aviso";
 import Boton from "@/components/ui/Boton";
 import Segmentado from "@/components/ui/Segmentado";
 import { ETIQUETA_MEDIO, MEDIOS, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos } from "@/lib/plata";
+import type { ProductoVendible } from "@/lib/stock";
 import type { FilaVenta } from "@/lib/ventas";
 
 const CUANDO = new Intl.DateTimeFormat("es-AR", {
@@ -26,25 +28,37 @@ const CUANDO = new Intl.DateTimeFormat("es-AR", {
  *
  * Se corrige la nota y —si se cobró con un solo medio— el medio, que es el
  * error de todos los días («era Mercado Pago, no efectivo»). Lo que se llevó
- * no se edita acá: cambia stock y ganancia, y eso se arregla anulando y
- * cargando de nuevo, que deja rastro.
+ * se cambia con «Modificar» (`ModificarVenta`): por abajo anula esta venta y
+ * guarda la corregida, que deja rastro de las dos.
  */
 export default function DetalleVenta({
   venta,
+  productos,
   onCerrar,
 }: {
   venta: FilaVenta | null;
+  productos: ProductoVendible[];
   onCerrar: () => void;
 }) {
   return (
     <Hoja abierta={venta !== null} titulo="Detalle de la venta" onCerrar={onCerrar}>
       {/* La key reinicia el formulario al abrir otra venta. */}
-      {venta && <Contenido key={venta.id} venta={venta} onCerrar={onCerrar} />}
+      {venta && (
+        <Contenido key={venta.id} venta={venta} productos={productos} onCerrar={onCerrar} />
+      )}
     </Hoja>
   );
 }
 
-function Contenido({ venta, onCerrar }: { venta: FilaVenta; onCerrar: () => void }) {
+function Contenido({
+  venta,
+  productos,
+  onCerrar,
+}: {
+  venta: FilaVenta;
+  productos: ProductoVendible[];
+  onCerrar: () => void;
+}) {
   const router = useRouter();
   const medios = Object.keys(venta.porMedio) as MedioPago[];
   const unSoloMedio = medios.length === 1 ? medios[0] : null;
@@ -54,6 +68,10 @@ function Contenido({ venta, onCerrar }: { venta: FilaVenta; onCerrar: () => void
   const [medio, setMedio] = useState<MedioPago | null>(unSoloMedio);
   const [error, setError] = useState<string | null>(null);
   const [guardando, empezar] = useTransition();
+  const [modificando, setModificando] = useState(false);
+  // Repartida en varios medios no se modifica: no hay cómo saber de qué medio
+  // sale la diferencia.
+  const modificable = editable && unSoloMedio !== null;
 
   const cambio =
     (nota.trim() || null) !== venta.nota || (medio !== null && medio !== unSoloMedio);
@@ -87,8 +105,25 @@ function Contenido({ venta, onCerrar }: { venta: FilaVenta; onCerrar: () => void
         </Aviso>
       )}
 
+      {modificando && unSoloMedio ? (
+        <ModificarVenta
+          venta={venta}
+          medio={unSoloMedio}
+          productos={productos}
+          onCancelar={() => setModificando(false)}
+          onListo={onCerrar}
+        />
+      ) : (
+      <>
       <section>
-        <h3 className="mb-2 text-xs uppercase tracking-wide text-tinta-suave">Qué se llevó</h3>
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <h3 className="text-xs uppercase tracking-wide text-tinta-suave">Qué se llevó</h3>
+          {modificable && (
+            <Boton variante="secundario" tamano="chico" onClick={() => setModificando(true)}>
+              Modificar
+            </Boton>
+          )}
+        </div>
         {venta.items.length === 0 ? (
           <p className="text-sm text-tinta-suave">
             Venta por total suelto: no dice qué se llevó.
@@ -174,11 +209,13 @@ function Contenido({ venta, onCerrar }: { venta: FilaVenta; onCerrar: () => void
           </Boton>
         </div>
       )}
-      {editable && (
+      {editable && !modificable && (
         <p className="text-xs text-tinta-suave">
-          ¿Se cargó otro producto o una cantidad mal? Anulala y cargala de nuevo:
-          así el stock y la ganancia quedan bien.
+          Se cobró con más de un medio: para cambiar lo que se llevó, anulala y
+          cargala de nuevo.
         </p>
+      )}
+      </>
       )}
     </div>
   );

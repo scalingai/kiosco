@@ -7,6 +7,7 @@ import DetalleVenta from "@/components/DetalleVenta";
 import CierreDeCaja from "@/components/CierreDeCaja";
 import FotosVenta from "@/components/FotosVenta";
 import { normalizarNombre } from "@/lib/nombres";
+import type { ProductoVendible } from "@/lib/stock";
 import Pastilla, { Tilde } from "@/components/Pastilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import { MEDIOS, ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
@@ -51,10 +52,13 @@ function sumar(filas: FilaVenta[], valor: (f: FilaVenta) => number): number {
  */
 export default function TablaVentas({
   filas,
+  productos,
   conFecha,
   mostrarCierre = false,
 }: {
   filas: FilaVenta[];
+  /** el catálogo, para agregar productos al modificar una venta */
+  productos: ProductoVendible[];
   /** `true` cuando el período abarca más de un día: la hora sola no alcanza */
   conFecha: boolean;
   /** el arqueo sólo tiene sentido mirando un día */
@@ -267,7 +271,7 @@ export default function TablaVentas({
         cabeceraFija
       />
       </div>
-      <DetalleVenta venta={abierta} onCerrar={() => setAbierta(null)} />
+      <DetalleVenta venta={abierta} productos={productos} onCerrar={() => setAbierta(null)} />
     </>
   );
 }

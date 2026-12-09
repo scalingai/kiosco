@@ -5,6 +5,7 @@ import TarjetaPlanilla from "@/components/TarjetaPlanilla";
 import Tira from "@/components/Tira";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
+import { listarParaVender } from "@/lib/stock";
 import {
   contarDeudores,
   listarVentas,
@@ -27,10 +28,12 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
     leerFecha(uno(params.fecha)),
   );
 
-  const [filas, resumen, deben] = await Promise.all([
+  const [filas, resumen, deben, productos] = await Promise.all([
     listarVentas(rango),
     resumenDeVentas(rango),
     contarDeudores(),
+    // Para «Modificar» una venta: agregar un producto necesita el catálogo.
+    listarParaVender(),
   ]);
 
   // El ticket promedio se saca sobre lo cobrado: una venta anulada o esperando
@@ -75,7 +78,7 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
             : undefined
         }
       >
-        <TablaVentas filas={filas} conFecha={rango.periodo !== "dia"}
+        <TablaVentas filas={filas} productos={productos} conFecha={rango.periodo !== "dia"}
           mostrarCierre={rango.periodo === "dia"}
         />
       </TarjetaPlanilla>
