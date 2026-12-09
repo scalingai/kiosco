@@ -18,6 +18,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb, type DB } from "@/db/client";
 import {
   clientes,
+  cobrosMp,
   compras,
   comprasItems,
   comprasPagos,
@@ -554,6 +555,166 @@ export async function corregirVenta(
 
     const [fila] = await tx.update(ventas).set(set).where(eq(ventas.id, id)).returning();
     return fila ?? null;
+  });
+}
+
+/** Un renglón de la venta modificada, como se guarda: precio por unidad. */
+export type RenglonModificado = {
+  productoId: string | null;
+  descripcion: string;
+  cantidad: number;
+  precioUnitarioCentavos: number;
+  costoUnitarioCentavos: number | null;
+};
+
+export type VentaModificada = {
+  id: string;
+  antesCentavos: number;
+  ahoraCentavos: number;
+  /** tenía un cobro de Mercado Pago asociado: ahora es de la venta nueva */
+  conCobroMp: boolean;
+};
+
+/**
+ * Modificar lo que se llevó una venta ya cobrada: sumar, sacar o cambiar
+ * cantidades.
+ *
+ * NO se reescribe la venta. Se anula y se carga la corregida, en una sola
+ * transacción: es lo mismo que se hacía a mano («anulala y cargala de nuevo»)
+ * pero sin la ventana en la que la venta no existe o existe dos veces. Así
+ * queda rastro de qué se cobró primero, y el stock y la ganancia se acomodan
+ * solos porque salen de los ítems de las ventas vigentes.
+ *
+ * La nueva hereda la fecha, el medio, el cliente, el local y la HORA de la
+ * vieja (`creado_en`): el stock cuenta las ventas posteriores a un conteo por
+ * esa hora, y una modificación hecha a la noche no tiene que descontar de un
+ * conteo de la tarde lo que se vendió a la mañana.
+ *
+ * Los renglones que ya estaban llegan con su precio y su costo congelados; los
+ * nuevos, con los de hoy (los pone la pantalla). Si la vieja tenía un descuento
+ * —cobrado menos que lo que sumaban los ítems— se mantiene en pesos. Una venta
+ * repartida en varios medios no se toca: no hay cómo saber de qué medio sale
+ * la diferencia.
+ */
+export async function modificarVenta(
+  id: string,
+  entrada: { items: RenglonModificado[]; nota?: string | null },
+): Promise<VentaModificada | null> {
+  if (!UUID.test(id)) return null;
+  const items = entrada.items
+    .map((i) => ({
+      ...i,
+      cantidad: Math.round(i.cantidad),
+      precioUnitarioCentavos: Math.round(i.precioUnitarioCentavos),
+    }))
+    .filter((i) => i.cantidad > 0);
+  if (!items.length) {
+    throw new Error("La venta quedó sin productos: si no se llevó nada, anulala");
+  }
+  for (const i of items) {
+    if (i.productoId && !UUID.test(i.productoId)) throw new Error("Producto inválido");
+    if (!(i.precioUnitarioCentavos > 0)) {
+      throw new Error(`Falta el precio de «${i.descripcion}»`);
+    }
+  }
+
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const [vieja] = await tx
+      .select()
+      .from(ventas)
+      .where(and(eq(ventas.id, id), isNull(ventas.anuladoEn), isNull(ventas.pendienteEn)))
+      .for("update");
+    if (!vieja) return null;
+
+    const pagos = await tx
+      .select({ medio: ventasPagos.medio })
+      .from(ventasPagos)
+      .where(eq(ventasPagos.ventaId, id));
+    if (new Set(pagos.map((p) => p.medio)).size > 1) {
+      throw new Error("Esa venta se cobró con más de un medio: anulala y cargala de nuevo");
+    }
+
+    const itemsViejos = await tx
+      .select({
+        cantidad: ventasItems.cantidad,
+        precio: ventasItems.precioUnitarioCentavos,
+      })
+      .from(ventasItems)
+      .where(eq(ventasItems.ventaId, id));
+    const sumaVieja = itemsViejos.reduce(
+      (s, i) => s + i.cantidad * Number(i.precio ?? 0),
+      0,
+    );
+    const descuento =
+      itemsViejos.length > 0 ? Math.max(0, sumaVieja - Number(vieja.montoCentavos)) : 0;
+
+    const suma = items.reduce((s, i) => s + i.cantidad * i.precioUnitarioCentavos, 0);
+    const monto = suma - descuento;
+    if (monto <= 0) throw new Error("La venta tiene que tener un monto mayor a cero");
+
+    const nota =
+      entrada.nota === undefined ? vieja.nota : entrada.nota?.trim() || null;
+
+    const [nueva] = await tx
+      .insert(ventas)
+      .values({
+        montoCentavos: monto,
+        // Con descuento el total es un dato que alguien decidió; sin él, sale
+        // de los renglones.
+        totalDeclarado: descuento > 0,
+        clienteId: vieja.clienteId,
+        sucursalId: vieja.sucursalId,
+        nota,
+        fecha: vieja.fecha,
+        medio: vieja.medio,
+        creadoEn: vieja.creadoEn,
+      })
+      .returning();
+
+    await tx.insert(ventasItems).values(
+      items.map((i, posicion) => ({
+        ventaId: nueva.id,
+        productoId: i.productoId,
+        descripcion: i.descripcion.trim() || null,
+        cantidad: i.cantidad,
+        precioUnitarioCentavos: i.precioUnitarioCentavos,
+        costoUnitarioCentavos: i.costoUnitarioCentavos,
+        posicion,
+      })),
+    );
+
+    if (pagos.length) {
+      await tx.insert(ventasPagos).values({
+        ventaId: nueva.id,
+        medio: pagos[0].medio,
+        importeCentavos: monto,
+      });
+    }
+
+    // El cobro de Mercado Pago es de la venta, no de la versión: se muda.
+    const movidos = await tx
+      .update(cobrosMp)
+      .set({ ventaId: nueva.id })
+      .where(eq(cobrosMp.ventaId, id))
+      .returning({ id: cobrosMp.id });
+
+    await tx
+      .update(ventas)
+      .set({
+        anuladoEn: new Date(),
+        nota: [vieja.nota, "Modificada: reemplazada por la corregida"]
+          .filter(Boolean)
+          .join(" · "),
+      })
+      .where(eq(ventas.id, id));
+
+    return {
+      id: nueva.id,
+      antesCentavos: Number(vieja.montoCentavos),
+      ahoraCentavos: monto,
+      conCobroMp: movidos.length > 0,
+    };
   });
 }
 

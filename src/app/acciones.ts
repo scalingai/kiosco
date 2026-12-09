@@ -7,6 +7,9 @@ import {
   anularVenta,
   buscarOCrearProveedor,
   corregirVenta as corregirVenta_,
+  modificarVenta as modificarVenta_,
+  type RenglonModificado,
+  type VentaModificada,
   marcarCompraImpaga,
   marcarCompraPagada,
   registrarCompra,
@@ -229,6 +232,24 @@ export async function corregirVenta(
     if (!fila) return { ok: false, error: "Esa venta ya no se puede corregir" };
     revalidatePath("/", "layout");
     return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Sumar, sacar o cambiar cantidades de una venta ya cobrada. Por abajo anula
+ * la vieja y carga la corregida (ver `modificarVenta` en caja.ts).
+ */
+export async function modificarVenta(
+  id: string,
+  entrada: { items: RenglonModificado[]; nota?: string | null },
+): Promise<Resultado<VentaModificada>> {
+  try {
+    const fila = await modificarVenta_(id, entrada);
+    if (!fila) return { ok: false, error: "Esa venta ya no se puede modificar" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: fila };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
