@@ -95,6 +95,7 @@ const LECTURAS: Record<string, Funcion> = {
   "tareas.contarPendientes": tareas.contarPendientes,
   "avisos.listarAparatos": avisos.listarAparatos,
   "conciliacion.resumenConciliacion": conciliacionDia.resumenConciliacion,
+  "conciliacion.previaFacturacion": conciliacionDia.previaFacturacion,
   "cobros.verPagoMp": cobros.verPagoMp,
   "stock.listarStock": stock.listarStock,
   "stock.listarNombresDeProductos": stock.listarNombresDeProductos,
