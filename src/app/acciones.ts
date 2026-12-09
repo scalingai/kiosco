@@ -822,6 +822,26 @@ export async function asociarCobro(
   }
 }
 
+/**
+ * Asocia de una vez las cruzadas por monto y hora de un período que nunca
+ * quedaron vinculadas (los primeros días no se guardaba el vínculo). Es lo que
+ * deja facturar esas ventas para atrás.
+ */
+export async function asociarCruzadasDelPeriodo(
+  desde: string,
+  hasta?: string,
+): Promise<Resultado<{ asociadas: number; fallas: { dia: string; mpId: string; ventaId: string; error: string }[] }>> {
+  try {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(desde))) return { ok: false, error: "Falta el día de arranque (AAAA-MM-DD)" };
+    const { asociarCruzadasDelPeriodo: asociar } = await import("@/lib/conciliacion-dia");
+    const datos = await asociar(String(desde), hasta ? String(hasta) : undefined);
+    revalidatePath("/", "layout");
+    return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
 /* ── Sucursales ──────────────────────────────────────────────────────────── */
 
 export async function crearSucursal(nombre: string): Promise<Resultado> {

@@ -176,3 +176,87 @@ export async function resumenConciliacion(fecha?: string) {
     ventasSinCobro: c.ventasSinCobro.map(venta),
   };
 }
+
+function diasEntre(desde: string, hasta: string): string[] {
+  const dias: string[] = [];
+  for (let d = new Date(`${desde}T12:00:00Z`); d.toISOString().slice(0, 10) <= hasta; d = new Date(d.getTime() + 86_400_000)) {
+    dias.push(d.toISOString().slice(0, 10));
+  }
+  return dias.slice(0, 62);
+}
+
+function hoyAr(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+}
+
+function rangoDia(dia: string): Rango {
+  return { periodo: "dia", fecha: dia, desde: dia, hasta: dia, titulo: dia, esActual: false };
+}
+
+/**
+ * Antes de facturar para atrás: cuántos cobros de Mercado Pago son ventas, día
+ * por día. Sólo lee.
+ *
+ * - `conVenta`: el cobro ya está vinculado a su venta → sale factura.
+ * - `cruzadasSinVinculo`: cruza por monto y hora con una venta pero nunca se
+ *   guardó el vínculo (los primeros días no se guardaba) → sale factura si se
+ *   asocian (`asociarCruzadasDelPeriodo`).
+ * - `sinVenta`: entró plata que no es de ninguna venta → NO se factura.
+ * - `ventasSinCobro`: ventas cargadas como MP sin cobro que cruce → tampoco,
+ *   hasta que se aclare.
+ */
+export async function previaFacturacion(desde: string, hasta?: string) {
+  const fin = hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyAr();
+  const suma = () => ({ cantidad: 0, centavos: 0 });
+  const total = { conVenta: suma(), cruzadasSinVinculo: suma(), sinVenta: suma(), ventasSinCobro: suma() };
+  const dias = [];
+  const errores: string[] = [];
+  for (const dia of diasEntre(desde, fin)) {
+    const c = await leerConciliacionDia(rangoDia(dia));
+    errores.push(...c.errores.map((e) => `${dia}: ${e}`));
+    const fila = { dia, conVenta: suma(), cruzadasSinVinculo: suma(), sinVenta: suma(), ventasSinCobro: suma() };
+    for (const p of c.pareadas) {
+      const k = p.porVinculo ? "conVenta" : "cruzadasSinVinculo";
+      fila[k].cantidad++;
+      fila[k].centavos += p.cobro.montoCentavos;
+    }
+    for (const x of c.cobrosSinVenta) {
+      fila.sinVenta.cantidad++;
+      fila.sinVenta.centavos += x.montoCentavos;
+    }
+    for (const v of c.ventasSinCobro) {
+      fila.ventasSinCobro.cantidad++;
+      fila.ventasSinCobro.centavos += v.montoCentavos;
+    }
+    for (const k of ["conVenta", "cruzadasSinVinculo", "sinVenta", "ventasSinCobro"] as const) {
+      total[k].cantidad += fila[k].cantidad;
+      total[k].centavos += fila[k].centavos;
+    }
+    dias.push(fila);
+  }
+  return { desde, hasta: fin, total, dias, errores };
+}
+
+/**
+ * Guarda el vínculo de las cruzadas por monto y hora de un período (las que
+ * `previaFacturacion` cuenta como `cruzadasSinVinculo`). Cada una es un par
+ * único: el cruce no repite ni cobro ni venta. Lo que falla se informa y sigue.
+ */
+export async function asociarCruzadasDelPeriodo(desde: string, hasta?: string) {
+  const { asociarCobroConVenta } = await import("@/lib/cobros");
+  const fin = hasta && /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : hoyAr();
+  let asociadas = 0;
+  const fallas: { dia: string; mpId: string; ventaId: string; error: string }[] = [];
+  for (const dia of diasEntre(desde, fin)) {
+    const c = await leerConciliacionDia(rangoDia(dia));
+    for (const p of c.pareadas.filter((x) => !x.porVinculo)) {
+      try {
+        await asociarCobroConVenta(p.cobro.mpId, p.venta.id);
+        asociadas++;
+      } catch (e) {
+        fallas.push({ dia, mpId: p.cobro.mpId, ventaId: p.venta.id, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+  }
+  return { asociadas, fallas };
+}
