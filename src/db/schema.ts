@@ -1369,3 +1369,94 @@ export const tareas = pgTable(
 );
 
 export type Tarea = typeof tareas.$inferSelect;
+
+/**
+ * ── Factura electrónica (ARCA) ─────────────────────────────────────────────
+ *
+ * Agus, 09/12: cada cobro de Mercado Pago que es una venta lleva su Factura C
+ * a Consumidor Final, sola. La CUIT es la de Agus (monotributo).
+ *
+ * La configuración es UNA fila. La clave privada la genera la app la primera
+ * vez (como las llaves de los avisos) y no sale nunca del servidor: lo que se
+ * muestra es el pedido de certificado (CSR), que es público. Agus lo sube a
+ * ARCA y pega el certificado que le devuelve, que también es público. Así
+ * nadie copia una clave a mano.
+ *
+ * El ticket de acceso (token + sign, 12 h) se guarda: mientras uno esté
+ * vigente ARCA no da otro para el mismo certificado.
+ */
+export const arcaConfig = pgTable(
+  "arca_config",
+  {
+    id: integer("id").primaryKey(),
+    /** la CUIT que factura, 11 dígitos */
+    cuit: text("cuit").notNull(),
+    /** el punto de venta para web services; null mientras no se creó */
+    puntoVenta: integer("punto_venta"),
+    /** «produccion» o «homologacion» */
+    ambiente: text("ambiente").notNull().default("produccion"),
+    clavePrivada: text("clave_privada").notNull(),
+    /** el pedido de certificado (público) que se sube a ARCA */
+    pedidoCertificado: text("pedido_certificado").notNull(),
+    /** el certificado que devolvió ARCA (público); null hasta que se pega */
+    certificado: text("certificado"),
+    /**
+     * Desde cuándo se factura. Null = apagada. Los cobros anteriores NO se
+     * facturan solos: prender la facturación no tiene que salir a hacer
+     * facturas de la semana pasada.
+     */
+    facturarDesde: timestamp("facturar_desde", { withTimezone: true }),
+    ticketToken: text("ticket_token"),
+    ticketSign: text("ticket_sign"),
+    ticketVence: timestamp("ticket_vence", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("arca_config_una", sql`${t.id} = 1`),
+    check("arca_config_ambiente", sql`${t.ambiente} in ('produccion', 'homologacion')`),
+  ],
+);
+
+/**
+ * Una factura por COBRO, no por venta: lo que se factura es la plata que entró
+ * por Mercado Pago. Atarla a la venta haría que una venta corregida
+ * (`modificarVenta` anula y vuelve a guardar) se facturara dos veces.
+ *
+ * Estados: «emitida» (tiene CAE), «rechazada» (ARCA dijo que no; el motivo en
+ * `error`, se reintenta a mano) e «incierta» (el pedido salió y no hubo
+ * respuesta: antes de pedir otro número se consulta si ése se autorizó, para
+ * no hacer dos facturas por la misma plata). Las facturas no se borran.
+ */
+export const facturas = pgTable(
+  "facturas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cobroId: uuid("cobro_id")
+      .notNull()
+      .references(() => cobrosMp.id, { onDelete: "restrict" }),
+    ventaId: uuid("venta_id").references(() => ventas.id, { onDelete: "set null" }),
+    /** 11 = Factura C */
+    tipo: integer("tipo").notNull(),
+    puntoVenta: integer("punto_venta").notNull(),
+    numero: integer("numero"),
+    /** AAAA-MM-DD, el día del comprobante */
+    fecha: date("fecha").notNull(),
+    importeCentavos: bigint("importe_centavos", { mode: "number" }).notNull(),
+    estado: text("estado").notNull(),
+    cae: text("cae"),
+    /** AAAA-MM-DD */
+    caeVence: date("cae_vence"),
+    error: text("error"),
+    ambiente: text("ambiente").notNull(),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+    actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("facturas_cobro_key").on(t.cobroId),
+    index("facturas_venta_idx").on(t.ventaId),
+    index("facturas_fecha_idx").on(t.fecha),
+    check("facturas_estado", sql`${t.estado} in ('emitida', 'rechazada', 'incierta')`),
+  ],
+);
+
+export type Factura = typeof facturas.$inferSelect;

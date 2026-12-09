@@ -13,6 +13,7 @@ import * as reposicion from "@/lib/reposicion";
 import * as stock from "@/lib/stock";
 import * as sucursales from "@/lib/sucursales";
 import * as tareas from "@/lib/tareas";
+import * as arca from "@/lib/arca/facturacion";
 import * as avisos from "@/lib/avisos";
 import * as cobros from "@/lib/cobros";
 import * as conciliacionDia from "@/lib/conciliacion-dia";
@@ -105,6 +106,8 @@ const LECTURAS: Record<string, Funcion> = {
   "stock.listarFaltantes": stock.listarFaltantes,
   "stock.entradoSinCompra": stock.entradoSinCompra,
   "stock.stockInicial": stock.stockInicial,
+  "arca.estadoArca": arca.estadoArca,
+  "arca.listarFacturas": arca.listarFacturas,
   "stock.catalogoCompacto": stock.catalogoCompacto,
   "stock.historialDeStock": stock.historialDeStock,
   "stock.contarFaltantes": stock.contarFaltantes,

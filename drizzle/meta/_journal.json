@@ -239,6 +239,13 @@
       "when": 1796649976794,
       "tag": "0033_avisos-y-tareas",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796828205994,
+      "tag": "0034_factura-arca",
+      "breakpoints": true
     }
   ]
 }

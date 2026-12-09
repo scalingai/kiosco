@@ -1142,3 +1142,75 @@ export async function anularTarea(id: string): Promise<Resultado<null>> {
     return { ok: false, error: mensaje(error) };
   }
 }
+
+/* ── Factura electrónica (ARCA) ──────────────────────────────────────────── */
+
+/**
+ * Crea la configuración de ARCA (genera la clave y el pedido de certificado,
+ * que no salen del servidor salvo el pedido, que es público) o cambia el punto
+ * de venta.
+ */
+export async function configurarArca(datos: {
+  cuit: string;
+  nombre?: string;
+  puntoVenta?: number | null;
+  ambiente?: "produccion" | "homologacion";
+}): Promise<Resultado<unknown>> {
+  try {
+    const { configurar } = await import("@/lib/arca/facturacion");
+    return { ok: true, datos: await configurar(datos) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Guarda el certificado (.crt, público) que devolvió ARCA. */
+export async function cargarCertificadoArca(pem: string): Promise<Resultado<unknown>> {
+  try {
+    const { cargarCertificado } = await import("@/lib/arca/facturacion");
+    return { ok: true, datos: await cargarCertificado(pem) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Prueba la conexión con ARCA sin facturar nada. */
+export async function probarArca(): Promise<Resultado<unknown>> {
+  try {
+    const { probarConexion } = await import("@/lib/arca/facturacion");
+    return { ok: true, datos: await probarConexion() };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Factura un cobro de Mercado Pago a mano (o reintenta uno rechazado). */
+export async function facturarCobroMp(mpId: string): Promise<Resultado<unknown>> {
+  try {
+    const { facturarCobro } = await import("@/lib/arca/facturacion");
+    const datos = await facturarCobro(String(mpId));
+    revalidatePath("/", "layout");
+    return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Prende la factura automática de cada cobro con venta, desde ahora (o `desde`). */
+export async function prenderFacturacion(desde?: string | null): Promise<Resultado<unknown>> {
+  try {
+    const { prender } = await import("@/lib/arca/facturacion");
+    return { ok: true, datos: await prender(desde) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function apagarFacturacion(): Promise<Resultado<unknown>> {
+  try {
+    const { apagar } = await import("@/lib/arca/facturacion");
+    return { ok: true, datos: await apagar() };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
