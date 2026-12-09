@@ -20,7 +20,9 @@ import { formatearCentavos } from "@/lib/plata";
  *    (`intentarCobrarTransferencia`)—;
  * 2. avisa al celular de P y de D cada cobro que entra a Mercado Pago (QR,
  *    transferencia, tarjeta), diciendo si ya tiene su venta;
- * 3. avisa cada venta nueva, con lo que va del día.
+ * 3. avisa cada venta nueva, con lo que va del día;
+ * 4. hace la Factura C de cada cobro que ya tiene su venta, si la facturación
+ *    electrónica está prendida (`src/lib/arca/facturacion.ts`).
  *
  * Lo ya avisado se recuerda EN MEMORIA y no en una tabla: al arrancar, la
  * primera vuelta sólo toma nota de lo que ya había, sin avisar. Lo peor que
@@ -102,6 +104,13 @@ export async function vueltaDelVigia(): Promise<void> {
     await vuelta(e);
   } catch (error) {
     console.error("[vigía] vuelta fallida:", error);
+  }
+  try {
+    // 4. Factura C de cada cobro con venta, si la facturación está prendida.
+    const { facturarPendientes } = await import("@/lib/arca/facturacion");
+    await facturarPendientes();
+  } catch (error) {
+    console.error("[vigía] no pude facturar:", error);
   } finally {
     e.corriendo = false;
   }
