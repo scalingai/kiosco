@@ -71,6 +71,7 @@ import {
   crearOrden,
 } from "@/lib/mercadopago";
 import { intentarCobrarTransferencia } from "@/lib/cobros";
+import { recalcularCostosPorTanda as recalcularCostosPorTanda_, type Recalculo } from "@/lib/recalcular-costos";
 import {
   agregarSucursal,
   guardarCajaDeSucursal,
@@ -257,6 +258,23 @@ export async function modificarVenta(
 
 export async function anularGastoDelDia(id: string): Promise<Resultado> {
   return anularDelNegocio(anularGasto, id);
+}
+
+/**
+ * Recalcula por tanda el costo congelado de las ventas desde `desde`
+ * (`src/lib/recalcular-costos.ts`). Sin `aplicar`, es sólo la vista previa.
+ */
+export async function recalcularCostosPorTanda(
+  desde: string,
+  aplicar = false,
+): Promise<Resultado<Recalculo>> {
+  try {
+    const datos = await recalcularCostosPorTanda_(desde, aplicar === true);
+    if (datos.aplicado) revalidatePath("/", "layout");
+    return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
 }
 
 export async function anularCompraDelDia(id: string): Promise<Resultado> {
