@@ -5,6 +5,7 @@ import { asistenteConfigurado } from "@/lib/asistente";
 import FondoMarca from "@/components/Lava";
 import PedirAvisos from "@/components/PedirAvisos";
 import RegistrarSW from "@/components/RegistrarSW";
+import TirarParaRecargar from "@/components/TirarParaRecargar";
 import { llavePublica } from "@/lib/avisos";
 import { listarProveedores } from "@/lib/caja";
 import type { Combo } from "@/lib/carrito";
@@ -145,6 +146,7 @@ export default async function PanelLayout({
       {haySesionAbierta && <BurbujaAsistente quien="d" configurado={asistenteConfigurado()} />}
       {haySesionAbierta && <PedirAvisos llave={llaveAvisos} />}
       {haySesionAbierta && <AvisosEnPantalla />}
+      {haySesionAbierta && <TirarParaRecargar />}
       <RegistrarSW />
     </>
   );
