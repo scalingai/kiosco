@@ -24,6 +24,7 @@ import {
   comprasPagos,
   gastos,
   movimientos,
+  pasesDeCaja,
   productos,
   proveedores,
   socios,
@@ -830,6 +831,19 @@ export type BalanceDia = {
    * que explica un día de mucha venta con poca caja.
    */
   fiadoOtorgadoCentavos: number;
+  /**
+   * La plata que pasó de una caja a otra ese día. Mueve el reparto por medio
+   * (sale de una, entra en la otra) pero no el total: no es venta ni gasto.
+   */
+  pases: FilaPase[];
+};
+
+export type FilaPase = {
+  id: string;
+  de: MedioPago;
+  a: MedioPago;
+  montoCentavos: number;
+  nota: string | null;
 };
 
 function sumar<T>(filas: T[], valor: (fila: T) => number): number {
@@ -919,6 +933,18 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
 
       comprasConPreciosPendientes(),
     ]);
+
+  const pases: FilaPase[] = await db
+    .select({
+      id: pasesDeCaja.id,
+      de: pasesDeCaja.de,
+      a: pasesDeCaja.a,
+      montoCentavos: pasesDeCaja.montoCentavos,
+      nota: pasesDeCaja.nota,
+    })
+    .from(pasesDeCaja)
+    .where(and(eq(pasesDeCaja.fecha, fecha), isNull(pasesDeCaja.anuladoEn)))
+    .orderBy(asc(pasesDeCaja.creadoEn));
 
   // Los renglones de todas las compras del día en una sola consulta, no una
   // por compra.
@@ -1088,6 +1114,7 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
     [
       ...entradasDeVentas,
       ...cobros.map((c) => ({ medio: c.medio, monto: c.montoCentavos })),
+      ...pases.map((p) => ({ medio: p.a, monto: p.montoCentavos })),
     ],
     (f) => f.medio,
     (f) => f.monto,
@@ -1096,6 +1123,7 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
     [
       ...operativos.map((g) => ({ medio: g.medio, monto: g.montoCentavos })),
       ...salidasDeCompras,
+      ...pases.map((p) => ({ medio: p.de, monto: p.montoCentavos })),
     ],
     (f) => f.medio,
     (f) => f.monto,
@@ -1122,7 +1150,54 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
       filasMovimientos.filter((m) => m.tipo === "fiado"),
       (m) => m.montoCentavos,
     ),
+    pases,
   };
+}
+
+/**
+ * Anotar que pasó plata de una caja a otra (ver `pasesDeCaja` en el schema).
+ * Con `mpId`, el cobro de Mercado Pago que lo reflejó queda como «no es
+ * venta»: la conciliación deja de preguntarlo y no se factura.
+ */
+export async function registrarPase(entrada: {
+  fecha: string;
+  de: MedioPago;
+  a: MedioPago;
+  montoCentavos: number;
+  nota?: string | null;
+  mpId?: string | null;
+}) {
+  const medios: MedioPago[] = ["efectivo", "mercadopago", "banco"];
+  if (!medios.includes(entrada.de) || !medios.includes(entrada.a)) throw new Error("Ese medio no existe");
+  if (entrada.de === entrada.a) throw new Error("Tiene que pasar de una caja a OTRA");
+  if (!Number.isSafeInteger(entrada.montoCentavos) || entrada.montoCentavos <= 0) {
+    throw new Error("El monto tiene que ser mayor a cero");
+  }
+  const fecha = validarFecha(entrada.fecha);
+  const db = await getDb();
+  const [fila] = await db
+    .insert(pasesDeCaja)
+    .values({
+      fecha,
+      de: entrada.de,
+      a: entrada.a,
+      montoCentavos: entrada.montoCentavos,
+      nota: entrada.nota?.trim() || null,
+      mpId: entrada.mpId || null,
+    })
+    .returning();
+  return fila;
+}
+
+export async function anularPase(id: string) {
+  if (!UUID.test(id)) return null;
+  const db = await getDb();
+  const [fila] = await db
+    .update(pasesDeCaja)
+    .set({ anuladoEn: new Date() })
+    .where(and(eq(pasesDeCaja.id, id), isNull(pasesDeCaja.anuladoEn)))
+    .returning();
+  return fila ?? null;
 }
 
 /**

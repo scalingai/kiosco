@@ -235,11 +235,15 @@ export async function cargarVentaDeCobro(mpId: string): Promise<{ id: string }> 
 
   return db.transaction(async (tx) => {
     const [ya] = await tx
-      .select({ id: cobrosMp.id })
+      .select({ id: cobrosMp.id, ventaId: cobrosMp.ventaId, ignoradoEn: cobrosMp.ignoradoEn })
       .from(cobrosMp)
       .where(eq(cobrosMp.mpId, mpId))
       .limit(1);
-    if (ya) throw new Error("Ese cobro ya tiene su venta");
+    if (ya?.ventaId) throw new Error("Ese cobro ya tiene su venta");
+    if (ya?.ignoradoEn) throw new Error("Ese cobro está marcado «no era venta»: deshacelo primero");
+    // Una fila sin venta ni marca (se marcó «no era venta» y se deshizo) se
+    // reemplaza: no guarda nada que no esté en Mercado Pago.
+    if (ya) await tx.delete(cobrosMp).where(eq(cobrosMp.id, ya.id));
 
     const [venta] = await tx
       .insert(ventas)
@@ -279,6 +283,56 @@ export async function cargarVentaDeCobro(mpId: string): Promise<{ id: string }> 
 
     return { id: venta.id };
   });
+}
+
+/**
+ * «Ese cobro no era una venta»: plata de un socio, un pase de caja, un
+ * reintegro. Queda guardado en `cobros_mp` sin venta y con `ignorado_en` y el
+ * motivo: la conciliación deja de preguntarlo y la factura no lo toma. No se
+ * borra nada; si fue un error, `volverACobroSinVenta` lo saca.
+ */
+export async function marcarCobroNoVenta(mpId: string, motivo: string): Promise<void> {
+  const porque = motivo.trim();
+  if (!porque) throw new Error("Decí qué era, así queda anotado");
+  const { cobro, sucursalId } = await traerCobroAprobado(mpId);
+  const db = await getDb();
+  const [ya] = await db
+    .select({ ventaId: cobrosMp.ventaId, ignoradoEn: cobrosMp.ignoradoEn })
+    .from(cobrosMp)
+    .where(eq(cobrosMp.mpId, mpId))
+    .limit(1);
+  if (ya?.ventaId) throw new Error("Ese cobro ya tiene su venta");
+  if (ya) {
+    await db.update(cobrosMp).set({ ignoradoEn: new Date(), motivo: porque }).where(eq(cobrosMp.mpId, mpId));
+    return;
+  }
+  await db.insert(cobrosMp).values({
+    mpId: cobro.mpId,
+    sucursalId,
+    fechaEn: cobro.fechaEn,
+    montoCentavos: cobro.montoCentavos,
+    netoCentavos: cobro.netoCentavos,
+    tipo: cobro.tipo,
+    medio: cobro.medio,
+    estado: cobro.estado,
+    pagadorNombre: cobro.pagadorNombre,
+    pagadorDocumento: cobro.pagadorDocumento,
+    descripcion: cobro.descripcion,
+    referenciaExterna: cobro.referenciaExterna,
+    ignoradoEn: new Date(),
+    motivo: porque,
+  });
+}
+
+/** Deshace `marcarCobroNoVenta`: el cobro vuelve a quedar sin venta. */
+export async function volverACobroSinVenta(mpId: string): Promise<boolean> {
+  const db = await getDb();
+  const filas = await db
+    .update(cobrosMp)
+    .set({ ignoradoEn: null, motivo: null })
+    .where(and(eq(cobrosMp.mpId, mpId), isNull(cobrosMp.ventaId)))
+    .returning({ id: cobrosMp.id });
+  return filas.length > 0;
 }
 
 /**
@@ -399,16 +453,19 @@ export async function asociarCobroConVenta(
   if (!venta || venta.anuladoEn) throw new Error("Esa venta no existe o está anulada");
 
   const db = await getDb();
-  const [ya] = await db
-    .select({ mpId: cobrosMp.mpId, ventaId: cobrosMp.ventaId })
+  const previas = await db
+    .select({ id: cobrosMp.id, mpId: cobrosMp.mpId, ventaId: cobrosMp.ventaId, ignoradoEn: cobrosMp.ignoradoEn })
     .from(cobrosMp)
-    .where(or(eq(cobrosMp.mpId, mpId), eq(cobrosMp.ventaId, ventaId)))
-    .limit(1);
-  if (ya) {
-    throw new Error(
-      ya.mpId === mpId ? "Ese cobro ya tiene su venta" : "Esa venta ya tiene su cobro",
-    );
+    .where(or(eq(cobrosMp.mpId, mpId), eq(cobrosMp.ventaId, ventaId)));
+  for (const ya of previas) {
+    if (ya.ventaId === ventaId) throw new Error("Esa venta ya tiene su cobro");
+    if (ya.ventaId) throw new Error("Ese cobro ya tiene su venta");
+    if (ya.ignoradoEn) throw new Error("Ese cobro está marcado «no era venta»: deshacelo primero");
   }
+  // Una fila del cobro sin venta ni marca (se marcó «no era venta» y se
+  // deshizo) no guarda nada que no esté en Mercado Pago: se reemplaza.
+  const sueltas = previas.filter((p) => !p.ventaId && !p.ignoradoEn).map((p) => p.id);
+  if (sueltas.length) await db.delete(cobrosMp).where(inArray(cobrosMp.id, sueltas));
 
   if (venta.pendienteEn) {
     if (venta.montoCentavos !== cobro.montoCentavos) {

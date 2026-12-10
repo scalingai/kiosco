@@ -246,6 +246,13 @@
       "when": 1796828205994,
       "tag": "0034_factura-arca",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796933446743,
+      "tag": "0035_pases-de-caja",
+      "breakpoints": true
     }
   ]
 }
