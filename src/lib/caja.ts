@@ -52,7 +52,7 @@ import {
   type VentaAGuardar,
 } from "@/lib/negocio";
 import { normalizarNombre } from "@/lib/nombres";
-import { buscarOCrearProductoCon } from "@/lib/stock";
+import { buscarOCrearProductoCon, costosPorTanda } from "@/lib/stock";
 
 /** Mismo motivo que en consultas.ts: un id que no es UUID es "no existe", no un 500. */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -123,8 +123,24 @@ export async function listarProveedores() {
 export async function registrarVenta(entrada: VentaAGuardar) {
   const db = await getDb();
 
+  /*
+   * El costo que se congela es el de la TANDA de donde sale lo vendido
+   * (`src/lib/tandas.ts`), no el de la última compra que manda el mostrador:
+   * si quedaban latas de la compra vieja, se venden a ese costo. Se lee antes
+   * de abrir la transacción, con el stock que todavía no descuenta esta venta.
+   * Donde la cuenta no sabe (nunca se contó ni se compró), queda el del
+   * mostrador.
+   */
+  const pedidos = (entrada.items ?? []).filter((i) => i.cantidad > 0);
+  const porTanda = await costosPorTanda(
+    pedidos.map((i) => ({ productoId: i.productoId, cantidad: Math.max(1, Math.round(i.cantidad)) })),
+  );
+
   return db.transaction(async (tx) => {
-    const carrito = (entrada.items ?? []).filter((i) => i.cantidad > 0);
+    const carrito = pedidos.map((i, n) => ({
+      ...i,
+      costoUnitarioCentavos: porTanda[n] ?? i.costoUnitarioCentavos,
+    }));
 
     /*
      * El total lo declara quien lo teclea; si no, lo dice el carrito. La

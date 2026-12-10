@@ -371,6 +371,18 @@ costo_unitario_centavos` guarda lo que costaba esa unidad CUANDO se vendió. No
 reconstruyas el costo desde las compras ni leas el del producto: eso reescribe
 la historia cada vez que cambia un precio.
 
+**Y ese costo es el de la TANDA, no el de la última compra** (2026-12-10,
+pedido de Agus: «sino no sabemos cuánto ganamos realmente»). Primero entra,
+primero sale: si quedaban 10 latas a $1.000 y llegan 24 a $1.279, las 10
+viejas se venden a $1.000 de costo. Lo calcula el servidor al guardar la venta
+(`costosPorTanda()` en `stock.ts`, la cuenta pura en `src/lib/tandas.ts`): las
+que ya se fueron son las más viejas, `total de las tandas − hay`. Con conteo, lo
+contado son las unidades más nuevas de las compras anteriores (y lo que no
+alcanza a cubrir ninguna compra va al costo a mano). Stock negativo = lo que
+sobra va al costo de la última tanda. Donde no se sabe (ni contado ni
+comprado), queda el costo que manda el mostrador. El costo que se MUESTRA en
+Stock sigue siendo el de la última compra: es lo que sale reponer.
+
 Y lo que no se sabe se dice. Una venta cargada como total suelto no tiene ítems,
 así que no tiene costo: no suma como 100% de ganancia **ni como cero**. Finanzas
 muestra sobre qué porcentaje de las ventas está calculada. Es la misma regla que

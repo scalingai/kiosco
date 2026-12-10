@@ -33,6 +33,7 @@ import {
   type Unidad,
 } from "@/lib/negocio";
 import { normalizarNombre } from "@/lib/nombres";
+import { armarTandas, costoDeLaSalida, type Tanda } from "@/lib/tandas";
 import { codigoPropio, codigoValido, normalizarCodigo, PREFIJO_PROPIO } from "@/lib/codigos";
 
 // Se re-exporta para no romper lo que ya la importaba de acá. La definición
@@ -1161,6 +1162,109 @@ export async function leerExistencias(): Promise<{
       vinculos,
     }),
   };
+}
+
+/**
+ * El costo por TANDA de lo que se está por vender (`src/lib/tandas.ts`): las
+ * unidades que salen son las más viejas que quedan, a lo que costaron ESAS.
+ *
+ * Recibe los renglones del carrito en orden y devuelve un costo por renglón
+ * (o null: «no se sabe», y la venta se queda con el costo que mandó el
+ * mostrador). Dos renglones del mismo producto —la promo partida— se cuentan
+ * en fila: el segundo sale después del primero.
+ *
+ * Se lee ANTES de guardar la venta: `hay` todavía no la descuenta.
+ */
+export async function costosPorTanda(
+  renglones: { productoId: string | null; cantidad: number }[],
+): Promise<(number | null)[]> {
+  const conProducto = renglones.filter(
+    (r): r is { productoId: string; cantidad: number } =>
+      !!r.productoId && UUID.test(r.productoId) && r.cantidad > 0,
+  );
+  if (!conProducto.length) return renglones.map(() => null);
+
+  const { porRaiz, vinculos } = await leerExistencias();
+  const raices = new Map<string, { id: string; divisor: number } | null>();
+  for (const r of conProducto) raices.set(r.productoId, raizDeExistencias(r.productoId, vinculos));
+  const ids = [...new Set([...raices.values()].filter((x) => x != null).map((x) => x!.id))];
+  if (!ids.length) return renglones.map(() => null);
+
+  const db = await getDb();
+  const [filasCompras, conteos, manuales] = await Promise.all([
+    db
+      .select({
+        productoId: comprasItems.productoId,
+        cantidad: comprasItems.cantidad,
+        unidadesPorBulto: comprasItems.unidadesPorBulto,
+        unidad: comprasItems.unidad,
+        importeCentavos: comprasItems.importeCentavos,
+        descuentoCentavos: comprasItems.descuentoCentavos,
+        fecha: compras.fecha,
+        creadoEn: compras.creadoEn,
+        enBlanco: compras.enBlanco,
+      })
+      .from(comprasItems)
+      .innerJoin(compras, eq(compras.id, comprasItems.compraId))
+      .where(and(isNull(compras.anuladoEn), inArray(comprasItems.productoId, ids)))
+      .orderBy(asc(compras.fecha), asc(compras.creadoEn)),
+    db
+      .select({ productoId: stockAjustes.productoId, cantidad: stockAjustes.cantidad, en: stockAjustes.en })
+      .from(stockAjustes)
+      .where(
+        and(
+          eq(stockAjustes.tipo, "conteo"),
+          isNull(stockAjustes.anuladoEn),
+          inArray(stockAjustes.productoId, ids),
+        ),
+      ),
+    db
+      .select({ id: productos.id, centavos: productos.costoManualCentavos })
+      .from(productos)
+      .where(inArray(productos.id, ids)),
+  ]);
+
+  const tandas = new Map<string, Tanda[]>();
+  const hay = new Map<string, number>();
+  for (const id of ids) {
+    const existencia = porRaiz.get(id);
+    if (existencia?.hay == null) continue;
+    let conteo: { cantidad: number; en: Date } | null = null;
+    for (const c of conteos) {
+      if (c.productoId === id && (!conteo || c.en.getTime() > conteo.en.getTime())) conteo = c;
+    }
+    const lista = armarTandas({
+      conteo,
+      compras: filasCompras
+        .filter((f) => f.productoId === id)
+        .map((f) => {
+          const referencia = f.unidad === "un" ? costoDeReferencia(f) : null;
+          return {
+            unidades: unidadesDelRenglon(f),
+            costo: referencia ? costoConIva(referencia.centavos, f.enBlanco) : null,
+            fecha: f.fecha,
+            creadoEn: f.creadoEn,
+          };
+        }),
+      costoManual: manuales.find((m) => m.id === id)?.centavos ?? null,
+    });
+    if (!lista.length) continue;
+    tandas.set(id, lista);
+    hay.set(id, existencia.hay);
+  }
+
+  return renglones.map((r) => {
+    if (!r.productoId || !(r.cantidad > 0)) return null;
+    const raiz = raices.get(r.productoId);
+    if (!raiz) return null;
+    const lista = tandas.get(raiz.id);
+    const quedan = hay.get(raiz.id);
+    if (!lista || quedan == null) return null;
+    const enRaiz = r.cantidad / raiz.divisor;
+    const costoRaiz = costoDeLaSalida(lista, quedan, enRaiz);
+    hay.set(raiz.id, quedan - enRaiz);
+    return costoRaiz == null ? null : Math.round(costoRaiz / raiz.divisor);
+  });
 }
 
 export type { TipoAjuste } from "@/lib/existencias";
