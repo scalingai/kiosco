@@ -5,7 +5,7 @@ import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
 import Aviso from "@/components/ui/Aviso";
 import { clasesDeBoton } from "@/components/ui/Boton";
-import { estadoArca, facturasEntre } from "@/lib/arca/facturacion";
+import { estadoArca, facturasEntre, topeMonotributo } from "@/lib/arca/facturacion";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
 import { contarDeudores } from "@/lib/ventas";
@@ -97,11 +97,13 @@ const columnas: Columna<Fila>[] = [
 export default async function Facturas({ searchParams }: PageProps<"/ventas/facturas">) {
   const params = await searchParams;
   const rango = resolverRango(leerPeriodo(uno(params.periodo)), leerFecha(uno(params.fecha)));
-  const [deben, arca, filas] = await Promise.all([
+  const [deben, arca, filas, tope] = await Promise.all([
     contarDeudores(),
     estadoArca(),
     facturasEntre(rango.desde, rango.hasta),
+    topeMonotributo(),
   ]);
+  const usoTope = tope.usoMilesimas === null ? null : `${Math.round(tope.usoMilesimas / 10)}%`;
 
   const emitidas = filas.filter((f) => f.estado === "emitida");
   const rechazadas = filas.filter((f) => f.estado === "rechazada").length;
@@ -135,11 +137,31 @@ export default async function Facturas({ searchParams }: PageProps<"/ventas/fact
         </Aviso>
       )}
 
+      {(tope.aviso === "cerca" || tope.aviso === "pasado") ? (
+        <Aviso tono={tope.aviso === "pasado" ? "error" : "atencion"}>
+          Con lo facturado, el año da {formatearCentavos(tope.anualizadoCentavos)}: {usoTope} del tope de la
+          categoría {tope.categoria} ({formatearCentavos(tope.topeAnualCentavos ?? 0)}).{" "}
+          {tope.aviso === "pasado" ? "Te pasás: hablalo con el contador." : "Conviene hablarlo con el contador."}
+        </Aviso>
+      ) : tope.ritmoMilesimas !== null && tope.ritmoMilesimas >= 800 ? (
+        <Aviso tono="atencion">
+          Al ritmo de los últimos 30 días, el año daría {formatearCentavos(tope.ritmoAnualCentavos)}:{" "}
+          {Math.round(tope.ritmoMilesimas / 10)}% del tope de la categoría {tope.categoria} (
+          {formatearCentavos(tope.topeAnualCentavos ?? 0)}). Conviene hablarlo con el contador antes de la
+          recategorización.
+        </Aviso>
+      ) : null}
+
       <Tira
         datos={[
           { etiqueta: "Facturas", valor: emitidas.length },
           { etiqueta: "Rechazadas", valor: rechazadas, tono: rechazadas ? "deuda" : "suave" },
           { etiqueta: "Esperando ARCA", valor: esperando, tono: "suave" },
+          {
+            etiqueta: `Tope cat. ${tope.categoria}`,
+            valor: usoTope ?? "—",
+            tono: tope.aviso === "pasado" ? "deuda" : tope.aviso === "cerca" ? "deuda" : "suave",
+          },
           {
             etiqueta: "Automática",
             valor: prendida ? "Prendida" : "Apagada",

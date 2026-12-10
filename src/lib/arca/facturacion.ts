@@ -5,6 +5,7 @@ import forge from "node-forge";
 import { getDb } from "@/db/client";
 import { arcaConfig, cobrosMp, facturas, type Factura } from "@/db/schema";
 import type { AmbienteArca } from "./endpoints";
+import { estadoDelTope, INICIO_ACTIVIDAD } from "@/lib/monotributo";
 import { ArcaYaAutenticadoError, pedirTicketDeAcceso } from "./wsaa";
 import {
   ArcaSinRespuestaError,
@@ -553,4 +554,69 @@ export async function facturasParaImprimir(filtro: { ids?: string[]; desde?: str
     .from(facturas)
     .where(and(...filtros))
     .orderBy(asc(facturas.puntoVenta), asc(facturas.numero));
+}
+
+/**
+ * Cuánto se facturó entre dos días (AAAA-MM-DD, inclusive; null = sin
+ * límite): las EMITIDAS suman; las rechazadas y las inciertas se cuentan
+ * aparte, porque no son plata facturada (todavía). Con el desglose por día.
+ * Sin QR ni filas: es para contestar «¿cuánto vamos?» sin traer todo.
+ */
+export async function totalFacturado(desde?: string | null, hasta?: string | null) {
+  const db = await getDb();
+  const filtros = [];
+  if (desde) filtros.push(gte(facturas.fecha, desde));
+  if (hasta) filtros.push(lte(facturas.fecha, hasta));
+  const filas = await db
+    .select({ fecha: facturas.fecha, estado: facturas.estado, importe: facturas.importeCentavos, numero: facturas.numero })
+    .from(facturas)
+    .where(filtros.length ? and(...filtros) : undefined);
+  const porDia = new Map<string, { cantidad: number; centavos: number }>();
+  let cantidad = 0, centavos = 0, primera: number | null = null, ultima: number | null = null;
+  const otras = { rechazadas: 0, inciertas: 0 };
+  for (const f of filas) {
+    if (f.estado !== "emitida") {
+      if (f.estado === "rechazada") otras.rechazadas++;
+      else otras.inciertas++;
+      continue;
+    }
+    cantidad++;
+    centavos += Number(f.importe);
+    if (f.numero !== null) {
+      primera = primera === null ? f.numero : Math.min(primera, f.numero);
+      ultima = ultima === null ? f.numero : Math.max(ultima, f.numero);
+    }
+    const d = porDia.get(f.fecha) ?? { cantidad: 0, centavos: 0 };
+    d.cantidad++;
+    d.centavos += Number(f.importe);
+    porDia.set(f.fecha, d);
+  }
+  return {
+    desde: desde ?? null,
+    hasta: hasta ?? null,
+    emitidas: { cantidad, centavos },
+    numeros: { primera, ultima },
+    ...otras,
+    porDia: [...porDia.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([dia, v]) => ({ dia, ...v })),
+  };
+}
+
+/**
+ * Cuánto del tope del monotributo se lleva usado, con lo FACTURADO del último
+ * año (o desde el inicio de actividad) llevado a un año.
+ */
+export async function topeMonotributo() {
+  const hoy = hoyArgentina();
+  const haceUnAno = new Date(Date.parse(`${hoy}T12:00:00Z`) - 364 * 86_400_000).toISOString().slice(0, 10);
+  const desde = haceUnAno > INICIO_ACTIVIDAD ? haceUnAno : INICIO_ACTIVIDAD;
+  const hace30 = new Date(Date.parse(`${hoy}T12:00:00Z`) - 29 * 86_400_000).toISOString().slice(0, 10);
+  const [total, ultimos30] = await Promise.all([totalFacturado(desde, hoy), totalFacturado(hace30, hoy)]);
+  const estado = estadoDelTope(total.emitidas.centavos, hoy);
+  // El ritmo de los últimos 30 días llevado a un año: lo que daría si sigue
+  // así. ARCA promedia desde el inicio; esto avisa antes.
+  const ritmoAnualCentavos = Math.round((ultimos30.emitidas.centavos / 30) * 365);
+  const ritmoMilesimas = estado.topeAnualCentavos
+    ? Math.round((ritmoAnualCentavos / estado.topeAnualCentavos) * 1000)
+    : null;
+  return { desde, hasta: hoy, ...estado, ritmoAnualCentavos, ritmoMilesimas };
 }
