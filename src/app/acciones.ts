@@ -10,6 +10,7 @@ import {
   modificarVenta as modificarVenta_,
   type RenglonModificado,
   type VentaModificada,
+  corregirCompra as corregirCompra_,
   marcarCompraImpaga,
   marcarCompraPagada,
   registrarCompra,
@@ -185,6 +186,30 @@ export async function pagarCompra(
 ): Promise<Resultado> {
   try {
     const fila = await marcarCompraPagada(id, fecha, medio, undefined, socioId);
+    if (!fila) return { ok: false, error: "Esa compra ya no está" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Corregir proveedor, fecha, comprobante, nota o «en blanco» de una compra sin
+ * anularla. El medio y quién pagó se corrigen con `pagarCompra`.
+ */
+export async function corregirCompra(
+  id: string,
+  cambios: {
+    nombreProveedor?: string;
+    fecha?: string;
+    comprobante?: string | null;
+    nota?: string | null;
+    enBlanco?: boolean;
+  },
+): Promise<Resultado> {
+  try {
+    const fila = await corregirCompra_(id, cambios);
     if (!fila) return { ok: false, error: "Esa compra ya no está" };
     revalidatePath("/", "layout");
     return { ok: true, datos: null };
