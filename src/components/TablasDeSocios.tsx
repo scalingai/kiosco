@@ -59,7 +59,7 @@ export function TablaAportes({
       titulo: "Medio",
       celda: (f) => (
         <span className="whitespace-nowrap text-tinta-suave">
-          {MEDIO_CORTO[f.medio]}
+          {f.medio ? MEDIO_CORTO[f.medio] : "—"}
         </span>
       ),
     },
@@ -135,7 +135,7 @@ export function TablaRetiros({
       titulo: "Medio",
       celda: (f) => (
         <span className="whitespace-nowrap text-tinta-suave">
-          {MEDIO_CORTO[f.medio]}
+          {f.medio ? MEDIO_CORTO[f.medio] : "—"}
         </span>
       ),
     },

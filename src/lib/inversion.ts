@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { gastos, socios } from "@/db/schema";
+import { compras, gastos, proveedores, socios } from "@/db/schema";
 import { normalizarNombre } from "@/lib/nombres";
 import {
   ETIQUETA_GASTO,
@@ -41,7 +41,8 @@ export type FilaAporte = {
   /** `null` cuando se cargó sin decir quién puso la plata */
   socio: string | null;
   concepto: string;
-  medio: MedioPago;
+  /** null en una compra que pagó un socio sin decir con qué */
+  medio: MedioPago | null;
   montoCentavos: number;
 };
 
@@ -146,9 +147,23 @@ export async function estadoDeLaInversion(): Promise<Inversion> {
       .orderBy(asc(gastos.fecha), asc(gastos.creadoEn)),
   ]);
 
+  // Una compra que pagó un socio de su bolsillo (`compras.socio_id`) es plata
+  // que ese socio puso en el negocio: cuenta como su aporte, igual que un
+  // gasto de inversión. No sale de la caja (finanzas.ts ya la excluye), así
+  // que si no se sumara acá no aparecería en ningún lado.
+  const todos: {
+    id: string;
+    socioId: string | null;
+    categoria: CategoriaGasto;
+    descripcion: string | null;
+    montoCentavos: number;
+    fecha: string;
+    medio: MedioPago | null;
+  }[] = [...renglones, ...(await comprasPagadasPorSocios())].sort((a, b) => a.fecha.localeCompare(b.fecha));
+
   const porSocio = new Map<string, RenglonAporte[]>();
   let sinSocioCentavos = 0;
-  for (const r of renglones) {
+  for (const r of todos) {
     if (!r.socioId) {
       sinSocioCentavos += r.montoCentavos;
       continue;
@@ -187,7 +202,7 @@ export async function estadoDeLaInversion(): Promise<Inversion> {
     detalle.reduce((t, s) => t + s.puestoCentavos, 0) + sinSocioCentavos;
 
   const nombreDe = new Map(lista.map((s) => [s.id, s.nombre]));
-  const aportes: FilaAporte[] = renglones
+  const aportes: FilaAporte[] = todos
     .map((r) => ({
       id: r.id,
       fecha: r.fecha,
@@ -220,9 +235,42 @@ export async function estadoDeLaInversion(): Promise<Inversion> {
  */
 export async function totalInvertido(): Promise<number> {
   const db = await getDb();
-  const [fila] = await db
-    .select({ total: sql<string>`coalesce(sum(monto_centavos), 0)` })
-    .from(gastos)
-    .where(and(eq(gastos.categoria, "inversion"), isNull(gastos.anuladoEn)));
-  return Number(fila?.total ?? 0);
+  const [[fila], [deCompras]] = await Promise.all([
+    db
+      .select({ total: sql<string>`coalesce(sum(monto_centavos), 0)` })
+      .from(gastos)
+      .where(and(eq(gastos.categoria, "inversion"), isNull(gastos.anuladoEn))),
+    db
+      .select({ total: sql<string>`coalesce(sum(${compras.montoCentavos}), 0)` })
+      .from(compras)
+      .where(and(isNotNull(compras.socioId), isNotNull(compras.pagadoEn), isNull(compras.anuladoEn))),
+  ]);
+  return Number(fila?.total ?? 0) + Number(deCompras?.total ?? 0);
+}
+
+/** Las compras que pagó un socio, como renglones de aporte. */
+async function comprasPagadasPorSocios() {
+  const db = await getDb();
+  const filas = await db
+    .select({
+      id: compras.id,
+      socioId: compras.socioId,
+      proveedor: proveedores.nombre,
+      montoCentavos: compras.montoCentavos,
+      fecha: compras.pagadoEn,
+      comprobante: compras.comprobante,
+      medio: compras.medio,
+    })
+    .from(compras)
+    .innerJoin(proveedores, eq(proveedores.id, compras.proveedorId))
+    .where(and(isNotNull(compras.socioId), isNotNull(compras.pagadoEn), isNull(compras.anuladoEn)));
+  return filas.map((c) => ({
+    id: c.id,
+    socioId: c.socioId,
+    categoria: "inversion" as CategoriaGasto,
+    descripcion: `Compra a ${c.proveedor}${c.comprobante ? ` (${c.comprobante})` : ""}`,
+    montoCentavos: c.montoCentavos,
+    fecha: c.fecha as string,
+    medio: c.medio as MedioPago | null,
+  }));
 }
