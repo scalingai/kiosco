@@ -492,6 +492,46 @@ export async function marcarCompraPagada(
   });
 }
 
+/**
+ * Lo que se cargó mal de una compra y no toca la plata ni la mercadería: de
+ * quién es, de qué día, el papel, la nota y si fue en blanco. Antes había que
+ * anularla y cargarla de nuevo, y la anulada quedaba en el historial como un
+ * error. El pago se corrige con `marcarCompraPagada`; los renglones, anulando.
+ *
+ * Ojo con `enBlanco`: cambia el costo con IVA de todos sus renglones.
+ */
+export async function corregirCompra(
+  id: string,
+  cambios: {
+    nombreProveedor?: string;
+    fecha?: string;
+    comprobante?: string | null;
+    nota?: string | null;
+    enBlanco?: boolean;
+  },
+) {
+  if (!UUID.test(id)) return null;
+  const db = await getDb();
+  return db.transaction(async (tx) => {
+    const valores: Partial<typeof compras.$inferInsert> = {};
+    if (cambios.nombreProveedor !== undefined) {
+      const proveedor = await buscarOCrearProveedorCon(tx, cambios.nombreProveedor);
+      valores.proveedorId = proveedor.id;
+    }
+    if (cambios.fecha !== undefined) valores.fecha = validarFecha(cambios.fecha);
+    if (cambios.comprobante !== undefined) valores.comprobante = cambios.comprobante?.trim() || null;
+    if (cambios.nota !== undefined) valores.nota = cambios.nota?.trim() || null;
+    if (cambios.enBlanco !== undefined) valores.enBlanco = cambios.enBlanco === true;
+    if (Object.keys(valores).length === 0) throw new Error("No hay nada que corregir");
+    const [fila] = await tx
+      .update(compras)
+      .set(valores)
+      .where(and(eq(compras.id, id), isNull(compras.anuladoEn)))
+      .returning();
+    return fila ?? null;
+  });
+}
+
 /** Por si se marcó pagada por error: vuelve a quedar a cuenta del proveedor. */
 export async function marcarCompraImpaga(id: string) {
   if (!UUID.test(id)) return null;
