@@ -367,3 +367,41 @@ export async function vendidoParaReponer(rango: Rango) {
     }))
     .sort((a, b) => b.vendidas - a.vendidas);
 }
+
+/**
+ * Cuándo se vende: la plata y la cantidad de ventas por hora del día y por
+ * día de la semana (hora argentina), en el rango. Para decidir turnos y cuándo
+ * reponer con datos. Cuenta ventas cobradas (no anuladas ni esperando cobro);
+ * `dias` dice cuántos días de cada uno entran en el rango, para promediar.
+ */
+export async function ventasPorHora(rango: Rango) {
+  const db = await getDb();
+  const filas = await db
+    .select({
+      hora: sql<number>`extract(hour from ${ventas.creadoEn} at time zone 'America/Argentina/Buenos_Aires')::int`,
+      // 0 = domingo … 6 = sábado
+      dia: sql<number>`extract(dow from ${ventas.creadoEn} at time zone 'America/Argentina/Buenos_Aires')::int`,
+      cantidad: sql<string>`count(*)`,
+      centavos: sql<string>`coalesce(sum(${ventas.montoCentavos}), 0)`,
+    })
+    .from(ventas)
+    .where(and(condicionVentas(rango), isNull(ventas.anuladoEn), isNull(ventas.pendienteEn)))
+    .groupBy(sql`1`, sql`2`);
+
+  const NOMBRES = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  const porHora = Array.from({ length: 24 }, (_, hora) => ({ hora, ventas: 0, centavos: 0 }));
+  const porDia = NOMBRES.map((nombre, dia) => ({ dia, nombre, ventas: 0, centavos: 0, dias: 0 }));
+  for (const f of filas) {
+    const n = Number(f.cantidad), c = Number(f.centavos);
+    porHora[f.hora].ventas += n;
+    porHora[f.hora].centavos += c;
+    porDia[f.dia].ventas += n;
+    porDia[f.dia].centavos += c;
+  }
+  if (rango.desde && rango.hasta) {
+    for (let t = Date.parse(`${rango.desde}T12:00:00Z`); t <= Date.parse(`${rango.hasta}T12:00:00Z`); t += 86_400_000) {
+      porDia[new Date(t).getUTCDay()].dias++;
+    }
+  }
+  return { desde: rango.desde, hasta: rango.hasta, porHora: porHora.filter((h) => h.ventas > 0), porDia };
+}

@@ -122,6 +122,7 @@ const LECTURAS: Record<string, Funcion> = {
   "ventas.resumenDeVentas": ventas.resumenDeVentas,
   "ventas.listarVentas": ventas.listarVentas,
   "ventas.vendidoParaReponer": ventas.vendidoParaReponer,
+  "ventas.ventasPorHora": ventas.ventasPorHora,
   "ventas.resumenDeMovimientos": ventas.resumenDeMovimientos,
   "ventas.listarMovimientos": ventas.listarMovimientos,
   "ventas.contarDeudores": ventas.contarDeudores,
