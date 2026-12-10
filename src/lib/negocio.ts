@@ -218,6 +218,11 @@ export type CompraAGuardar = {
    * mentir. Vacío o ausente significa que se pagó todo con `medio`.
    */
   pagos?: RepartoPorMedio[];
+  /**
+   * El socio que la pagó de su bolsillo, si no fue la caja. Va con `pagadoEn`.
+   * No sale de la caja y suma como aporte de ese socio en Inversión.
+   */
+  socioId?: string | null;
   comprobante?: string | null;
   nota?: string | null;
   /** lo que descontaron de TODA la factura, y por qué */

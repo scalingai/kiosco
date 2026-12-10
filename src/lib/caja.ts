@@ -303,6 +303,7 @@ export async function registrarGasto(entrada: GastoAGuardar) {
  * cargada es un número que después nadie puede explicar.
  */
 export async function registrarCompra(entrada: CompraAGuardar) {
+  if (entrada.socioId && !UUID.test(entrada.socioId)) throw new Error("Ese socio no existe");
   const db = await getDb();
 
   return db.transaction(async (tx) => {
@@ -358,6 +359,9 @@ export async function registrarCompra(entrada: CompraAGuardar) {
         descuentoCentavos: descuentoPedido || null,
         descuentoNota: entrada.descuentoNota?.trim() || null,
         enBlanco: entrada.enBlanco,
+        // La pagó un socio de su bolsillo: es mercadería del negocio, pero
+        // no salió de ninguna caja (cuenta como su aporte en Inversión).
+        socioId: entrada.pagadoEn && entrada.socioId ? entrada.socioId : null,
       })
       .returning();
 
@@ -366,7 +370,7 @@ export async function registrarCompra(entrada: CompraAGuardar) {
      * (el declarado o la suma de renglones), no contra lo que diga el
      * formulario: si no dan lo mismo, la caja del día deja de cerrar.
      */
-    if (entrada.pagadoEn && entrada.pagos?.length) {
+    if (entrada.pagadoEn && entrada.pagos?.length && !entrada.socioId) {
       const reparto = repartirPago(entrada.pagos, montoCentavos);
       if (reparto) {
         await tx.insert(comprasPagos).values(
