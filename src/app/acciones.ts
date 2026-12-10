@@ -28,6 +28,7 @@ import {
   actualizarProducto,
   archivarProducto,
   archivarProductos,
+  buscarPorCodigo,
   crearProducto,
   darDeAltaProducto,
   desarchivarProductos,
@@ -446,13 +447,26 @@ export async function proponerCodigoPropio(): Promise<Resultado<{ codigo: string
  */
 export async function identificarCodigo(
   codigo: string,
-): Promise<Resultado<{ candidato: CandidatoEan | null; parecidos: Parecido[] }>> {
+): Promise<
+  Resultado<{
+    candidato: CandidatoEan | null;
+    parecidos: Parecido[];
+    /**
+     * Los productos que YA tienen este código, archivados incluidos. Si hay
+     * uno activo, no hay nada que dar de alta: es ése. Si es un archivado, el
+     * alta va a chocar contra el índice único: hay que sacárselo primero (o
+     * desarchivarlo, si es el mismo producto).
+     */
+    yaLoTiene: { id: string; nombre: string; archivado: boolean }[];
+  }>
+> {
   try {
-    const candidato = await identificarEan(codigo);
+    const [candidato, duenos] = await Promise.all([identificarEan(codigo), buscarPorCodigo(codigo)]);
     // Lo que el catálogo YA tiene y podría ser esto mismo sin el código
     // cargado. Sin este paso, el alta duplicaría el producto.
     const parecidos = candidato ? await buscarParecidos(candidato) : [];
-    return { ok: true, datos: { candidato, parecidos } };
+    const yaLoTiene = duenos.map((d) => ({ id: d.id, nombre: d.nombre, archivado: d.archivadoEn !== null }));
+    return { ok: true, datos: { candidato, parecidos, yaLoTiene } };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
@@ -470,6 +484,17 @@ export async function altaPorCodigo(
   candidato: CandidatoEan,
 ): Promise<Resultado<{ id: string }>> {
   try {
+    // Un código lo tiene un solo producto. Si ya es de otro (casi siempre uno
+    // viejo archivado), decirlo con nombre en vez de chocar contra el índice.
+    const [dueno] = await buscarPorCodigo(candidato.codigo);
+    if (dueno) {
+      return {
+        ok: false,
+        error: dueno.archivadoEn
+          ? `Ese código lo tiene «${dueno.nombre}», que está archivado. Desarchivalo si es el mismo, o sacale el código.`
+          : `Ese código ya es de «${dueno.nombre}».`,
+      };
+    }
     const producto = await crearProducto(candidato.nombre);
     await actualizarProducto(producto.id, {
       marca: candidato.marca,
