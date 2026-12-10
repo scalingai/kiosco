@@ -73,7 +73,10 @@ export function fechaArgentina(momento: Date): string {
  * día, decide cuándo se cargó: lo normal es contar a la mañana y cargar la
  * factura cuando llega el camión.
  */
-export function entroDespues(entrada: Entrada, conteo: Conteo): boolean {
+export function entroDespues(
+  entrada: Pick<Entrada, "fecha" | "creadoEn">,
+  conteo: Pick<Conteo, "en">,
+): boolean {
   const dia = fechaArgentina(conteo.en);
   if (entrada.fecha !== dia) return entrada.fecha > dia;
   return entrada.creadoEn.getTime() > conteo.en.getTime();
