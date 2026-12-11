@@ -88,10 +88,35 @@ export async function transcribir(
  * una y otra vez. Junta las repeticiones seguidas en una sola y, si el tramo es
  * casi todo eso, lo da por vacío. Devuelve también si hubo que limpiar.
  */
+// Frases que whisper inventa en el silencio (vienen de subtítulos de YouTube) o
+// que copia de la pista del prompt. Si una parte es sólo eso, se descarta.
+const FANTASMAS = [
+  "suscribete",
+  "suscríbete",
+  "gracias por ver",
+  "gracias por ver el video",
+  "subtitulos realizados por la comunidad de amara.org",
+  "castellano rioplatense",
+  "con castellano rioplatense",
+  "charla en un kiosco de argentina",
+];
+const normalizarFrase = (t: string) =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9. ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const FANTASMAS_N = new Set(FANTASMAS.map(normalizarFrase));
+const esFantasma = (t: string) => FANTASMAS_N.has(normalizarFrase(t).replace(/\.+$/, ""));
+
 export function limpiarAlucinaciones(
   texto: string,
   segmentos: { texto: string }[] = [],
 ): { texto: string; alucinado: boolean } {
+  const fantasmas = texto.split(/[,.;!?¿¡\n]+/).map((p) => p.trim()).filter(Boolean);
+  if (fantasmas.length > 0 && fantasmas.every(esFantasma)) return { texto: "", alucinado: true };
   // Si whisper cortó en segmentos, esos son las «partes»: la repetición a veces
   // viene sin comas («No lo cierre No lo cierre…»).
   const deSegmentos = segmentos.map((s) => s.texto.replace(/[,.;!?¿¡]+/g, "").trim()).filter(Boolean);
