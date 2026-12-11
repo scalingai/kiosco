@@ -1584,3 +1584,16 @@ export async function catalogoCompacto(): Promise<string[]> {
   const productos = await listarParaVender();
   return productos.map((p) => `${p.nombre} | ${p.marca ?? "-"} | ${p.vendidas}`);
 }
+
+/**
+ * Los códigos de barras del catálogo activo, una línea por producto:
+ * «código | nombre» (o «— | nombre» si no tiene). Los fraccionados no van: se
+ * escanea el origen. Para el asistente, que revisa qué falta escanear y
+ * coteja los códigos cargados contra los catálogos de los súper.
+ */
+export async function codigosCompacto(): Promise<string[]> {
+  const productos = await listarParaVender();
+  return productos
+    .filter((p) => !p.fraccionDeId)
+    .map((p) => `${p.codigoBarras ?? "—"} | ${p.nombre}`);
+}
