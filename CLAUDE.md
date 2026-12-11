@@ -396,6 +396,21 @@ socios y nunca pasó por el mostrador; contarla hundiría el mes de apertura.
 divide en partes iguales es el RETIRO, no la ganancia.** No hace falta tabla
 nueva: un retiro es un `gasto` con `categoria = 'retiro'` y su `socio_id`.
 
+## Cámara
+
+La webcam del mostrador transmite (`/camara/transmisor`) y se mira desde la
+solapa Cámara de Inicio. **No toca la base**: el «en vivo» es el último cuadro
+JPEG en memoria del proceso (una sola réplica) y las grabaciones son tramos de
+un minuto en disco, `AAAA-MM-DD/HH-MM-SS.webm` en hora Argentina, dentro de
+`CAMARA_DIR` (`/data/camara`, un volumen; en dev `.data/camara`). El listado sale
+de leer las carpetas. Todas las rutas `/api/camara/*` van detrás del PIN: no las
+agregues a la lista de lo que pasa sin PIN del middleware.
+
+**Es la única excepción a «nada se borra»**: las grabaciones de más de 7 días se
+borran solas (`borrarGrabacionesViejas`, una vez por hora desde
+`instrumentation.ts`). Son video, no historia del negocio. Un tramo se sirve con
+`Range` porque Safari no reproduce un `<video>` sin eso.
+
 ## Cosas que ya mordieron
 
 - **PGlite no crea directorios anidados.** Hay que `mkdirSync(..., {recursive:true})`

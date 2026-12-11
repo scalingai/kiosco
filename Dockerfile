@@ -55,6 +55,9 @@ COPY --from=build --chown=osito:osito /app/.next/static ./.next/static
 # en la imagen. Se copia explícito y no se confía en el trace de Next.
 COPY --from=build --chown=osito:osito /app/drizzle ./drizzle
 
+# Volumen de las grabaciones de la cámara: hereda el dueño de acá.
+RUN mkdir -p /data/camara && chown osito:osito /data/camara
+
 USER osito
 EXPOSE 3000
 

@@ -14,7 +14,9 @@ const nextConfig: NextConfig = {
   // Las fotos que se le mandan al asistente (facturas, tickets) viajan por una
   // acción de servidor: el límite de 1 MB de Next no alcanza ni para una.
   // Igual el chat las achica en el celular antes de mandarlas.
-  experimental: { serverActions: { bodySizeLimit: "12mb" } },
+  // Los tramos de la cámara (hasta 25 MB) pasan por el middleware del PIN, que
+  // bufferea el cuerpo y lo corta a los 10 MB si no se sube este tope.
+  experimental: { serverActions: { bodySizeLimit: "12mb" }, proxyClientMaxBodySize: "30mb" },
 };
 
 export default nextConfig;
