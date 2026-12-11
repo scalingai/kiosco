@@ -13,6 +13,8 @@ import {
   corregirCompra as corregirCompra_,
   marcarCompraImpaga,
   marcarCompraPagada,
+  registrarPase,
+  anularPase,
   registrarCompra,
   registrarGasto,
   registrarVenta,
@@ -1123,6 +1125,70 @@ export async function ajustarElAsistente(
 }
 
 /** Un cobro de Mercado Pago que no se anotó pasa a ser una venta suelta. */
+/**
+ * «Ese cobro de Mercado Pago no era una venta» (plata de un socio, un
+ * reintegro…). Queda anotado con el motivo: la conciliación no lo pregunta más
+ * y no se factura. Se deshace con `deshacerNoVenta`.
+ */
+export async function marcarCobroNoVenta(mpId: string, motivo: string): Promise<Resultado> {
+  try {
+    const { marcarCobroNoVenta: marcar } = await import("@/lib/cobros");
+    await marcar(mpId, motivo);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function deshacerNoVenta(mpId: string): Promise<Resultado> {
+  try {
+    const { volverACobroSinVenta } = await import("@/lib/cobros");
+    if (!(await volverACobroSinVenta(mpId))) return { ok: false, error: "Ese cobro no estaba marcado" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Plata que pasó de una caja a otra: del cajón a Mercado Pago, al banco, etc.
+ * No es venta ni gasto: mueve el reparto por medio del día, no el total. Si se
+ * dice el `mpId` del cobro que la reflejó, ese cobro queda «no era venta».
+ */
+export async function pasarEntreCajas(entrada: {
+  fecha: string;
+  de: MedioPago;
+  a: MedioPago;
+  montoCentavos: number;
+  nota?: string | null;
+  mpId?: string | null;
+}): Promise<Resultado<{ id: string }>> {
+  try {
+    if (entrada.mpId) {
+      const { traerCobroAprobado } = await import("@/lib/cobros");
+      const { cobro } = await traerCobroAprobado(entrada.mpId);
+      if (cobro.montoCentavos !== entrada.montoCentavos) {
+        return { ok: false, error: "El monto no es el del cobro de Mercado Pago" };
+      }
+    }
+    const fila = await registrarPase(entrada);
+    if (entrada.mpId) {
+      const { marcarCobroNoVenta: marcar } = await import("@/lib/cobros");
+      await marcar(entrada.mpId, `Pase de caja${entrada.nota ? `: ${entrada.nota}` : ""}`);
+    }
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { id: fila.id } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+export async function anularPaseDeCaja(id: string): Promise<Resultado> {
+  return anularDelNegocio(anularPase, id);
+}
+
 export async function cargarVentaDesdeCobro(
   mpId: string,
 ): Promise<Resultado<{ id: string }>> {

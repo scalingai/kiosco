@@ -630,6 +630,38 @@ export const gastos = pgTable(
 );
 
 /**
+ * Plata que pasó de una caja a otra sin ser venta ni gasto: sacar $5.000 del
+ * cajón y transferirlos a Mercado Pago, depositar en el banco, retirar de
+ * Mercado Pago en efectivo. El negocio no ganó ni perdió nada, pero sin
+ * anotarlo al contar el cajón faltan $5.000 y sobran en Mercado Pago.
+ *
+ * Por eso suma en el balance POR MEDIO (sale de una, entra en la otra) y NO en
+ * el total del día. Si vino de un cobro de Mercado Pago (la transferencia que
+ * uno mismo se hizo), `cobro_mp_id` lo dice y ese cobro queda marcado como
+ * «no es venta» para que la conciliación no lo pregunte.
+ */
+export const pasesDeCaja = pgTable(
+  "pases_de_caja",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    fecha: date("fecha").notNull(),
+    de: medioPago("de").notNull(),
+    a: medioPago("a").notNull(),
+    montoCentavos: bigint("monto_centavos", { mode: "number" }).notNull(),
+    nota: text("nota"),
+    /** el id de Mercado Pago del cobro que lo reflejó, si hubo */
+    mpId: text("mp_id"),
+    anuladoEn: timestamp("anulado_en", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("pases_de_caja_fecha_idx").on(t.fecha),
+    check("pases_de_caja_medios", sql`${t.de} <> ${t.a}`),
+    check("pases_de_caja_monto", sql`${t.montoCentavos} > 0`),
+  ],
+);
+
+/**
  * Lo que se vendió. Hoy es un renglón por carga —el total del turno o del día—
  * y no uno por ticket. Que sea un libro mayor y no una fila por fecha es lo que
  * permite anotar mañana y tarde por separado, corregir anulando en vez de

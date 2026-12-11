@@ -1,6 +1,6 @@
 import "server-only";
 
-import { inArray, isNotNull } from "drizzle-orm";
+import { and, inArray, isNotNull } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { cobrosMp, sucursales } from "@/db/schema";
 import {
@@ -22,6 +22,12 @@ export type ConciliacionDia = Conciliacion<VentaCruzada> & {
    * efectivo. Es una sospecha para que la mire una persona, no se corrige sola.
    */
   posibles: Map<string, FilaVenta>;
+  /**
+   * Cobros marcados «no es venta» (un pase de caja, plata de un socio, un
+   * reintegro): entraron a la cuenta pero no se cruzan con ventas, no se
+   * preguntan y no se facturan.
+   */
+  noSonVenta: (CobroLeido & { motivo: string | null })[];
   entroCentavos: number;
   cargadoCentavos: number;
   /** sucursales que no se pudieron leer, con el motivo */
@@ -60,7 +66,21 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
       }
     }),
   );
-  const cobros = [...porId.values()];
+  const leidos = [...porId.values()];
+  // Los que alguien ya dijo que no son venta quedan afuera del cruce: si no,
+  // un pase de $5.000 se pegaría a la primera venta de $5.000 que aparezca.
+  const ignorados = new Map<string, string | null>();
+  if (leidos.length) {
+    const filas = await db
+      .select({ mpId: cobrosMp.mpId, motivo: cobrosMp.motivo })
+      .from(cobrosMp)
+      .where(and(inArray(cobrosMp.mpId, leidos.map((c) => c.mpId)), isNotNull(cobrosMp.ignoradoEn)));
+    for (const f of filas) ignorados.set(f.mpId, f.motivo);
+  }
+  const cobros = leidos.filter((c) => !ignorados.has(c.mpId));
+  const noSonVenta = leidos
+    .filter((c) => ignorados.has(c.mpId))
+    .map((c) => ({ ...c, motivo: ignorados.get(c.mpId) ?? null }));
 
   const todas = await listarVentas(rango);
   const ventas: VentaCruzada[] = todas
@@ -111,7 +131,8 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
   return {
     ...resultado,
     posibles,
-    entroCentavos: cobros
+    noSonVenta,
+    entroCentavos: leidos
       .filter((c) => c.estado === "approved" && c.montoCentavos > 0)
       .reduce((t, c) => t + c.montoCentavos, 0),
     cargadoCentavos: ventas.reduce((t, v) => t + v.montoCentavos, 0),
@@ -174,6 +195,8 @@ export async function resumenConciliacion(fecha?: string) {
       posibleEnEfectivo: c.posibles.has(x.mpId) ? venta(c.posibles.get(x.mpId)!) : null,
     })),
     ventasSinCobro: c.ventasSinCobro.map(venta),
+    /** los marcados «no es venta», con el motivo: ya no se preguntan */
+    noSonVenta: c.noSonVenta.map((x) => ({ ...cobro(x), motivo: x.motivo })),
   };
 }
 
