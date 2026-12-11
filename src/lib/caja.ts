@@ -22,6 +22,7 @@ import {
   compras,
   comprasItems,
   comprasPagos,
+  consignacionMovimientos,
   gastos,
   movimientos,
   pasesDeCaja,
@@ -1055,10 +1056,23 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
   // Sólo las pagadas ESE día mueven plata. Las que llegaron y siguen impagas
   // aparecen en la lista pero no tocan el resultado.
   // La que pagó un socio de su bolsillo no salió de la caja.
-  const pagosProveedoresCentavos = sumar(
-    listaCompras.filter((c) => c.pagadoEn === fecha && !c.socioId),
-    (c) => c.montoCentavos,
-  );
+  // Lo que se le pagó a quien dejó mercadería en consignación ese día también
+  // salió de la caja (la deuda nace con la venta, la plata sale con el pago).
+  const pagosConsignacion = await db
+    .select({ montoCentavos: consignacionMovimientos.montoCentavos, medio: consignacionMovimientos.medio })
+    .from(consignacionMovimientos)
+    .where(
+      and(
+        eq(consignacionMovimientos.tipo, "pago"),
+        eq(consignacionMovimientos.fecha, fecha),
+        isNull(consignacionMovimientos.anuladoEn),
+      ),
+    );
+  const pagosProveedoresCentavos =
+    sumar(
+      listaCompras.filter((c) => c.pagadoEn === fecha && !c.socioId),
+      (c) => c.montoCentavos,
+    ) + sumar(pagosConsignacion, (p) => p.montoCentavos ?? 0);
 
   const entroCentavos = ventasCentavos + cobrosCentavos;
   const salioCentavos = gastosCentavos + pagosProveedoresCentavos;
@@ -1167,6 +1181,7 @@ export async function balanceDelDia(fecha: string): Promise<BalanceDia> {
     [
       ...operativos.map((g) => ({ medio: g.medio, monto: g.montoCentavos })),
       ...salidasDeCompras,
+      ...pagosConsignacion.map((p) => ({ medio: p.medio ?? ("efectivo" as MedioPago), monto: p.montoCentavos ?? 0 })),
       ...pases.map((p) => ({ medio: p.de, monto: p.montoCentavos })),
     ],
     (f) => f.medio,
@@ -1353,7 +1368,7 @@ export async function resumenDelMes(fecha: string): Promise<ResumenMes> {
   const enElMes = (columna: AnyPgColumn) =>
     and(gte(columna, desde), lte(columna, hasta));
 
-  const [[fVentas], [fGastos], [fPagos], [fCobros]] = await Promise.all([
+  const [[fVentas], [fGastos], [fPagos], [fCobros], [fConsignacion]] = await Promise.all([
     db
       .select({ total })
       .from(ventas)
@@ -1397,12 +1412,22 @@ export async function resumenDelMes(fecha: string): Promise<ResumenMes> {
           isNull(movimientos.anuladoEn),
         ),
       ),
+    db
+      .select({ total: sql<string>`coalesce(sum(${consignacionMovimientos.montoCentavos}), 0)` })
+      .from(consignacionMovimientos)
+      .where(
+        and(
+          enElMes(consignacionMovimientos.fecha),
+          eq(consignacionMovimientos.tipo, "pago"),
+          isNull(consignacionMovimientos.anuladoEn),
+        ),
+      ),
   ]);
 
   const ventasCentavos = Number(fVentas?.total ?? 0);
   const cobrosCentavos = Number(fCobros?.total ?? 0);
   const gastosCentavos = Number(fGastos?.total ?? 0);
-  const pagosProveedoresCentavos = Number(fPagos?.total ?? 0);
+  const pagosProveedoresCentavos = Number(fPagos?.total ?? 0) + Number(fConsignacion?.total ?? 0);
 
   return {
     desde,

@@ -7,6 +7,7 @@ import {
   categorias,
   compras,
   comprasItems,
+  consignacionMovimientos,
   marcas,
   productos,
   proveedores,
@@ -1108,7 +1109,7 @@ export async function leerExistencias(): Promise<{
   vinculos: Map<string, Vinculo>;
 }> {
   const db = await getDb();
-  const [conteos, entradas, salidas, ajustes, fraccionados] = await Promise.all([
+  const [conteos, entradas, salidas, ajustes, fraccionados, consignadas] = await Promise.all([
     db
       .select({ productoId: stockAjustes.productoId, cantidad: stockAjustes.cantidad, en: stockAjustes.en })
       .from(stockAjustes)
@@ -1141,6 +1142,18 @@ export async function leerExistencias(): Promise<{
       .select({ id: productos.id, origen: productos.fraccionDeId, rinde: productos.fraccionRinde })
       .from(productos)
       .where(isNotNull(productos.fraccionDeId)),
+    // Consignación: lo que dejaron suma como una compra y lo que se devolvió
+    // resta como un ajuste. Los pagos no mueven mercadería.
+    db
+      .select({
+        tipo: consignacionMovimientos.tipo,
+        productoId: consignacionMovimientos.productoId,
+        cantidad: consignacionMovimientos.cantidad,
+        fecha: consignacionMovimientos.fecha,
+        creadoEn: consignacionMovimientos.creadoEn,
+      })
+      .from(consignacionMovimientos)
+      .where(and(isNull(consignacionMovimientos.anuladoEn), isNotNull(consignacionMovimientos.productoId))),
   ]);
 
   const vinculos = new Map<string, Vinculo>(
@@ -1156,9 +1169,23 @@ export async function leerExistencias(): Promise<{
         unidades: unidadesDelRenglon(e),
         fecha: e.fecha,
         creadoEn: e.creadoEn,
-      })),
+      })).concat(
+        consignadas
+          .filter((c) => c.tipo === "entrega")
+          .map((c) => ({
+            productoId: c.productoId!,
+            unidades: c.cantidad ?? 0,
+            fecha: c.fecha,
+            creadoEn: c.creadoEn,
+          })),
+      ),
       salidas: salidas.map((s) => ({ productoId: s.productoId!, cantidad: s.cantidad, en: s.en })),
-      ajustes,
+      ajustes: [
+        ...ajustes,
+        ...consignadas
+          .filter((c) => c.tipo === "devolucion")
+          .map((c) => ({ productoId: c.productoId!, cantidad: -(c.cantidad ?? 0), en: c.creadoEn })),
+      ],
       vinculos,
     }),
   };
@@ -1191,7 +1218,7 @@ export async function costosPorTanda(
   if (!ids.length) return renglones.map(() => null);
 
   const db = await getDb();
-  const [filasCompras, conteos, manuales] = await Promise.all([
+  const [filasCompras, conteos, manuales, entregasConsignadas] = await Promise.all([
     db
       .select({
         productoId: comprasItems.productoId,
@@ -1222,6 +1249,23 @@ export async function costosPorTanda(
       .select({ id: productos.id, centavos: productos.costoManualCentavos })
       .from(productos)
       .where(inArray(productos.id, ids)),
+    // Una entrega en consignación es una tanda más, a lo que se le paga a quien la dejó.
+    db
+      .select({
+        productoId: consignacionMovimientos.productoId,
+        cantidad: consignacionMovimientos.cantidad,
+        costo: consignacionMovimientos.costoUnitarioCentavos,
+        fecha: consignacionMovimientos.fecha,
+        creadoEn: consignacionMovimientos.creadoEn,
+      })
+      .from(consignacionMovimientos)
+      .where(
+        and(
+          eq(consignacionMovimientos.tipo, "entrega"),
+          isNull(consignacionMovimientos.anuladoEn),
+          inArray(consignacionMovimientos.productoId, ids),
+        ),
+      ),
   ]);
 
   const tandas = new Map<string, Tanda[]>();
@@ -1235,17 +1279,22 @@ export async function costosPorTanda(
     }
     const lista = armarTandas({
       conteo,
-      compras: filasCompras
-        .filter((f) => f.productoId === id)
-        .map((f) => {
-          const referencia = f.unidad === "un" ? costoDeReferencia(f) : null;
-          return {
-            unidades: unidadesDelRenglon(f),
-            costo: referencia ? costoConIva(referencia.centavos, f.enBlanco) : null,
-            fecha: f.fecha,
-            creadoEn: f.creadoEn,
-          };
-        }),
+      compras: [
+        ...filasCompras
+          .filter((f) => f.productoId === id)
+          .map((f) => {
+            const referencia = f.unidad === "un" ? costoDeReferencia(f) : null;
+            return {
+              unidades: unidadesDelRenglon(f),
+              costo: referencia ? costoConIva(referencia.centavos, f.enBlanco) : null,
+              fecha: f.fecha,
+              creadoEn: f.creadoEn,
+            };
+          }),
+        ...entregasConsignadas
+          .filter((c) => c.productoId === id)
+          .map((c) => ({ unidades: c.cantidad ?? 0, costo: c.costo, fecha: c.fecha, creadoEn: c.creadoEn })),
+      ].sort((a, b) => (a.fecha === b.fecha ? a.creadoEn.getTime() - b.creadoEn.getTime() : a.fecha < b.fecha ? -1 : 1)),
       costoManual: manuales.find((m) => m.id === id)?.centavos ?? null,
     });
     if (!lista.length) continue;
