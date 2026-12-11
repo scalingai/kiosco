@@ -48,6 +48,12 @@ import {
   type TipoAjuste,
 } from "@/lib/stock";
 import { codigoValido, normalizarCodigo } from "@/lib/codigos";
+import {
+  anularMovimientoDeConsignacion,
+  registrarDevolucion,
+  registrarEntrega,
+  registrarPago,
+} from "@/lib/consignacion";
 import { archivarCombo as archivarCombo_, crearCombo as crearCombo_, type ComboACrear } from "@/lib/combos";
 import {
   buscarParecidos,
@@ -1367,4 +1373,66 @@ export async function apagarFacturacion(): Promise<Resultado<unknown>> {
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
+}
+
+/* ── Mercadería en consignación ──────────────────────────────────────────── */
+
+/**
+ * Alguien deja mercadería a consignación: no se paga nada ahora, se le debe
+ * `costoUnitarioCentavos` por cada unidad que se venda. Suma stock.
+ */
+export async function recibirConsignacion(entrada: {
+  proveedorId: string;
+  productoId: string;
+  cantidad: number;
+  costoUnitarioCentavos: number;
+  fecha?: string;
+  nota?: string | null;
+}): Promise<Resultado<{ id: string }>> {
+  try {
+    const fila = await registrarEntrega(entrada);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { id: fila.id } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Se le devuelve lo que no se vendió. Resta stock; no puede pasar de lo que queda. */
+export async function devolverConsignacion(entrada: {
+  proveedorId: string;
+  productoId: string;
+  cantidad: number;
+  fecha?: string;
+  nota?: string | null;
+}): Promise<Resultado<{ id: string }>> {
+  try {
+    const fila = await registrarDevolucion(entrada);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { id: fila.id } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Se le paga lo que se le debe: la plata sale de la caja (`medio`) ese día. */
+export async function pagarConsignacion(entrada: {
+  proveedorId: string;
+  montoCentavos: number;
+  medio: MedioPago;
+  fecha?: string;
+  nota?: string | null;
+}): Promise<Resultado<{ id: string }>> {
+  try {
+    const fila = await registrarPago(entrada);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { id: fila.id } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/** Anular una entrega, devolución o pago de consignación (la fila queda). */
+export async function anularMovimientoConsignacion(id: string): Promise<Resultado> {
+  return anularDelNegocio(anularMovimientoDeConsignacion, id);
 }

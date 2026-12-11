@@ -253,6 +253,13 @@
       "when": 1796933446743,
       "tag": "0035_pases-de-caja",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797000392337,
+      "tag": "0036_consignacion",
+      "breakpoints": true
     }
   ]
 }
