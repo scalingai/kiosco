@@ -129,9 +129,9 @@ export function limpiarAlucinaciones(
     const otro = limpiarAlucinaciones(sinPista, []);
     return { texto: otro.texto, alucinado: true };
   }
-  // Una palabra o frase corta en bucle («no, no, no…», «es lo que es lo que…»):
+  // Una palabra o frase corta en bucle («no, no, no…», «es lo que es lo que…», hasta ocho palabras):
   // se deja en tres. Si el bucle era casi todo el tramo, era ruido y queda vacío.
-  const RE_RAFAGA = /(?<![\p{L}\d])((?:[\p{L}\d]{1,12}[\s,.]+){0,3}?[\p{L}\d]{1,12})(?:[\s,.¿?¡!]+\1(?![\p{L}\d])){5,}[,.]?/giu;
+  const RE_RAFAGA = /(?<![\p{L}\d])((?:[\p{L}\d]{1,12}[\s,.]+){0,7}?[\p{L}\d]{1,12})(?:[\s,.¿?¡!]+\1(?![\p{L}\d])){5,}[,.]?/giu;
   let enBucle = 0;
   const recortado = texto.replace(RE_RAFAGA, (m: string, frase: string) => {
     enBucle += m.length;
