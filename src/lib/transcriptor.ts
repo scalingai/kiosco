@@ -130,16 +130,18 @@ export function limpiarAlucinaciones(
   if (RE_RAFAGA.test(texto)) {
     const recortado = texto.replace(RE_RAFAGA, (_m, palabra: string) => `${palabra}, ${palabra}, ${palabra}…`);
     const otro = limpiarAlucinaciones(recortado, []);
-    return { texto: otro.texto, alucinado: true };
+    // Si no quedó nada más que la ráfaga, era ruido: el tramo queda vacío.
+    const soloRafaga = /^([\p{L}\d]{1,12}), \1, \1…$/iu.test(otro.texto.trim());
+    return { texto: soloRafaga ? "" : otro.texto, alucinado: true };
   }
   const fantasmas = texto.split(/[,.;!?¿¡\n]+/).map((p) => p.trim()).filter(Boolean);
   if (fantasmas.length > 0 && fantasmas.every(esFantasma)) return { texto: "", alucinado: true };
   // Si whisper cortó en segmentos, esos son las «partes»: la repetición a veces
   // viene sin comas («No lo cierre No lo cierre…»).
   const deSegmentos = segmentos.map((s) => s.texto.replace(/[,.;!?¿¡]+/g, "").trim()).filter(Boolean);
-  const partes = (deSegmentos.length >= 3 ? deSegmentos : texto.split(/[,.;!?¿¡\n]+/))
-    .map((p) => p.trim())
-    .filter(Boolean);
+  // Se usa la división más fina: un segmento puede traer «¿Qué haces?» cuatro veces.
+  const porSignos = texto.split(/[,.;!?¿¡\n]+/).map((p) => p.trim()).filter(Boolean);
+  const partes = deSegmentos.length >= 3 && deSegmentos.length >= porSignos.length ? deSegmentos : porSignos;
   if (partes.length < 3) return { texto, alucinado: false };
   const cuenta = new Map<string, number>();
   for (const p of partes) cuenta.set(p.toLowerCase(), (cuenta.get(p.toLowerCase()) ?? 0) + 1);
