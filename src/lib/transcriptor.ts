@@ -115,6 +115,13 @@ export function limpiarAlucinaciones(
   texto: string,
   segmentos: { texto: string }[] = [],
 ): { texto: string; alucinado: boolean } {
+  // «no, no, no, no…» cuarenta veces dentro de un mismo segmento: se deja en tres.
+  const RE_RAFAGA = /\b([\p{L}\d]{1,12})([\s,.]+\1\b){5,}[,.]?/giu;
+  if (RE_RAFAGA.test(texto)) {
+    const recortado = texto.replace(RE_RAFAGA, (_m, palabra: string) => `${palabra}, ${palabra}, ${palabra}…`);
+    const otro = limpiarAlucinaciones(recortado, []);
+    return { texto: otro.texto, alucinado: true };
+  }
   const fantasmas = texto.split(/[,.;!?¿¡\n]+/).map((p) => p.trim()).filter(Boolean);
   if (fantasmas.length > 0 && fantasmas.every(esFantasma)) return { texto: "", alucinado: true };
   // Si whisper cortó en segmentos, esos son las «partes»: la repetición a veces
