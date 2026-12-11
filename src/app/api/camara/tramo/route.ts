@@ -1,10 +1,12 @@
 import {
+  analisisCamara,
   MAX_TRAMO_BYTES,
   esArchivoValido,
   esDiaValido,
   extensionDe,
   guardarTramo,
   leerTramo,
+  leerTranscripcion,
   listarDia,
   listarDias,
 } from "@/lib/camara";
@@ -21,6 +23,8 @@ export const dynamic = "force-dynamic";
  * - GET                 los días con grabaciones
  * - GET ?dia=           los tramos de ese día
  * - GET ?dia=&archivo=  el archivo, con soporte de Range (Safari lo exige)
+ * - GET ?dia=&analisis=1  el análisis del día (resumen y destacados)
+ * - GET ?dia=&archivo=&transcripcion=1  lo que se dijo en ese tramo ({texto} o {texto: null})
  */
 export async function POST(request: Request) {
   const inicio = Number(new URL(request.url).searchParams.get("inicio"));
@@ -43,8 +47,14 @@ export async function GET(request: Request) {
 
   if (!dia) return Response.json({ dias: await listarDias() }, { headers: { "cache-control": "no-store" } });
   if (!esDiaValido(dia)) return Response.json({ error: "Día inválido." }, { status: 400 });
+  if (params.get("analisis")) return Response.json(await analisisCamara(dia), { headers: { "cache-control": "no-store" } });
   if (!archivo) return Response.json({ dia, tramos: await listarDia(dia) }, { headers: { "cache-control": "no-store" } });
   if (!esArchivoValido(archivo)) return Response.json({ error: "Archivo inválido." }, { status: 400 });
+
+  if (params.get("transcripcion")) {
+    const t = await leerTranscripcion(dia, archivo);
+    return Response.json({ texto: t?.texto ?? null }, { headers: { "cache-control": "no-store" } });
+  }
 
   const datos = await leerTramo(dia, archivo);
   if (!datos) return Response.json({ error: "No existe ese tramo." }, { status: 404 });

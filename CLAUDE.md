@@ -411,6 +411,29 @@ borran solas (`borrarGrabacionesViejas`, una vez por hora desde
 `instrumentation.ts`). Son video, no historia del negocio. Un tramo se sirve con
 `Range` porque Safari no reproduce un `<video>` sin eso.
 
+**Transcripción** (11/12). Un trabajo de `instrumentation.ts`, cada 5 minutos y sólo
+en producción (en dev, con `CAMARA_TRANSCRIBIR=1`), llama a `transcribirPendientes()`:
+manda al transcriptor local (`src/lib/transcriptor.ts`, faster-whisper en EasyPanel,
+`TRANSCRIPTOR_URL`, por defecto `http://naviasoft_transcriptor:8000`) los tramos sin
+texto, del más viejo al más nuevo, **de a uno** (el servidor es compartido) y sólo
+si tienen más de 90 s. El resultado queda en `HH-MM-SS.json` al lado del webm
+(`{texto, segmentos, transcriptoEn}`; un silencio guarda `texto: ""` para no
+repetirlo; si falla guarda `{error, intentos}` y se rinde a los 3). Se borra junto
+con el día. El asistente lo lee con `camara.transcripciones(dia, desde?, hasta?)`
+(horas `HH:MM`) y el visor lo muestra debajo del reproductor
+(`/api/camara/tramo?...&transcripcion=1`).
+
+**El asistente se entera solo** (el server únicamente avisa, nunca escribe nada del
+negocio; sin `KIOSCO_AGENTS_SECRETO` no manda nada). Dos avisos al asistente de P al
+transcribir: (1) si un tramo nuevo dice «María» (sin tildes ni mayúsculas, palabra
+entera) → `[Cámara · María] …` enseguida, con el tramo y el siguiente si ya está
+transcripto; se marca `mariaAvisadoEn` en el json para no repetir; (2) al terminar
+la corrida, si hubo voz nueva con texto, UNA línea `[Cámara] Voz nueva …` (como mucho
+una cada 5 min). El análisis lo guarda el asistente con `guardarAnalisisCamara({dia,
+resumen?, destacados?})` en `AAAA-MM-DD/analisis.json` (merge: destacados sin duplicar
+por archivo+título, el resumen se reemplaza) y se lee con `camara.analisisCamara(dia)`;
+el visor muestra resumen y destacados (tocar uno salta al `segundo`) y marca los tramos.
+
 ## Cosas que ya mordieron
 
 - **PGlite no crea directorios anidados.** Hay que `mkdirSync(..., {recursive:true})`

@@ -5,6 +5,17 @@ import VivoSuave from "@/components/VivoSuave";
 import Aviso from "@/components/ui/Aviso";
 
 type Tramo = { archivo: string; hora: string; bytes: number };
+type Destacado = { archivo: string; hora: string; titulo: string; motivo: string; tipo: string; segundo?: number };
+type Analisis = { resumen: string | null; destacados: Destacado[] };
+
+const ROTULO_TIPO: Record<string, string> = {
+  venta_sin_cargar: "Venta sin cargar",
+  faltante: "Faltante",
+  proveedor: "Proveedor",
+  precio: "Precio",
+  problema: "Problema",
+  otro: "Otro",
+};
 
 const hhmm = (ms: number) =>
   new Date(ms).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
@@ -60,6 +71,50 @@ export default function VisorCamara() {
   const [tramos, setTramos] = useState<Tramo[] | null>(null);
   const [actual, setActual] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // El análisis del día (lo escribe el asistente) y el segundo al que saltar al abrir un destacado.
+  const [analisis, setAnalisis] = useState<Analisis | null>(null);
+  const saltoA = useRef<number | null>(null);
+
+  useEffect(() => {
+    let vigente = true;
+    fetch(`/api/camara/tramo?dia=${dia}&analisis=1`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: Analisis) => vigente && setAnalisis(d))
+      .catch(() => vigente && setAnalisis(null));
+    return () => {
+      vigente = false;
+    };
+  }, [dia]);
+
+  const destacadosPorArchivo = useMemo(() => {
+    const m = new Map<string, Destacado[]>();
+    for (const d of analisis?.destacados ?? []) m.set(d.archivo, [...(m.get(d.archivo) ?? []), d]);
+    return m;
+  }, [analisis]);
+
+  const abrirDestacado = (d: Destacado) => {
+    saltoA.current = d.segundo ?? null;
+    if (d.archivo === actual && videoRef.current && d.segundo != null) videoRef.current.currentTime = d.segundo;
+    setActual(d.archivo);
+    videoRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  // Lo que se dijo en el tramo que se mira: undefined = pidiéndolo, null = sin transcribir.
+  const [dicho, setDicho] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!actual) return;
+    let vigente = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- se vuelve a pedir al cambiar de tramo
+    setDicho(undefined);
+    fetch(`/api/camara/tramo?dia=${dia}&archivo=${actual}&transcripcion=1`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { texto: string | null }) => vigente && setDicho(d.texto))
+      .catch(() => vigente && setDicho(null));
+    return () => {
+      vigente = false;
+    };
+  }, [dia, actual]);
 
   useEffect(() => {
     fetch("/api/camara/tramo", { cache: "no-store" })
@@ -144,6 +199,35 @@ export default function VisorCamara() {
           </select>
         </div>
 
+        {analisis && (analisis.resumen || analisis.destacados.length > 0) && (
+          <div className="space-y-2 rounded-superficie border border-linea bg-tarjeta p-3">
+            {analisis.resumen && <p className="text-sm">{analisis.resumen}</p>}
+            {analisis.destacados.length > 0 && (
+              <ul className="space-y-1.5">
+                {analisis.destacados.map((d) => (
+                  <li key={`${d.archivo}/${d.titulo}`}>
+                    <button
+                      type="button"
+                      onClick={() => abrirDestacado(d)}
+                      className="min-h-control-m w-full rounded-control bg-papel-hondo px-3 py-1.5 text-left text-sm transition-colors hover:bg-acento-tenue"
+                    >
+                      <span className="cifra mr-2 text-xs text-acento">
+                        {d.hora.slice(0, 5)}
+                        {d.segundo != null ? ` +${d.segundo}s` : ""}
+                      </span>
+                      <span className="mr-2 rounded-full bg-acento-tenue px-2 py-0.5 text-xs text-acento">
+                        {ROTULO_TIPO[d.tipo] ?? d.tipo}
+                      </span>
+                      <span className="font-medium">{d.titulo}</span>
+                      {d.motivo && <span className="mt-0.5 block text-xs text-tinta-suave">{d.motivo}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
         {actual && (
           <video
             ref={videoRef}
@@ -153,8 +237,17 @@ export default function VisorCamara() {
             autoPlay
             playsInline
             onEnded={siguiente}
+            onLoadedMetadata={(e) => {
+              if (saltoA.current != null) e.currentTarget.currentTime = saltoA.current;
+              saltoA.current = null;
+            }}
             className="aspect-video w-full max-w-2xl rounded-superficie border border-linea bg-black"
           />
+        )}
+        {actual && dicho !== undefined && (
+          <p className="max-w-2xl text-sm text-tinta-suave">
+            {dicho === null ? "Sin transcribir todavía." : dicho === "" ? "No se escucha nada en este tramo." : dicho}
+          </p>
         )}
 
         {tramos === null ? (
@@ -182,6 +275,9 @@ export default function VisorCamara() {
                       }
                     >
                       {t.hora.slice(0, 5)}
+                      {destacadosPorArchivo.has(t.archivo) && (
+                        <span aria-label="Destacado" className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-deuda align-middle" />
+                      )}
                     </button>
                   ))}
                 </div>
