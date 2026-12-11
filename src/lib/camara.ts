@@ -128,3 +128,23 @@ export async function borrarGrabacionesViejas(): Promise<number> {
   }
   return borrados;
 }
+
+/**
+ * Para el asistente (por /api/carga): si la cámara está transmitiendo y qué se
+ * grabó. Sólo lee; los videos no viajan por acá.
+ */
+export async function estadoCamara(dia?: string) {
+  const cuadro = ultimoCuadro();
+  const dias = await listarDias();
+  const elegido = dia && esDiaValido(dia) ? dia : (dias[0] ?? null);
+  const tramos = elegido ? await listarDia(elegido) : [];
+  return {
+    ultimoCuadroEn: cuadro ? new Date(cuadro.en).toISOString() : null,
+    segundosDesdeUltimoCuadro: cuadro ? Math.round((Date.now() - cuadro.en) / 1000) : null,
+    diasConGrabaciones: dias,
+    dia: elegido,
+    tramos: tramos.length,
+    megas: Math.round((tramos.reduce((s, t) => s + t.bytes, 0) / 1048576) * 10) / 10,
+    detalle: tramos,
+  };
+}
