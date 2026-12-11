@@ -1135,6 +1135,66 @@ export const stockAjustes = pgTable(
 
 export type StockAjuste = typeof stockAjustes.$inferSelect;
 
+/**
+ * Lo que alguien deja en el kiosco A CONSIGNACIÓN (2026-12-11): la mercadería
+ * es de otra persona, el kiosco no paga nada al recibirla y le debe el costo
+ * pactado por cada unidad que SE VENDE. Lo que no se vende se le devuelve.
+ *
+ * No es una compra: una compra nace con una deuda y sube el costo de
+ * referencia del catálogo. Acá la deuda nace con la venta.
+ *
+ * Un solo libro mayor con tres tipos de movimiento, como `movimientos` en el
+ * fiado: lo que se debe nunca se guarda, se calcula sumando.
+ *
+ * - `entrega`: dejó `cantidad` unidades de `producto_id` a `costo_unitario_centavos`
+ *   cada una. Para el stock funciona como una compra (y como una tanda con ese
+ *   costo, así la venta congela el costo correcto).
+ * - `devolucion`: se le devolvieron `cantidad` unidades sin vender. Restan stock.
+ * - `pago`: se le pagó `monto_centavos` de lo que se le debe. Sale de la caja
+ *   (`medio`) el día `fecha`.
+ *
+ * Se anula, no se borra.
+ */
+export const tipoConsignacion = pgEnum("tipo_consignacion", ["entrega", "devolucion", "pago"]);
+
+export const consignacionMovimientos = pgTable(
+  "consignacion_movimientos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tipo: tipoConsignacion("tipo").notNull(),
+    /** quién la deja (y a quién se le paga) */
+    proveedorId: uuid("proveedor_id")
+      .notNull()
+      .references(() => proveedores.id, { onDelete: "restrict" }),
+    /** null sólo en los pagos, que son del consignante y no de un producto */
+    productoId: uuid("producto_id").references(() => productos.id, { onDelete: "restrict" }),
+    /** unidades (entrega y devolución); null en el pago */
+    cantidad: integer("cantidad"),
+    /** lo que se le paga por cada unidad vendida; sólo en la entrega */
+    costoUnitarioCentavos: bigint("costo_unitario_centavos", { mode: "number" }),
+    /** sólo en el pago */
+    montoCentavos: bigint("monto_centavos", { mode: "number" }),
+    /** sólo en el pago: de qué caja salió la plata */
+    medio: medioPago("medio"),
+    fecha: date("fecha").notNull(),
+    nota: text("nota"),
+    anuladoEn: timestamp("anulado_en", { withTimezone: true }),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("consignacion_proveedor_idx").on(t.proveedorId, t.fecha),
+    index("consignacion_producto_idx").on(t.productoId),
+    check(
+      "consignacion_forma",
+      sql`(${t.tipo} = 'pago' and ${t.montoCentavos} > 0 and ${t.medio} is not null and ${t.productoId} is null and ${t.cantidad} is null)
+        or (${t.tipo} = 'entrega' and ${t.cantidad} > 0 and ${t.costoUnitarioCentavos} >= 0 and ${t.productoId} is not null)
+        or (${t.tipo} = 'devolucion' and ${t.cantidad} > 0 and ${t.productoId} is not null)`,
+    ),
+  ],
+);
+
+export type ConsignacionMovimiento = typeof consignacionMovimientos.$inferSelect;
+
 export type Categoria = typeof categorias.$inferSelect;
 export type Marca = typeof marcas.$inferSelect;
 export type Producto = typeof productos.$inferSelect;
