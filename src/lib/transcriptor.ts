@@ -19,9 +19,11 @@ const TIMEOUT_MS = 5 * 60_000;
  * a las palabras del kiosco. Whisper sólo mira los últimos 224 tokens, así que
  * el tope es de ~200 palabras (`armarPrompt`).
  */
-// Sin palabras «raras»: en el silencio whisper copia la pista tal cual, y
-// «castellano rioplatense» se colaba en medio de las frases.
-export const PROMPT_BASE = "Che, ¿cuánto sale? Dale, gracias.";
+// SIN pista por defecto (11/12): en el silencio whisper copia la pista tal cual
+// —primero «castellano rioplatense» en medio de frases, después «Che, ¿cuánto
+// sale? Dale, gracias.» como si alguien lo hubiera dicho—. El idioma ya va
+// fijo en `language: "es"`.
+export const PROMPT_BASE = "";
 // OJO (11/12): con nombres de productos en el prompt, whisper rellenaba el ruido
 // repitiendo «Cerveza Brahma lata 473 ml» un minuto entero. El prompt va corto y
 // sin productos, y lo que igual se repita lo limpia `limpiarAlucinaciones`.
@@ -29,7 +31,7 @@ const MAX_PALABRAS_PROMPT = 200;
 
 /** El prompt base más palabras extra (productos, marcas), cortado al tope. */
 export function armarPrompt(extra: string[] = []): string {
-  const palabras = [PROMPT_BASE, ...extra.map((e) => e.trim()).filter(Boolean)].join(", ").split(/\s+/);
+  const palabras = [PROMPT_BASE, ...extra].map((e) => e.trim()).filter(Boolean).join(", ").split(/\s+/);
   return palabras.slice(0, MAX_PALABRAS_PROMPT).join(" ");
 }
 
@@ -48,7 +50,8 @@ export async function transcribir(
   form.append("language", "es");
   form.append("response_format", "verbose_json");
   form.append("vad_filter", "true");
-  form.append("prompt", opciones.prompt ?? PROMPT_BASE);
+  const pista = opciones.prompt ?? PROMPT_BASE;
+  if (pista) form.append("prompt", pista);
   form.append("temperature", "0");
   form.append("condition_on_previous_text", "false");
 
@@ -102,6 +105,7 @@ const FANTASMAS = [
   "con castellano rioplatense",
   "charla en un kiosco de argentina",
   "che cuanto sale dale gracias",
+  "che cuanto sale. dale gracias",
 ];
 const normalizarFrase = (t: string) =>
   t
@@ -134,6 +138,8 @@ export function limpiarAlucinaciones(
     const soloRafaga = /^([\p{L}\d]{1,12}), \1, \1…$/iu.test(otro.texto.trim());
     return { texto: soloRafaga ? "" : otro.texto, alucinado: true };
   }
+  // La pista anterior copiada entera, como si alguien la hubiera dicho.
+  if (esFantasma(texto)) return { texto: "", alucinado: true };
   const fantasmas = texto.split(/[,.;!?¿¡\n]+/).map((p) => p.trim()).filter(Boolean);
   if (fantasmas.length > 0 && fantasmas.every(esFantasma)) return { texto: "", alucinado: true };
   // Si whisper cortó en segmentos, esos son las «partes»: la repetición a veces
