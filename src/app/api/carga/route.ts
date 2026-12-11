@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import * as acciones from "@/app/acciones";
 import { buscarParecidos } from "@/lib/buscar-ean";
+import * as camara from "@/lib/camara";
 import * as caja from "@/lib/caja";
 import * as combos from "@/lib/combos";
 import * as consignacion from "@/lib/consignacion";
@@ -67,6 +68,7 @@ const LECTURAS: Record<string, Funcion> = {
   "caja.resumenDelMes": caja.resumenDelMes,
   "caja.ventasPorDia": caja.ventasPorDia,
   "combos.listarCombos": combos.listarCombos,
+  "camara.estadoCamara": camara.estadoCamara,
   "consignacion.estadoConsignacion": consignacion.estadoConsignacion,
   "compras.historialDeCompras": compras.historialDeCompras,
   "compras.primeraCompra": compras.primeraCompra,
