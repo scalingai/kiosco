@@ -4,8 +4,8 @@ import Groq from "groq-sdk";
 import { z } from "zod";
 import { buscarCoincidencia, type Candidato } from "@/lib/nombres";
 import { pesosACentavos } from "@/lib/plata";
+import { transcribir as transcribirLocal } from "@/lib/transcriptor";
 
-const MODELO_AUDIO = process.env.GROQ_MODELO_AUDIO ?? "whisper-large-v3-turbo";
 const MODELO_TEXTO = process.env.GROQ_MODELO_TEXTO ?? "openai/gpt-oss-120b";
 
 export class FaltaLaClave extends Error {
@@ -25,28 +25,14 @@ function cliente() {
   return new Groq({ apiKey });
 }
 
-/** El vocabulario del mostrador: sin esto Whisper escribe "Luca" como nombre. */
-export const VOCABULARIO_FIADO =
-  "Anotaciones de fiado de un kiosco argentino. Nombres de clientes, montos en pesos, productos como gaseosa, cigarrillos, alfajor, pan, yerba, cerveza.";
-
-/** Lo que se le dicta al asistente: pedidos del negocio, marcas y proveedores. */
-export const VOCABULARIO_ASISTENTE =
-  "Pedidos al asistente de un maxikiosco argentino: compras a Maxiconsumo, MDB y distribuidoras, precios en pesos, " +
-  "productos y marcas como Coca-Cola, Manaos, Speed, Marlboro, Philip Morris, Red Point, Mogul, Misky, Pitusas, " +
-  "Guaymallén, Fantoche, Saladix, Krachitos, Taragüí, fraccionados, código de barras.";
-
-export async function transcribir(
-  audio: File,
-  vocabulario: string = VOCABULARIO_FIADO,
-): Promise<string> {
-  const respuesta = await cliente().audio.transcriptions.create({
-    file: audio,
-    model: MODELO_AUDIO,
-    language: "es",
-    temperature: 0,
-    prompt: vocabulario,
-  });
-  return respuesta.text.trim();
+/**
+ * El audio pasa a texto con el transcriptor local (faster-whisper en EasyPanel,
+ * `src/lib/transcriptor.ts`): sin clave de nadie y sin que el audio salga del
+ * servidor. Groq quedó sólo para ENTENDER el texto (`interpretar`).
+ */
+export async function transcribir(audio: File): Promise<string> {
+  const { texto } = await transcribirLocal(Buffer.from(await audio.arrayBuffer()), audio.name || "audio.webm", audio.type);
+  return texto;
 }
 
 const esquemaRespuesta = z.object({
