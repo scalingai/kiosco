@@ -221,6 +221,8 @@ export type ProductoVendible = {
   fraccionDeId: string | null;
   /** unidades vendidas en los últimos 30 días: ordena el buscador */
   vendidas: number;
+  /** el rubro chico («Gaseosas»), o el grande si no hay: agrupa los más vendidos */
+  rubro: string | null;
 };
 
 export async function listarParaVender(): Promise<ProductoVendible[]> {
@@ -242,6 +244,7 @@ export async function listarParaVender(): Promise<ProductoVendible[]> {
     promoPrecioCentavos: f.promoPrecioCentavos,
     fraccionDeId: f.fraccion?.origenId ?? null,
     vendidas: vendidas.get(f.id) ?? 0,
+    rubro: f.subcategoria ?? f.categoria,
   }));
 }
 

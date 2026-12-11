@@ -95,6 +95,41 @@ function IconoQr() {
  * supermercado de donde salió cada producto: optimizarlas obligaría a declarar
  * esos dominios y a proxear fotos ajenas por nuestro servidor.
  */
+/** Una fila de botones que se desliza de costado: un rubro de los más vendidos. */
+function FilaRapida({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <p className="mb-1 text-xs font-medium text-tinta-suave">{titulo}</p>
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">{children}</div>
+    </section>
+  );
+}
+
+/** Un producto o combo a un toque: foto, nombre y precio. */
+function BotonRapido({
+  nombre,
+  precio,
+  imagen,
+  alTocar,
+}: {
+  nombre: string;
+  precio: number;
+  imagen?: string | null;
+  alTocar: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      className="flex w-24 shrink-0 flex-col items-center gap-1 rounded-control border border-linea bg-tarjeta p-2 text-center active:bg-papel-hondo"
+    >
+      <Miniatura producto={{ nombre, imagenUrl: imagen }} />
+      <span className="line-clamp-2 min-h-[2lh] text-[11px] leading-tight">{nombre}</span>
+      <span className="cifra text-xs font-semibold">{formatearCentavos(precio)}</span>
+    </button>
+  );
+}
+
 function Miniatura({
   producto,
 }: {
@@ -313,6 +348,55 @@ export default function Mostrador({
     return puntuadas.slice(0, MAXIMO).map((x) => x.p);
   }, [productos, busqueda]);
 
+  /*
+   * Los combos también se buscan («combo», «alemán»): elegir uno mete sus
+   * partes al carrito y el precio del combo lo arma solo `totalDelCarrito`.
+   * Van ANTES que los productos porque quien escribe «combo» quiere el combo.
+   */
+  const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
+  const combosSugeridos = useMemo(() => {
+    const palabras = normalizarNombre(busqueda).split(" ").filter(Boolean);
+    if (!palabras.length) return [];
+    return combos
+      .filter((c) => {
+        const donde = normalizarNombre("combo " + c.nombre);
+        return palabras.every((palabra) => donde.includes(palabra));
+      })
+      .filter((c) => c.items.every((i) => porId.has(i.productoId)))
+      .slice(0, 4);
+  }, [combos, busqueda, porId]);
+
+  function meterCombo(combo: Combo) {
+    for (const item of combo.items) {
+      const producto = porId.get(item.productoId);
+      if (!producto) continue;
+      for (let i = 0; i < item.cantidad; i++) meter(producto);
+    }
+  }
+
+  /*
+   * Con el buscador vacío, lo que más se vende a un toque: una fila por rubro,
+   * cada una ordenada por lo vendido en 30 días. Es para cobrar sin escribir
+   * lo que sale todo el día (la Coca, el atado, el pancho). Sólo entra lo que
+   * se vendió y tiene precio: un botón sin precio frena la venta.
+   */
+  const filasRapidas = useMemo(() => {
+    const porRubro = new Map<string, ProductoVendible[]>();
+    for (const p of productos) {
+      if (!p.vendidas || p.precioVentaCentavos == null) continue;
+      const rubro = p.rubro ?? "Otros";
+      porRubro.set(rubro, [...(porRubro.get(rubro) ?? []), p]);
+    }
+    return [...porRubro.entries()]
+      .map(([rubro, lista]) => ({
+        rubro,
+        total: lista.reduce((suma, p) => suma + p.vendidas, 0),
+        productos: lista.sort((a, b) => b.vendidas - a.vendidas).slice(0, 10),
+      }))
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 8);
+  }, [productos]);
+
   function meter(producto: ProductoVendible) {
     setRenglones((previo) =>
       agregar(previo, {
@@ -426,6 +510,7 @@ export default function Mostrador({
     }
 
     // 3) Si hay coincidencia por nombre, la primera.
+    if (combosSugeridos.length) return void meterCombo(combosSugeridos[0]);
     if (sugerencias.length) return void meter(sugerencias[0]);
 
     // 4) Lo que no está cargado se cobra como monto suelto.
@@ -513,6 +598,7 @@ export default function Mostrador({
       promoPrecioCentavos: null,
       fraccionDeId: null,
       vendidas: 0,
+      rubro: null,
     });
 
     olvidarCodigo();
@@ -1107,8 +1193,35 @@ export default function Mostrador({
         </div>
       )}
 
-      {sugerencias.length > 0 ? (
+      {combosSugeridos.length > 0 || sugerencias.length > 0 ? (
         <ul className="mt-1 overflow-hidden rounded-xl border border-linea bg-tarjeta">
+          {combosSugeridos.map((c) => (
+            <li key={`combo-${c.id}`}>
+              <button
+                type="button"
+                onClick={() => meterCombo(c)}
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-papel-hondo"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-papel-hondo text-[10px] font-semibold uppercase text-tinta-suave">
+                  Combo
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{c.nombre}</span>
+                  <span className="block truncate text-xs text-tinta-suave">
+                    {c.items
+                      .map((i) => {
+                        const nombre = porId.get(i.productoId)?.nombre ?? "";
+                        return i.cantidad > 1 ? `${i.cantidad} × ${nombre}` : nombre;
+                      })
+                      .join(" + ")}
+                  </span>
+                </span>
+                <span className="cifra shrink-0 text-sm">
+                  {formatearCentavos(c.precioCentavos)}
+                </span>
+              </button>
+            </li>
+          ))}
           {sugerencias.map((p) => (
             <li key={p.id}>
               <button
@@ -1134,11 +1247,40 @@ export default function Mostrador({
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="mt-2 text-xs text-tinta-suave">
-          El lector escribe acá solo: pasá el producto y entra al carrito. Si no
-          está cargado, escribí el precio y se cobra como monto suelto.
-        </p>
+      ) : busqueda.trim() ? null : (
+        <div className="mt-2 space-y-3">
+          {combos.length > 0 && (
+            <FilaRapida titulo="Combos">
+              {combos
+                .filter((c) => c.items.every((i) => porId.has(i.productoId)))
+                .map((c) => (
+                  <BotonRapido
+                    key={`combo-${c.id}`}
+                    nombre={c.nombre.replace(/^combo\s+/i, "")}
+                    precio={c.precioCentavos}
+                    alTocar={() => meterCombo(c)}
+                  />
+                ))}
+            </FilaRapida>
+          )}
+          {filasRapidas.map((fila) => (
+            <FilaRapida key={fila.rubro} titulo={fila.rubro}>
+              {fila.productos.map((p) => (
+                <BotonRapido
+                  key={p.id}
+                  nombre={p.nombre}
+                  precio={p.precioVentaCentavos ?? 0}
+                  imagen={p.imagenUrl ?? p.imagenRubroUrl}
+                  alTocar={() => meter(p)}
+                />
+              ))}
+            </FilaRapida>
+          ))}
+          <p className="text-xs text-tinta-suave">
+            El lector escribe acá solo: pasá el producto y entra al carrito. Si no
+            está cargado, escribí el precio y se cobra como monto suelto.
+          </p>
+        </div>
       )}
     </div>
   );
