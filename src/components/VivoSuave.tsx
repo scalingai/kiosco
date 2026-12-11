@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * El en vivo con «colchón» (Agus, 11/12: «que no se vea tan trabado, con unos
@@ -28,15 +28,24 @@ function buscar(datos: Uint8Array, patron: Uint8Array, desde = 0): number {
   return -1;
 }
 
+// Si en este tiempo no se dibujó ningún cuadro, se vuelve al <img> MJPEG de
+// siempre (sin colchón): mejor trabado que negro.
+const ESPERA_ANTES_DE_RESPALDO_MS = 6000;
+
 export default function VivoSuave({ abierto, onCorte }: { abierto: boolean; onCorte: () => void }) {
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
+  const [respaldo, setRespaldo] = useState(false);
+  const dibujadosRef = useRef(0);
   const corteRef = useRef(onCorte);
   useEffect(() => {
     corteRef.current = onCorte;
   }, [onCorte]);
 
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto || respaldo) return;
+    const vigia = setTimeout(() => {
+      if (dibujadosRef.current === 0) setRespaldo(true);
+    }, ESPERA_ANTES_DE_RESPALDO_MS);
     const control = new AbortController();
     const cola: Cuadro[] = [];
     // reloj de reproducción: hora del transmisor que toca mostrar = Date.now() - base
@@ -68,6 +77,7 @@ export default function VivoSuave({ abierto, onCorte }: { abierto: boolean; onCo
           lienzo.height = elegido.imagen.height;
         }
         ctx.drawImage(elegido.imagen, 0, 0);
+        dibujadosRef.current++;
       }
       mostrado?.close();
       mostrado = elegido.imagen;
@@ -126,12 +136,25 @@ export default function VivoSuave({ abierto, onCorte }: { abierto: boolean; onCo
     })();
 
     return () => {
+      clearTimeout(vigia);
       control.abort();
       if (cuadro !== null) cancelAnimationFrame(cuadro);
       for (const c of cola) c.imagen.close();
       mostrado?.close();
     };
-  }, [abierto]);
+  }, [abierto, respaldo]);
+
+  if (respaldo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={abierto ? "/api/camara/vivo" : undefined}
+        alt="Cámara en vivo"
+        className="aspect-video w-full bg-black object-contain"
+        onError={() => onCorte()}
+      />
+    );
+  }
 
   return (
     <canvas

@@ -19,9 +19,10 @@ const TIMEOUT_MS = 5 * 60_000;
  * a las palabras del kiosco. Whisper sólo mira los últimos 224 tokens, así que
  * el tope es de ~200 palabras (`armarPrompt`).
  */
-export const PROMPT_BASE =
-  "Conversación en un kiosco de Villa Ballester, Argentina, en castellano rioplatense: vos, che, dale. " +
-  "Se habla de precios en pesos, Coca-Cola, Speed, Baggio, Manaos, Marlboro, Philip Morris, Lucky, panchos, alfajores, Mercado Pago, transferencia.";
+export const PROMPT_BASE = "Charla en un kiosco de Argentina, en castellano rioplatense: vos, che, dale, ¿cuánto sale?";
+// OJO (11/12): con nombres de productos en el prompt, whisper rellenaba el ruido
+// repitiendo «Cerveza Brahma lata 473 ml» un minuto entero. El prompt va corto y
+// sin productos, y lo que igual se repita lo limpia `limpiarAlucinaciones`.
 const MAX_PALABRAS_PROMPT = 200;
 
 /** El prompt base más palabras extra (productos, marcas), cortado al tope. */
@@ -46,6 +47,8 @@ export async function transcribir(
   form.append("response_format", "verbose_json");
   form.append("vad_filter", "true");
   form.append("prompt", opciones.prompt ?? PROMPT_BASE);
+  form.append("temperature", "0");
+  form.append("condition_on_previous_text", "false");
 
   let respuesta: Response;
   try {
@@ -77,4 +80,29 @@ export async function transcribir(
     .map((s) => ({ desde: Number(s.start) || 0, hasta: Number(s.end) || 0, texto: String(s.text ?? "").trim() }))
     .filter((s) => s.texto !== "");
   return { texto: datos.text.trim(), segmentos };
+}
+
+
+/**
+ * Whisper, con ruido de fondo y sin voz clara, «alucina»: repite la misma frase
+ * una y otra vez. Junta las repeticiones seguidas en una sola y, si el tramo es
+ * casi todo eso, lo da por vacío. Devuelve también si hubo que limpiar.
+ */
+export function limpiarAlucinaciones(texto: string): { texto: string; alucinado: boolean } {
+  const partes = texto
+    .split(/[,.;!?¿¡\n]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (partes.length < 3) return { texto, alucinado: false };
+  const cuenta = new Map<string, number>();
+  for (const p of partes) cuenta.set(p.toLowerCase(), (cuenta.get(p.toLowerCase()) ?? 0) + 1);
+  const [masRepetida, veces] = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (veces < 3) return { texto, alucinado: false };
+  if (veces / partes.length >= 0.5) return { texto: "", alucinado: true };
+  const sinRepetir: string[] = [];
+  for (const p of partes) {
+    if (p.toLowerCase() === masRepetida && sinRepetir.at(-1)?.toLowerCase() === masRepetida) continue;
+    sinRepetir.push(p);
+  }
+  return { texto: sinRepetir.join(", "), alucinado: true };
 }
