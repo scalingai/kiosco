@@ -129,17 +129,19 @@ export function limpiarAlucinaciones(
     const otro = limpiarAlucinaciones(sinPista, []);
     return { texto: otro.texto, alucinado: true };
   }
-  // «no, no, no, no…» cuarenta veces dentro de un mismo segmento: se deja en tres.
-  const RE_RAFAGA = /\b([\p{L}\d]{1,12})([\s,.]+\1\b){5,}[,.]?/giu;
-  if (RE_RAFAGA.test(texto)) {
-    const recortado = texto.replace(RE_RAFAGA, (_m, palabra: string) => `${palabra}, ${palabra}, ${palabra}…`);
+  // Una palabra o frase corta en bucle («no, no, no…», «es lo que es lo que…»):
+  // se deja en tres. Si el bucle era casi todo el tramo, era ruido y queda vacío.
+  const RE_RAFAGA = /(?<![\p{L}\d])((?:[\p{L}\d]{1,12}[\s,.]+){0,3}?[\p{L}\d]{1,12})(?:[\s,.¿?¡!]+\1(?![\p{L}\d])){5,}[,.]?/giu;
+  let enBucle = 0;
+  const recortado = texto.replace(RE_RAFAGA, (m: string, frase: string) => {
+    enBucle += m.length;
+    return `${frase}, ${frase}, ${frase}…`;
+  });
+  if (enBucle > 0) {
+    if (enBucle / texto.length >= 0.7) return { texto: "", alucinado: true };
     const otro = limpiarAlucinaciones(recortado, []);
-    // Si no quedó nada más que la ráfaga, era ruido: el tramo queda vacío.
-    const soloRafaga = /^([\p{L}\d]{1,12}), \1, \1…$/iu.test(otro.texto.trim());
-    return { texto: soloRafaga ? "" : otro.texto, alucinado: true };
+    return { texto: otro.texto, alucinado: true };
   }
-  // La pista anterior copiada entera, como si alguien la hubiera dicho.
-  if (esFantasma(texto)) return { texto: "", alucinado: true };
   const fantasmas = texto.split(/[,.;!?¿¡\n]+/).map((p) => p.trim()).filter(Boolean);
   if (fantasmas.length > 0 && fantasmas.every(esFantasma)) return { texto: "", alucinado: true };
   // Si whisper cortó en segmentos, esos son las «partes»: la repetición a veces
