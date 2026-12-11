@@ -51,7 +51,8 @@ export async function GET(request: Request) {
   return new Response(stream, {
     headers: {
       "content-type": "multipart/x-mixed-replace; boundary=cuadro",
-      "cache-control": "no-store",
+      // no-transform: que el server no lo comprima (gzip junta bytes y el video sale a los tirones).
+      "cache-control": "no-store, no-transform",
       "x-accel-buffering": "no",
       connection: "keep-alive",
     },

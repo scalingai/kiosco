@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { enviarAlAsistente } from "@/lib/asistente";
-import { armarPrompt, transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
+import { limpiarAlucinaciones, transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
 
 /**
  * La cámara del mostrador (Agus, 11/12): una webcam transmite desde la compu y
@@ -173,40 +173,14 @@ type TranscripcionGuardada = {
   mariaAvisadoEn?: string;
   /** Versión corregida y separada por hablante; la escribe el asistente. El original no se toca. */
   pulida?: Pulida;
+  /** 2 = transcripto con el prompt corto y la limpieza de alucinaciones. */
+  v?: number;
+  alucinacionLimpia?: boolean;
 };
 
 export type Pulida = { texto: string; hablantes: string[]; en: string };
 export const MAX_PULIDA = 20_000;
 
-const gp = globalThis as unknown as { __promptCamara?: { en: number; texto: string } };
-
-/**
- * El prompt de whisper: la base fija más los ~30 productos más vendidos del
- * último mes. Se arma una vez por hora; si la base no contesta, queda el fijo.
- */
-async function promptDeTranscripcion(): Promise<string> {
-  if (gp.__promptCamara && Date.now() - gp.__promptCamara.en < 3_600_000) return gp.__promptCamara.texto;
-  let nombres: string[] = [];
-  try {
-    const { getDb } = await import("@/db/client");
-    const { ventas, ventasItems, productos } = await import("@/db/schema");
-    const { and, desc, eq, gte, isNull, sql } = await import("drizzle-orm");
-    const db = await getDb();
-    const filas = await db
-      .select({ nombre: productos.nombre })
-      .from(ventasItems)
-      .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
-      .innerJoin(productos, eq(productos.id, ventasItems.productoId))
-      .where(and(isNull(ventas.anuladoEn), gte(ventas.creadoEn, sql`now() - interval '30 days'`)))
-      .groupBy(productos.nombre)
-      .orderBy(desc(sql`sum(${ventasItems.cantidad})`))
-      .limit(30);
-    nombres = filas.map((f) => f.nombre);
-  } catch {}
-  const texto = armarPrompt(nombres);
-  gp.__promptCamara = { en: Date.now(), texto };
-  return texto;
-}
 
 const jsonDe = (archivo: string) => archivo.replace(/\.(webm|mp4)$/, ".json");
 
@@ -311,20 +285,25 @@ export async function transcribirPendientes(): Promise<{ hechos: number; fallido
         const info = await stat(ruta).catch(() => null);
         if (!info || Date.now() - info.mtimeMs < ANTIGUEDAD_MINIMA_MS) continue;
         const previo = await leerJson(dia, t.archivo);
-        if (previo && typeof previo.texto === "string") continue;
+        // Las de antes del 11/12 a la tarde (v1) pueden ser alucinaciones del prompt
+        // con productos: se rehacen una vez. La pulida y el aviso de María se conservan.
+        if (previo && typeof previo.texto === "string" && (previo.v ?? 1) >= 2) continue;
         const intentos = previo?.intentos ?? 0;
         if (intentos >= REINTENTOS_TRANSCRIPCION) continue;
 
         const destino = path.join(/*turbopackIgnore: true*/ base, dia, jsonDe(t.archivo));
         try {
           const bytes = await readFile(ruta);
-          const r = await transcribir(bytes, t.archivo, t.archivo.endsWith(".mp4") ? "video/mp4" : "video/webm", {
-            prompt: await promptDeTranscripcion(),
-          });
+          const r = await transcribir(bytes, t.archivo, t.archivo.endsWith(".mp4") ? "video/mp4" : "video/webm");
+          const limpio = limpiarAlucinaciones(r.texto);
           const guardado: TranscripcionGuardada = {
-            texto: r.texto,
-            segmentos: r.segmentos,
+            texto: limpio.texto,
+            segmentos: limpio.alucinado ? [] : r.segmentos,
             transcriptoEn: new Date().toISOString(),
+            v: 2,
+            ...(limpio.alucinado ? { alucinacionLimpia: true } : {}),
+            ...(previo?.mariaAvisadoEn ? { mariaAvisadoEn: previo.mariaAvisadoEn } : {}),
+            ...(previo?.pulida ? { pulida: previo.pulida } : {}),
           };
           await writeFile(destino, JSON.stringify(guardado));
           hechos++;
