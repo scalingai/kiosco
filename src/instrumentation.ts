@@ -31,4 +31,12 @@ export async function register() {
   const { vueltaDelVigia } = await import("@/lib/vigia-cobros");
   setTimeout(vueltaDelVigia, 20_000);
   setInterval(vueltaDelVigia, 60_000);
+
+  // Las grabaciones de la cámara se borran a los 7 días (única excepción a
+  // «nada se borra»: no son historia del negocio). Una vez por hora alcanza.
+  const { borrarGrabacionesViejas } = await import("@/lib/camara");
+  const limpiar = () =>
+    borrarGrabacionesViejas().catch((error) => console.error("[camara] limpieza fallida:", error));
+  setTimeout(limpiar, 30_000);
+  setInterval(limpiar, 3_600_000);
 }
