@@ -31,6 +31,10 @@ export default function Transmisor() {
   const [enCola, setEnCola] = useState(0);
   const [ultimoErrorSubida, setUltimoErrorSubida] = useState<string | null>(null);
   const [resolucion, setResolucion] = useState<string | null>(null);
+  // null = todavía no se sabe; false = sin micrófono (graba sólo imagen).
+  const [microfono, setMicrofono] = useState<string | false | null>(null);
+  const [nivel, setNivel] = useState(0);
+  const audioRef = useRef<AudioContext | null>(null);
   const [pantallaFija, setPantallaFija] = useState<boolean | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -162,6 +166,9 @@ export default function Transmisor() {
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") rec.stop(); // su onstop encola lo que alcanzó a grabar
     streamRef.current?.getTracks().forEach((t) => t.stop());
+    void audioRef.current?.close().catch(() => {});
+    audioRef.current = null;
+    setNivel(0);
     streamRef.current = null;
     wakeRef.current?.release().catch(() => {});
     wakeRef.current = null;
@@ -190,6 +197,31 @@ export default function Transmisor() {
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
+      }
+      // El micrófono se muestra con su nombre y un medidor: sin eso no hay
+      // forma de saber, mirando la pantalla, si el audio se está grabando.
+      const pista = stream.getAudioTracks()[0];
+      setMicrofono(pista ? pista.label || "micrófono" : false);
+      if (pista) {
+        try {
+          const ctx = new AudioContext();
+          const analizador = ctx.createAnalyser();
+          analizador.fftSize = 512;
+          ctx.createMediaStreamSource(new MediaStream([pista])).connect(analizador);
+          audioRef.current = ctx;
+          const muestras = new Uint8Array(analizador.fftSize);
+          const medir = () => {
+            if (audioRef.current !== ctx) return;
+            analizador.getByteTimeDomainData(muestras);
+            let pico = 0;
+            for (const m of muestras) pico = Math.max(pico, Math.abs(m - 128));
+            setNivel(Math.min(100, Math.round((pico / 128) * 200)));
+            setTimeout(medir, 120);
+          };
+          medir();
+        } catch {
+          // Sin medidor igual se graba: el medidor es sólo para ver.
+        }
       }
       const ajustes = stream.getVideoTracks()[0]?.getSettings();
       if (ajustes?.width && ajustes?.height) {
@@ -234,6 +266,20 @@ export default function Transmisor() {
       <div className="max-w-2xl overflow-hidden rounded-superficie border border-linea bg-black">
         <video ref={videoRef} muted playsInline className="aspect-video w-full bg-black object-contain" />
       </div>
+
+      {activo && microfono === false && (
+        <Aviso tono="error">
+          Sin micrófono: está grabando sólo la imagen. Fijate que la compu tenga micrófono y que el navegador tenga permiso (el candadito al lado de la dirección).
+        </Aviso>
+      )}
+      {activo && microfono && (
+        <div className="flex max-w-2xl items-center gap-3 text-sm">
+          <span className="shrink-0">🎙️ {microfono}</span>
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-linea" aria-label="Nivel del micrófono">
+            <div className="h-full rounded-full bg-acento transition-[width] duration-100" style={{ width: `${nivel}%` }} />
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         {activo ? (
