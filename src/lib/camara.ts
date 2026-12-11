@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { enviarAlAsistente } from "@/lib/asistente";
 import { transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
 
 /**
@@ -167,6 +168,8 @@ type TranscripcionGuardada = {
   transcriptoEn?: string;
   error?: string;
   intentos?: number;
+  /** Cuándo se le avisó al asistente que alguien dijo «María» en este tramo. */
+  mariaAvisadoEn?: string;
 };
 
 const jsonDe = (archivo: string) => archivo.replace(/\.(webm|mp4)$/, ".json");
@@ -188,7 +191,63 @@ export async function leerTranscripcion(dia: string, archivo: string) {
   return { texto: j.texto, segmentos: j.segmentos ?? [], transcriptoEn: j.transcriptoEn ?? null };
 }
 
-const gt = globalThis as unknown as { __transcribiendoCamara?: boolean };
+const gt = globalThis as unknown as {
+  __transcribiendoCamara?: boolean;
+  __vozNuevaCamara?: { dia: string; hora: string }[];
+  __vozNuevaAvisadaEn?: number;
+};
+
+const INTERVALO_AVISO_VOZ_MS = 5 * 60_000;
+
+/** «María», «maría,» o «MARIA»: sin tildes ni mayúsculas, palabra entera. */
+export const diceMaria = (texto: string) =>
+  /(^|[^a-z0-9])maria($|[^a-z0-9])/.test(texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+
+/**
+ * El server SOLO avisa: lo que se haga con lo que se dijo lo decide el
+ * asistente (y nada del negocio se escribe sin confirmación). Sin
+ * KIOSCO_AGENTS_SECRETO (dev) no se manda nada y no pasa nada.
+ */
+async function avisarAlAsistente(texto: string): Promise<boolean> {
+  if (!process.env.KIOSCO_AGENTS_SECRETO?.trim()) return false;
+  try {
+    await enviarAlAsistente("p", texto, []);
+    return true;
+  } catch (error) {
+    console.error("[camara] no llegó el aviso al asistente:", error);
+    return false;
+  }
+}
+
+/** La palabra clave: avisa ENSEGUIDA, con el tramo y el siguiente si ya está. */
+async function avisarMaria(dia: string, tramos: TramoListado[], i: number, guardado: TranscripcionGuardada, destino: string) {
+  if (!diceMaria(guardado.texto ?? "") || guardado.mariaAvisadoEn) return;
+  const t = tramos[i];
+  const siguiente = tramos[i + 1] ? await leerJson(dia, tramos[i + 1].archivo) : null;
+  let texto = `[Cámara · María] ${dia} ${t.hora} (tramo ${t.archivo.slice(0, 8)}): «${guardado.texto}»`;
+  if (siguiente && typeof siguiente.texto === "string" && siguiente.texto.trim() !== "") {
+    texto += ` Tramo siguiente (${tramos[i + 1].archivo.slice(0, 8)}): «${siguiente.texto}»`;
+  }
+  if (await avisarAlAsistente(texto)) {
+    guardado.mariaAvisadoEn = new Date().toISOString();
+    await writeFile(destino, JSON.stringify(guardado)).catch(() => {});
+  }
+}
+
+/** Una sola línea por tanda de voz nueva, como mucho cada 5 minutos. */
+async function avisarVozNueva() {
+  const lista = gt.__vozNuevaCamara ?? [];
+  if (lista.length === 0 || Date.now() - (gt.__vozNuevaAvisadaEn ?? 0) < INTERVALO_AVISO_VOZ_MS) return;
+  const primero = lista[0];
+  const ultimo = lista[lista.length - 1];
+  const linea =
+    `[Cámara] Voz nueva ${primero.dia} ${primero.hora.slice(0, 5)}–${ultimo.hora.slice(0, 5)} ` +
+    `(${lista.length} tramo${lista.length === 1 ? "" : "s"}). leer.camara.transcripciones para analizar.`;
+  if (await avisarAlAsistente(linea)) {
+    gt.__vozNuevaCamara = [];
+    gt.__vozNuevaAvisadaEn = Date.now();
+  }
+}
 
 /**
  * Transcribe los tramos que todavía no tienen su json, del más viejo al más
@@ -197,6 +256,9 @@ const gt = globalThis as unknown as { __transcribiendoCamara?: boolean };
  * candado en memoria evita que dos corridas se pisen. Si el transcriptor falla,
  * anota el error en el json y corta la corrida: no tiene sentido seguir
  * golpeando un servicio caído.
+ *
+ * Al terminar le avisa al asistente de P: enseguida si alguien dijo «María», y
+ * una sola línea si hubo voz nueva (ver `avisarVozNueva`).
  */
 export async function transcribirPendientes(): Promise<{ hechos: number; fallidos: number; salteada?: boolean }> {
   if (gt.__transcribiendoCamara) return { hechos: 0, fallidos: 0, salteada: true };
@@ -206,7 +268,9 @@ export async function transcribirPendientes(): Promise<{ hechos: number; fallido
   try {
     const base = carpetaCamara();
     for (const dia of (await listarDias()).reverse()) {
-      for (const t of await listarDia(dia)) {
+      const tramos = await listarDia(dia);
+      for (let i = 0; i < tramos.length; i++) {
+        const t = tramos[i];
         const ruta = path.join(/*turbopackIgnore: true*/ base, dia, t.archivo);
         const info = await stat(ruta).catch(() => null);
         if (!info || Date.now() - info.mtimeMs < ANTIGUEDAD_MINIMA_MS) continue;
@@ -226,6 +290,10 @@ export async function transcribirPendientes(): Promise<{ hechos: number; fallido
           };
           await writeFile(destino, JSON.stringify(guardado));
           hechos++;
+          if (r.texto !== "") {
+            (gt.__vozNuevaCamara ??= []).push({ dia, hora: t.hora });
+            await avisarMaria(dia, tramos, i, guardado, destino);
+          }
         } catch (error) {
           const guardado: TranscripcionGuardada = {
             error: error instanceof Error ? error.message : String(error),
@@ -239,6 +307,7 @@ export async function transcribirPendientes(): Promise<{ hechos: number; fallido
     }
     return { hechos, fallidos };
   } finally {
+    await avisarVozNueva().catch(() => {});
     gt.__transcribiendoCamara = false;
   }
 }
@@ -266,4 +335,65 @@ export async function transcripciones(dia: string, desde?: string, hasta?: strin
     }
   }
   return { dia, tramos, pendientes };
+}
+
+/* ───────── el análisis del día (lo escribe el asistente) ───────── */
+
+export const TIPOS_DESTACADO = ["venta_sin_cargar", "faltante", "proveedor", "precio", "problema", "otro"] as const;
+export type TipoDestacado = (typeof TIPOS_DESTACADO)[number];
+export type Destacado = {
+  archivo: string;
+  hora: string;
+  titulo: string;
+  motivo: string;
+  tipo: TipoDestacado;
+  segundo?: number;
+};
+export type AnalisisCamara = { dia: string; resumen: string | null; destacados: Destacado[]; actualizadoEn: string | null };
+
+const archivoAnalisis = (dia: string) => path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia, "analisis.json");
+
+/** Lo que el asistente anotó de ese día; vacío si todavía no analizó nada. */
+export async function analisisCamara(dia: string): Promise<AnalisisCamara> {
+  if (!esDiaValido(dia)) throw new Error("Día inválido: va como AAAA-MM-DD.");
+  const crudo = await readFile(archivoAnalisis(dia), "utf8").catch(() => null);
+  if (crudo) {
+    try {
+      const j = JSON.parse(crudo) as Partial<AnalisisCamara>;
+      return { dia, resumen: j.resumen ?? null, destacados: j.destacados ?? [], actualizadoEn: j.actualizadoEn ?? null };
+    } catch {}
+  }
+  return { dia, resumen: null, destacados: [], actualizadoEn: null };
+}
+
+/**
+ * Guarda el análisis del día en `analisis.json`, con merge: los destacados se
+ * suman sin duplicar por archivo + título y el resumen se reemplaza (si viene).
+ * Son notas sobre las grabaciones, no datos del negocio.
+ */
+export async function guardarAnalisis(entrada: { dia: string; resumen?: string; destacados?: Destacado[] }) {
+  if (!esDiaValido(entrada.dia)) throw new Error("Día inválido: va como AAAA-MM-DD.");
+  const previo = await analisisCamara(entrada.dia);
+  const destacados = [...previo.destacados];
+  for (const d of entrada.destacados ?? []) {
+    if (!esArchivoValido(d.archivo)) throw new Error(`Archivo inválido en un destacado: ${d.archivo}`);
+    if (!d.titulo?.trim()) throw new Error("Cada destacado necesita un título.");
+    if (!TIPOS_DESTACADO.includes(d.tipo)) throw new Error(`Tipo inválido: ${d.tipo}. Es uno de ${TIPOS_DESTACADO.join(", ")}.`);
+    if (d.segundo !== undefined && !(Number.isFinite(d.segundo) && d.segundo >= 0)) throw new Error("El segundo va como número desde 0.");
+    const nuevo: Destacado = {
+      archivo: d.archivo,
+      hora: d.hora?.trim() || d.archivo.slice(0, 8).replaceAll("-", ":"),
+      titulo: d.titulo.trim(),
+      motivo: (d.motivo ?? "").trim(),
+      tipo: d.tipo,
+      ...(d.segundo !== undefined ? { segundo: Math.round(d.segundo) } : {}),
+    };
+    if (!destacados.some((x) => x.archivo === nuevo.archivo && x.titulo === nuevo.titulo)) destacados.push(nuevo);
+  }
+  destacados.sort((a, b) => a.archivo.localeCompare(b.archivo));
+  const resumen = entrada.resumen !== undefined ? entrada.resumen.trim() || null : previo.resumen;
+  const guardado = { resumen, destacados, actualizadoEn: new Date().toISOString() };
+  await mkdir(path.join(/*turbopackIgnore: true*/ carpetaCamara(), entrada.dia), { recursive: true });
+  await writeFile(archivoAnalisis(entrada.dia), JSON.stringify(guardado));
+  return { dia: entrada.dia, destacados: destacados.length, resumen: resumen !== null };
 }

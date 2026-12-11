@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { guardarAnalisis as guardarAnalisisDeCamara } from "@/lib/camara";
 import {
   anularCompra,
   anularGasto,
@@ -1435,4 +1436,28 @@ export async function pagarConsignacion(entrada: {
 /** Anular una entrega, devolución o pago de consignación (la fila queda). */
 export async function anularMovimientoConsignacion(id: string): Promise<Resultado> {
   return anularDelNegocio(anularMovimientoDeConsignacion, id);
+}
+
+/**
+ * El asistente anota su análisis de las grabaciones de un día (resumen y
+ * momentos destacados). Se escribe en la carpeta de la cámara, no en la base:
+ * son notas sobre el video, y los destacados se suman sin duplicar.
+ */
+export async function guardarAnalisisCamara(entrada: {
+  dia: string;
+  resumen?: string;
+  destacados?: {
+    archivo: string;
+    hora: string;
+    titulo: string;
+    motivo: string;
+    tipo: "venta_sin_cargar" | "faltante" | "proveedor" | "precio" | "problema" | "otro";
+    segundo?: number;
+  }[];
+}): Promise<Resultado<{ dia: string; destacados: number; resumen: boolean }>> {
+  try {
+    return { ok: true, datos: await guardarAnalisisDeCamara(entrada) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
 }

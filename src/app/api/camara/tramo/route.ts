@@ -1,4 +1,5 @@
 import {
+  analisisCamara,
   MAX_TRAMO_BYTES,
   esArchivoValido,
   esDiaValido,
@@ -22,6 +23,7 @@ export const dynamic = "force-dynamic";
  * - GET                 los días con grabaciones
  * - GET ?dia=           los tramos de ese día
  * - GET ?dia=&archivo=  el archivo, con soporte de Range (Safari lo exige)
+ * - GET ?dia=&analisis=1  el análisis del día (resumen y destacados)
  * - GET ?dia=&archivo=&transcripcion=1  lo que se dijo en ese tramo ({texto} o {texto: null})
  */
 export async function POST(request: Request) {
@@ -45,6 +47,7 @@ export async function GET(request: Request) {
 
   if (!dia) return Response.json({ dias: await listarDias() }, { headers: { "cache-control": "no-store" } });
   if (!esDiaValido(dia)) return Response.json({ error: "Día inválido." }, { status: 400 });
+  if (params.get("analisis")) return Response.json(await analisisCamara(dia), { headers: { "cache-control": "no-store" } });
   if (!archivo) return Response.json({ dia, tramos: await listarDia(dia) }, { headers: { "cache-control": "no-store" } });
   if (!esArchivoValido(archivo)) return Response.json({ error: "Archivo inválido." }, { status: 400 });
 

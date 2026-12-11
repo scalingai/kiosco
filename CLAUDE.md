@@ -423,6 +423,17 @@ con el día. El asistente lo lee con `camara.transcripciones(dia, desde?, hasta?
 (horas `HH:MM`) y el visor lo muestra debajo del reproductor
 (`/api/camara/tramo?...&transcripcion=1`).
 
+**El asistente se entera solo** (el server únicamente avisa, nunca escribe nada del
+negocio; sin `KIOSCO_AGENTS_SECRETO` no manda nada). Dos avisos al asistente de P al
+transcribir: (1) si un tramo nuevo dice «María» (sin tildes ni mayúsculas, palabra
+entera) → `[Cámara · María] …` enseguida, con el tramo y el siguiente si ya está
+transcripto; se marca `mariaAvisadoEn` en el json para no repetir; (2) al terminar
+la corrida, si hubo voz nueva con texto, UNA línea `[Cámara] Voz nueva …` (como mucho
+una cada 5 min). El análisis lo guarda el asistente con `guardarAnalisisCamara({dia,
+resumen?, destacados?})` en `AAAA-MM-DD/analisis.json` (merge: destacados sin duplicar
+por archivo+título, el resumen se reemplaza) y se lee con `camara.analisisCamara(dia)`;
+el visor muestra resumen y destacados (tocar uno salta al `segundo`) y marca los tramos.
+
 ## Cosas que ya mordieron
 
 - **PGlite no crea directorios anidados.** Hay que `mkdirSync(..., {recursive:true})`
