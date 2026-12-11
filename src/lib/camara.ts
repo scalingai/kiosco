@@ -40,6 +40,7 @@ export function guardarCuadro(bytes: Buffer, capturado?: number): number {
   const en = Date.now();
   const cuadro = { bytes, en, capturado: capturado && Number.isFinite(capturado) ? capturado : en };
   g.__cuadroCamara = cuadro;
+  guardarFotoCadaTanto(cuadro);
   // El stream (`/api/camara/vivo`) empuja cada cuadro apenas llega.
   for (const avisar of suscriptores) avisar(cuadro);
   return cuadro.en;
@@ -470,4 +471,45 @@ export async function guardarAnalisis(entrada: { dia: string; resumen?: string; 
   await mkdir(path.join(/*turbopackIgnore: true*/ carpetaCamara(), entrada.dia), { recursive: true });
   await writeFile(archivoAnalisis(entrada.dia), JSON.stringify(guardado));
   return { dia: entrada.dia, destacados: destacados.length, resumen: resumen !== null };
+}
+
+
+/* ───────── fotos: un cuadro cada 10 s, para que el asistente pueda «mirar» ───────── */
+
+const FOTO_CADA_MS = 10_000;
+const RE_FOTO = /^\d{2}-\d{2}-\d{2}\.jpg$/;
+const gf = globalThis as unknown as { __ultimaFotoCamara?: number };
+
+/**
+ * Guarda en disco un cuadro cada 10 s (`AAAA-MM-DD/fotos/HH-MM-SS.jpg`). El
+ * video no se puede cortar en el server (la imagen no trae ffmpeg), así que
+ * para mirar un momento puntual quedan estas fotos. Se borran con el día.
+ */
+function guardarFotoCadaTanto(cuadro: Cuadro) {
+  if ((gf.__ultimaFotoCamara ?? 0) + FOTO_CADA_MS > cuadro.en) return;
+  gf.__ultimaFotoCamara = cuadro.en;
+  const { dia, hora } = partesAR(cuadro.en);
+  const dir = path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia, "fotos");
+  void mkdir(dir, { recursive: true })
+    .then(() => writeFile(path.join(/*turbopackIgnore: true*/ dir, `${hora}.jpg`), cuadro.bytes))
+    .catch(() => {});
+}
+
+/** La foto guardada más cercana a una hora del día (HH:MM o HH:MM:SS). */
+export async function fotoMasCercana(dia: string, hora: string): Promise<{ hora: string; bytes: Buffer } | null> {
+  if (!esDiaValido(dia) || !/^\d{2}:\d{2}(:\d{2})?$/.test(hora)) return null;
+  const dir = path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia, "fotos");
+  const nombres = (await readdir(/*turbopackIgnore: true*/ dir).catch(() => [] as string[])).filter((n) => RE_FOTO.test(n));
+  if (nombres.length === 0) return null;
+  const aSeg = (h: string) => {
+    const [hh, mm, ss = "0"] = h.split(":");
+    return Number(hh) * 3600 + Number(mm) * 60 + Number(ss);
+  };
+  const buscada = aSeg(hora);
+  let mejor = nombres[0];
+  for (const n of nombres) {
+    if (Math.abs(aSeg(n.slice(0, 8).replaceAll("-", ":")) - buscada) < Math.abs(aSeg(mejor.slice(0, 8).replaceAll("-", ":")) - buscada)) mejor = n;
+  }
+  const bytes = await readFile(path.join(/*turbopackIgnore: true*/ dir, mejor)).catch(() => null);
+  return bytes ? { hora: mejor.slice(0, 8).replaceAll("-", ":"), bytes } : null;
 }

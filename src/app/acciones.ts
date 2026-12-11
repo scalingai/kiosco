@@ -1,7 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { guardarAnalisis as guardarAnalisisDeCamara, guardarPulida as guardarPulidaDeCamara } from "@/lib/camara";
+import {
+  fotoMasCercana,
+  guardarAnalisis as guardarAnalisisDeCamara,
+  guardarPulida as guardarPulidaDeCamara,
+  partesAR,
+  ultimoCuadro,
+} from "@/lib/camara";
 import {
   anularCompra,
   anularGasto,
@@ -1457,6 +1463,40 @@ export async function guardarAnalisisCamara(entrada: {
 }): Promise<Resultado<{ dia: string; destacados: number; resumen: boolean }>> {
   try {
     return { ok: true, datos: await guardarAnalisisDeCamara(entrada) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * El asistente «mira» la cámara: le manda a su chat, como adjunto, el cuadro
+ * en vivo (sin `hora`) o la foto guardada más cercana a una hora del día.
+ * No escribe nada del negocio; sólo manda la imagen.
+ */
+export async function verCamara(entrada: {
+  quien?: "p" | "d";
+  dia?: string;
+  hora?: string;
+}): Promise<Resultado<{ dia: string; hora: string }>> {
+  try {
+    const quien = quienValido(entrada.quien ?? "p");
+    let foto: { dia: string; hora: string; bytes: Buffer } | null = null;
+    if (entrada.hora) {
+      const dia = entrada.dia ?? partesAR(Date.now()).dia;
+      const f = await fotoMasCercana(dia, entrada.hora);
+      if (f) foto = { dia, ...f };
+    } else {
+      const c = ultimoCuadro();
+      if (c) {
+        const { dia, hora } = partesAR(c.en);
+        foto = { dia, hora: hora.replaceAll("-", ":"), bytes: c.bytes };
+      }
+    }
+    if (!foto) return { ok: false, error: "No hay imagen para ese momento (¿estaba transmitiendo?)." };
+    await enviarAlAsistente(quien, `[Cámara] Cuadro del ${foto.dia} a las ${foto.hora}.`, [
+      { nombre: `camara-${foto.dia}-${foto.hora.replaceAll(":", "")}.jpg`, datos: foto.bytes.toString("base64") },
+    ]);
+    return { ok: true, datos: { dia: foto.dia, hora: foto.hora } };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
