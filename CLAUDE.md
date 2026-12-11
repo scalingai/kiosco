@@ -434,6 +434,16 @@ resumen?, destacados?})` en `AAAA-MM-DD/analisis.json` (merge: destacados sin du
 por archivo+título, el resumen se reemplaza) y se lee con `camara.analisisCamara(dia)`;
 el visor muestra resumen y destacados (tocar uno salta al `segundo`) y marca los tramos.
 
+**La transcripción se pule, pero el original nunca se pisa** (11/12). Al transcriptor
+se le manda un `prompt` (castellano rioplatense + los ~30 productos más vendidos del
+mes, cacheado 1 h; tope ~200 palabras). La versión pulida con hablantes la escribe el
+asistente con `guardarTranscripcionPulida({dia, archivo, texto, hablantes?})`: una línea
+por intervención, `Agus P: …`, `Cliente: …`, `Persona 2: …`. Queda en el json del
+tramo como `pulida: {texto, hablantes, en}` al lado de `texto`/`segmentos`, que no se
+tocan. `camara.transcripciones` devuelve `archivo`, `segmentos` (desde/hasta, para
+separar intervenciones) y `pulida`; el visor muestra la pulida con cada hablante de un
+color y «Ver original» alterna.
+
 ## Cosas que ya mordieron
 
 - **PGlite no crea directorios anidados.** Hay que `mkdirSync(..., {recursive:true})`

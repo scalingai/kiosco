@@ -14,16 +14,38 @@ export type Transcripcion = { texto: string; segmentos: SegmentoTranscripto[] };
 
 const TIMEOUT_MS = 5 * 60_000;
 
+/**
+ * Pista para whisper («initial prompt»): lo orienta al castellano rioplatense y
+ * a las palabras del kiosco. Whisper sólo mira los últimos 224 tokens, así que
+ * el tope es de ~200 palabras (`armarPrompt`).
+ */
+export const PROMPT_BASE =
+  "Conversación en un kiosco de Villa Ballester, Argentina, en castellano rioplatense: vos, che, dale. " +
+  "Se habla de precios en pesos, Coca-Cola, Speed, Baggio, Manaos, Marlboro, Philip Morris, Lucky, panchos, alfajores, Mercado Pago, transferencia.";
+const MAX_PALABRAS_PROMPT = 200;
+
+/** El prompt base más palabras extra (productos, marcas), cortado al tope. */
+export function armarPrompt(extra: string[] = []): string {
+  const palabras = [PROMPT_BASE, ...extra.map((e) => e.trim()).filter(Boolean)].join(", ").split(/\s+/);
+  return palabras.slice(0, MAX_PALABRAS_PROMPT).join(" ");
+}
+
 export const urlDelTranscriptor = () =>
   (process.env.TRANSCRIPTOR_URL ?? "http://naviasoft_transcriptor:8000").replace(/\/+$/, "");
 
-export async function transcribir(bytes: Buffer | Uint8Array, nombreArchivo: string, tipo: string): Promise<Transcripcion> {
+export async function transcribir(
+  bytes: Buffer | Uint8Array,
+  nombreArchivo: string,
+  tipo: string,
+  opciones: { prompt?: string } = {},
+): Promise<Transcripcion> {
   const form = new FormData();
   form.append("file", new Blob([new Uint8Array(bytes)], { type: tipo || "application/octet-stream" }), nombreArchivo);
   form.append("model", process.env.TRANSCRIPTOR_MODELO ?? "Systran/faster-whisper-small");
   form.append("language", "es");
   form.append("response_format", "verbose_json");
   form.append("vad_filter", "true");
+  form.append("prompt", opciones.prompt ?? PROMPT_BASE);
 
   let respuesta: Response;
   try {

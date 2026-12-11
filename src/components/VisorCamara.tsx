@@ -5,7 +5,14 @@ import VivoSuave from "@/components/VivoSuave";
 import Aviso from "@/components/ui/Aviso";
 
 type Tramo = { archivo: string; hora: string; bytes: number };
-type Destacado = { archivo: string; hora: string; titulo: string; motivo: string; tipo: string; segundo?: number };
+type Destacado = {
+  archivo: string;
+  hora: string;
+  titulo: string;
+  motivo: string;
+  tipo: string;
+  segundo?: number;
+};
 type Analisis = { resumen: string | null; destacados: Destacado[] };
 
 const ROTULO_TIPO: Record<string, string> = {
@@ -17,10 +24,35 @@ const ROTULO_TIPO: Record<string, string> = {
   otro: "Otro",
 };
 
-const hhmm = (ms: number) =>
-  new Date(ms).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+// Un color suave por hablante, en orden de aparición (dos hablantes nunca comparten color).
+const COLORES_HABLANTE = [
+  "bg-sky-100",
+  "bg-amber-100",
+  "bg-emerald-100",
+  "bg-rose-100",
+  "bg-violet-100",
+  "bg-teal-100",
+];
+const coloresDeHablantes = (texto: string) => {
+  const m = new Map<string, string>();
+  for (const l of texto.split("\n")) {
+    const n = /^([^:]{1,40}):/.exec(l)?.[1];
+    if (n && !m.has(n)) m.set(n, COLORES_HABLANTE[m.size % COLORES_HABLANTE.length]);
+  }
+  return m;
+};
 
-const hoyAR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
+const hhmm = (ms: number) =>
+  new Date(ms).toLocaleTimeString("es-AR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Argentina/Buenos_Aires",
+  });
+
+const hoyAR = () =>
+  new Date().toLocaleDateString("sv-SE", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  });
 
 /**
  * El visor de la cámara: arriba el en vivo (el stream MJPEG con colchón, VivoSuave),
@@ -46,7 +78,10 @@ export default function VisorCamara() {
       try {
         const r = await fetch("/api/camara/estado", { cache: "no-store" });
         if (!r.ok || !vivo) return;
-        const d = (await r.json()) as { ultimoCuadroEn: number | null; ahora: number };
+        const d = (await r.json()) as {
+          ultimoCuadroEn: number | null;
+          ahora: number;
+        };
         setUltimoEn(d.ultimoCuadroEn);
         setAhora(d.ahora);
         const sin = d.ultimoCuadroEn === null || d.ahora - d.ultimoCuadroEn > 10_000;
@@ -101,15 +136,26 @@ export default function VisorCamara() {
 
   // Lo que se dijo en el tramo que se mira: undefined = pidiéndolo, null = sin transcribir.
   const [dicho, setDicho] = useState<string | null | undefined>(undefined);
+  // La versión pulida con hablantes (la escribe el asistente) y si se está mirando el original.
+  const [pulida, setPulida] = useState<string | null>(null);
+  const [verOriginal, setVerOriginal] = useState(false);
 
   useEffect(() => {
     if (!actual) return;
     let vigente = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- se vuelve a pedir al cambiar de tramo
     setDicho(undefined);
-    fetch(`/api/camara/tramo?dia=${dia}&archivo=${actual}&transcripcion=1`, { cache: "no-store" })
+    setPulida(null);
+    setVerOriginal(false);
+    fetch(`/api/camara/tramo?dia=${dia}&archivo=${actual}&transcripcion=1`, {
+      cache: "no-store",
+    })
       .then((r) => r.json())
-      .then((d: { texto: string | null }) => vigente && setDicho(d.texto))
+      .then((d: { texto: string | null; pulida?: { texto: string } | null }) => {
+        if (!vigente) return;
+        setDicho(d.texto);
+        setPulida(d.pulida?.texto ?? null);
+      })
       .catch(() => vigente && setDicho(null));
     return () => {
       vigente = false;
@@ -127,7 +173,9 @@ export default function VisorCamara() {
     setTramos(null);
     setActual(null);
     try {
-      const r = await fetch(`/api/camara/tramo?dia=${d}`, { cache: "no-store" });
+      const r = await fetch(`/api/camara/tramo?dia=${d}`, {
+        cache: "no-store",
+      });
       const j = (await r.json()) as { tramos?: Tramo[] };
       setTramos(j.tramos ?? []);
     } catch {
@@ -244,10 +292,41 @@ export default function VisorCamara() {
             className="aspect-video w-full max-w-2xl rounded-superficie border border-linea bg-black"
           />
         )}
-        {actual && dicho !== undefined && (
+        {actual && dicho !== undefined && pulida && !verOriginal && (
+          <div className="max-w-2xl space-y-1.5 text-[15px] leading-snug">
+            {(() => {
+              const colores = coloresDeHablantes(pulida);
+              return pulida
+                .split("\n")
+                .filter((l) => l.trim() !== "")
+                .map((linea, i) => {
+                  const m = /^([^:]{1,40}):\s*(.*)$/.exec(linea);
+                  return m ? (
+                    <p key={i} className={"rounded-control px-2.5 py-1.5 " + colores.get(m[1])}>
+                      <strong className="font-semibold">{m[1]}:</strong> {m[2]}
+                    </p>
+                  ) : (
+                    <p key={i} className="px-2.5 text-tinta-suave">
+                      {linea}
+                    </p>
+                  );
+                });
+            })()}
+          </div>
+        )}
+        {actual && dicho !== undefined && (!pulida || verOriginal) && (
           <p className="max-w-2xl text-sm text-tinta-suave">
             {dicho === null ? "Sin transcribir todavía." : dicho === "" ? "No se escucha nada en este tramo." : dicho}
           </p>
+        )}
+        {actual && pulida && (
+          <button
+            type="button"
+            onClick={() => setVerOriginal((v) => !v)}
+            className="text-xs text-acento hover:underline"
+          >
+            {verOriginal ? "Ver pulida" : "Ver original"}
+          </button>
         )}
 
         {tramos === null ? (
@@ -276,7 +355,10 @@ export default function VisorCamara() {
                     >
                       {t.hora.slice(0, 5)}
                       {destacadosPorArchivo.has(t.archivo) && (
-                        <span aria-label="Destacado" className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-deuda align-middle" />
+                        <span
+                          aria-label="Destacado"
+                          className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-deuda align-middle"
+                        />
                       )}
                     </button>
                   ))}

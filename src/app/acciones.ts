@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { guardarAnalisis as guardarAnalisisDeCamara } from "@/lib/camara";
+import { guardarAnalisis as guardarAnalisisDeCamara, guardarPulida as guardarPulidaDeCamara } from "@/lib/camara";
 import {
   anularCompra,
   anularGasto,
@@ -1457,6 +1457,24 @@ export async function guardarAnalisisCamara(entrada: {
 }): Promise<Resultado<{ dia: string; destacados: number; resumen: boolean }>> {
   try {
     return { ok: true, datos: await guardarAnalisisDeCamara(entrada) };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * El asistente guarda la versión pulida de la transcripción de un tramo, con
+ * una línea por intervención y prefijo `Nombre: …`. Va al json del tramo en la
+ * carpeta de la cámara (no en la base) y NUNCA pisa el texto original.
+ */
+export async function guardarTranscripcionPulida(entrada: {
+  dia: string;
+  archivo: string;
+  texto: string;
+  hablantes?: string[];
+}): Promise<Resultado<{ dia: string; archivo: string; hablantes: string[] }>> {
+  try {
+    return { ok: true, datos: await guardarPulidaDeCamara(entrada) };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }
