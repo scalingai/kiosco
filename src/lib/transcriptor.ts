@@ -19,7 +19,9 @@ const TIMEOUT_MS = 5 * 60_000;
  * a las palabras del kiosco. Whisper sólo mira los últimos 224 tokens, así que
  * el tope es de ~200 palabras (`armarPrompt`).
  */
-export const PROMPT_BASE = "Charla en un kiosco de Argentina, en castellano rioplatense: vos, che, dale, ¿cuánto sale?";
+// Sin palabras «raras»: en el silencio whisper copia la pista tal cual, y
+// «castellano rioplatense» se colaba en medio de las frases.
+export const PROMPT_BASE = "Che, ¿cuánto sale? Dale, gracias.";
 // OJO (11/12): con nombres de productos en el prompt, whisper rellenaba el ruido
 // repitiendo «Cerveza Brahma lata 473 ml» un minuto entero. El prompt va corto y
 // sin productos, y lo que igual se repita lo limpia `limpiarAlucinaciones`.
@@ -99,6 +101,7 @@ const FANTASMAS = [
   "castellano rioplatense",
   "con castellano rioplatense",
   "charla en un kiosco de argentina",
+  "che cuanto sale dale gracias",
 ];
 const normalizarFrase = (t: string) =>
   t
@@ -115,6 +118,13 @@ export function limpiarAlucinaciones(
   texto: string,
   segmentos: { texto: string }[] = [],
 ): { texto: string; alucinado: boolean } {
+  // La pista vieja del prompt colada en medio de una frase: se saca y se marca.
+  const RE_PISTA = /[,.]?\s*(?:(?:en|con)\s+)?castellano\s+rioplatense\b[,.:]?|[,.]?\s*(?:charla\s+|estaba\s+)?en\s+un\s+kiosco\s+de\s+argentina\b[,.:]?/giu;
+  if (RE_PISTA.test(texto)) {
+    const sinPista = texto.replace(RE_PISTA, "").replace(/\s{2,}/g, " ").replace(/^[\s,.]+/, "").trim();
+    const otro = limpiarAlucinaciones(sinPista, []);
+    return { texto: otro.texto, alucinado: true };
+  }
   // «no, no, no, no…» cuarenta veces dentro de un mismo segmento: se deja en tres.
   const RE_RAFAGA = /\b([\p{L}\d]{1,12})([\s,.]+\1\b){5,}[,.]?/giu;
   if (RE_RAFAGA.test(texto)) {
