@@ -34,9 +34,19 @@ export async function register() {
 
   // Las grabaciones de la cámara se borran a los 7 días (única excepción a
   // «nada se borra»: no son historia del negocio). Una vez por hora alcanza.
-  const { borrarGrabacionesViejas } = await import("@/lib/camara");
+  const { borrarGrabacionesViejas, transcribirPendientes } = await import("@/lib/camara");
   const limpiar = () =>
     borrarGrabacionesViejas().catch((error) => console.error("[camara] limpieza fallida:", error));
   setTimeout(limpiar, 30_000);
   setInterval(limpiar, 3_600_000);
+
+  // Cada 5 minutos se transcriben los tramos que todavía no tienen texto, de a
+  // uno (ver `transcribirPendientes`). Sólo en producción: en dev no hay
+  // transcriptor, salvo que se prenda a propósito con CAMARA_TRANSCRIBIR=1.
+  if (process.env.NODE_ENV === "production" || process.env.CAMARA_TRANSCRIBIR === "1") {
+    const transcribir = () =>
+      transcribirPendientes().catch((error) => console.error("[camara] transcripción fallida:", error));
+    setTimeout(transcribir, 60_000);
+    setInterval(transcribir, 300_000);
+  }
 }

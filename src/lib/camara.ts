@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
 
 /**
  * La cámara del mostrador (Agus, 11/12): una webcam transmite desde la compu y
@@ -150,4 +151,119 @@ export async function estadoCamara(dia?: string) {
     megas: Math.round((tramos.reduce((s, t) => s + t.bytes, 0) / 1048576) * 10) / 10,
     detalle: tramos,
   };
+}
+
+/* ───────── transcripción de las grabaciones ───────── */
+
+// Al lado de cada `HH-MM-SS.webm` queda un `HH-MM-SS.json` con lo que se dijo.
+// Si falla, el json guarda el error y cuántas veces se intentó: pasado el tope
+// no se insiste (un archivo roto no tiene que trabar a los que vienen detrás).
+export const REINTENTOS_TRANSCRIPCION = 3;
+const ANTIGUEDAD_MINIMA_MS = 90_000;
+
+type TranscripcionGuardada = {
+  texto?: string;
+  segmentos?: SegmentoTranscripto[];
+  transcriptoEn?: string;
+  error?: string;
+  intentos?: number;
+};
+
+const jsonDe = (archivo: string) => archivo.replace(/\.(webm|mp4)$/, ".json");
+
+async function leerJson(dia: string, archivo: string): Promise<TranscripcionGuardada | null> {
+  const crudo = await readFile(path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia, jsonDe(archivo)), "utf8").catch(() => null);
+  if (crudo === null) return null;
+  try {
+    return JSON.parse(crudo) as TranscripcionGuardada;
+  } catch {
+    return null;
+  }
+}
+
+/** Lo que se dijo en un tramo, o null si todavía no se transcribió. */
+export async function leerTranscripcion(dia: string, archivo: string) {
+  const j = await leerJson(dia, archivo);
+  if (!j || typeof j.texto !== "string") return null;
+  return { texto: j.texto, segmentos: j.segmentos ?? [], transcriptoEn: j.transcriptoEn ?? null };
+}
+
+const gt = globalThis as unknown as { __transcribiendoCamara?: boolean };
+
+/**
+ * Transcribe los tramos que todavía no tienen su json, del más viejo al más
+ * nuevo y DE A UNO (el transcriptor es un servidor chico y compartido). Sólo
+ * toma tramos de más de 90 s, para que ya hayan terminado de subirse. Un
+ * candado en memoria evita que dos corridas se pisen. Si el transcriptor falla,
+ * anota el error en el json y corta la corrida: no tiene sentido seguir
+ * golpeando un servicio caído.
+ */
+export async function transcribirPendientes(): Promise<{ hechos: number; fallidos: number; salteada?: boolean }> {
+  if (gt.__transcribiendoCamara) return { hechos: 0, fallidos: 0, salteada: true };
+  gt.__transcribiendoCamara = true;
+  let hechos = 0;
+  let fallidos = 0;
+  try {
+    const base = carpetaCamara();
+    for (const dia of (await listarDias()).reverse()) {
+      for (const t of await listarDia(dia)) {
+        const ruta = path.join(/*turbopackIgnore: true*/ base, dia, t.archivo);
+        const info = await stat(ruta).catch(() => null);
+        if (!info || Date.now() - info.mtimeMs < ANTIGUEDAD_MINIMA_MS) continue;
+        const previo = await leerJson(dia, t.archivo);
+        if (previo && typeof previo.texto === "string") continue;
+        const intentos = previo?.intentos ?? 0;
+        if (intentos >= REINTENTOS_TRANSCRIPCION) continue;
+
+        const destino = path.join(/*turbopackIgnore: true*/ base, dia, jsonDe(t.archivo));
+        try {
+          const bytes = await readFile(ruta);
+          const r = await transcribir(bytes, t.archivo, t.archivo.endsWith(".mp4") ? "video/mp4" : "video/webm");
+          const guardado: TranscripcionGuardada = {
+            texto: r.texto,
+            segmentos: r.segmentos,
+            transcriptoEn: new Date().toISOString(),
+          };
+          await writeFile(destino, JSON.stringify(guardado));
+          hechos++;
+        } catch (error) {
+          const guardado: TranscripcionGuardada = {
+            error: error instanceof Error ? error.message : String(error),
+            intentos: intentos + 1,
+          };
+          await writeFile(destino, JSON.stringify(guardado)).catch(() => {});
+          fallidos++;
+          return { hechos, fallidos };
+        }
+      }
+    }
+    return { hechos, fallidos };
+  } finally {
+    gt.__transcribiendoCamara = false;
+  }
+}
+
+const RE_HORA = /^\d{2}:\d{2}$/;
+
+/**
+ * Para el asistente (por /api/carga): lo que se dijo frente a la cámara un día,
+ * tramo por tramo. Sólo devuelve los tramos con texto; `pendientes` son los que
+ * todavía esperan su transcripción. Horas en «HH:MM», hora Argentina.
+ */
+export async function transcripciones(dia: string, desde?: string, hasta?: string) {
+  if (!esDiaValido(dia)) throw new Error("Día inválido: va como AAAA-MM-DD.");
+  if ((desde && !RE_HORA.test(desde)) || (hasta && !RE_HORA.test(hasta))) throw new Error("Las horas van como HH:MM.");
+  const tramos: { hora: string; texto: string }[] = [];
+  let pendientes = 0;
+  for (const t of await listarDia(dia)) {
+    const hhmm = t.hora.slice(0, 5);
+    if ((desde && hhmm < desde) || (hasta && hhmm > hasta)) continue;
+    const j = await leerJson(dia, t.archivo);
+    if (j && typeof j.texto === "string") {
+      if (j.texto.trim() !== "") tramos.push({ hora: t.hora, texto: j.texto.trim() });
+    } else if ((j?.intentos ?? 0) < REINTENTOS_TRANSCRIPCION) {
+      pendientes++;
+    }
+  }
+  return { dia, tramos, pendientes };
 }

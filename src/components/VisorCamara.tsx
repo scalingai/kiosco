@@ -60,6 +60,22 @@ export default function VisorCamara() {
   const [tramos, setTramos] = useState<Tramo[] | null>(null);
   const [actual, setActual] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Lo que se dijo en el tramo que se mira: undefined = pidiéndolo, null = sin transcribir.
+  const [dicho, setDicho] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (!actual) return;
+    let vigente = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- se vuelve a pedir al cambiar de tramo
+    setDicho(undefined);
+    fetch(`/api/camara/tramo?dia=${dia}&archivo=${actual}&transcripcion=1`, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { texto: string | null }) => vigente && setDicho(d.texto))
+      .catch(() => vigente && setDicho(null));
+    return () => {
+      vigente = false;
+    };
+  }, [dia, actual]);
 
   useEffect(() => {
     fetch("/api/camara/tramo", { cache: "no-store" })
@@ -155,6 +171,11 @@ export default function VisorCamara() {
             onEnded={siguiente}
             className="aspect-video w-full max-w-2xl rounded-superficie border border-linea bg-black"
           />
+        )}
+        {actual && dicho !== undefined && (
+          <p className="max-w-2xl text-sm text-tinta-suave">
+            {dicho === null ? "Sin transcribir todavía." : dicho === "" ? "No se escucha nada en este tramo." : dicho}
+          </p>
         )}
 
         {tramos === null ? (

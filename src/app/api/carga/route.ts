@@ -69,6 +69,7 @@ const LECTURAS: Record<string, Funcion> = {
   "caja.ventasPorDia": caja.ventasPorDia,
   "combos.listarCombos": combos.listarCombos,
   "camara.estadoCamara": camara.estadoCamara,
+  "camara.transcripciones": camara.transcripciones,
   "consignacion.estadoConsignacion": consignacion.estadoConsignacion,
   "compras.historialDeCompras": compras.historialDeCompras,
   "compras.primeraCompra": compras.primeraCompra,
