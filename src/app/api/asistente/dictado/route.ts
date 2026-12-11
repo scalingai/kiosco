@@ -1,13 +1,13 @@
-import { FaltaLaClave, VOCABULARIO_ASISTENTE, transcribir } from "@/lib/voz";
+import { transcribir } from "@/lib/voz";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-/** 25 MB es el techo de la API de Groq */
+/** Un tope razonable para un dictado */
 const LIMITE_BYTES = 25 * 1024 * 1024;
 
 /**
- * El dictado del asistente: Whisper (Groq) y nada más. Devuelve el texto para
+ * El dictado del asistente: Whisper local (el transcriptor) y nada más. Devuelve el texto para
  * que aparezca en la caja y la persona lo mire antes de mandarlo — no escribe
  * nada ni le habla al asistente solo. Detrás del PIN, como toda la API.
  */
@@ -26,11 +26,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "El audio es muy largo: dictá de a partes" }, { status: 413 });
   }
   try {
-    return Response.json({ texto: await transcribir(audio, VOCABULARIO_ASISTENTE) });
+    return Response.json({ texto: await transcribir(audio) });
   } catch (error) {
-    if (error instanceof FaltaLaClave) {
-      return Response.json({ error: error.message }, { status: 503 });
-    }
     console.error("[asistente/dictado]", error);
     return Response.json({ error: "No pude pasar el audio a texto. Probá de nuevo." }, { status: 502 });
   }
