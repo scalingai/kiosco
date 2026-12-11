@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import VivoSuave from "@/components/VivoSuave";
 import Aviso from "@/components/ui/Aviso";
 
 type Tramo = { archivo: string; hora: string; bytes: number };
@@ -11,7 +12,7 @@ const hhmm = (ms: number) =>
 const hoyAR = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 
 /**
- * El visor de la cámara: arriba el en vivo (un stream MJPEG en un `<img>`),
+ * El visor de la cámara: arriba el en vivo (el stream MJPEG con colchón, VivoSuave),
  * abajo las grabaciones del día con una tira por hora.
  */
 export default function VisorCamara() {
@@ -105,14 +106,11 @@ export default function VisorCamara() {
     <div className="space-y-5">
       <section className="space-y-2">
         <div className="relative max-w-2xl overflow-hidden rounded-superficie border border-linea bg-black">
-          {/* Un <img> sobre un stream multipart se ve como video en todos los navegadores. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          {/* Con 2 s de colchón, para que no se vea a los saltos (VivoSuave). */}
+          <VivoSuave
             key={conexion}
-            src={abrirVivo ? `/api/camara/vivo?c=${conexion}` : undefined}
-            alt="Cámara en vivo"
-            className="aspect-video w-full object-contain"
-            onError={() => setTimeout(() => setConexion((n) => n + 1), 2000)}
+            abierto={abrirVivo}
+            onCorte={() => setTimeout(() => setConexion((n) => n + 1), 2000)}
           />
           {!sinSenal && ultimoEn && (
             <span className="absolute left-2 top-2 flex items-center gap-1.5 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white">

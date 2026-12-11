@@ -5,7 +5,8 @@ import Aviso from "@/components/ui/Aviso";
 import Boton from "@/components/ui/Boton";
 
 const TRAMO_MS = 60_000;
-const CUADRO_MIN_MS = 150; // ~6-8 cuadros por segundo según lo que tarde la subida
+const CUADRO_CADA_MS = 125; // 8 cuadros por segundo, sacados a ritmo fijo
+const SUBIDAS_EN_VUELO = 3; // si la red no da, se saltean cuadros en vez de hacer cola
 const MAX_PENDIENTES = 20; // ~20 minutos en memoria si no hay red
 
 type Pendiente = { inicio: number; blob: Blob };
@@ -123,29 +124,40 @@ export default function Transmisor() {
     siguienteTramoRef.current = empezarTramo;
   }, [empezarTramo]);
 
-  /** Un cuadro por vez: el siguiente sale cuando terminó la subida del anterior (sin cola). */
+  /**
+   * Los cuadros se sacan a ritmo fijo y se suben en paralelo (hasta 3 a la vez),
+   * cada uno con la hora en que se sacó: el visor los reproduce con esa hora y
+   * así salen parejos aunque la subida tarde distinto cada vez.
+   */
+  const enVueloRef = useRef(0);
   const mandarCuadro = useCallback(async () => {
     const video = videoRef.current;
-    if (!video || video.videoWidth === 0) return;
+    if (!video || video.videoWidth === 0 || enVueloRef.current >= SUBIDAS_EN_VUELO) return;
+    const capturado = Date.now();
     const ancho = Math.min(640, video.videoWidth);
     const alto = Math.round((video.videoHeight * ancho) / video.videoWidth);
     const lienzo = document.createElement("canvas");
     lienzo.width = ancho;
     lienzo.height = alto;
     lienzo.getContext("2d")?.drawImage(video, 0, 0, ancho, alto);
-    const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", 0.5));
-    if (!blob) return;
-    await fetch("/api/camara/cuadro", { method: "POST", headers: { "content-type": "image/jpeg" }, body: blob }).catch(
-      () => new Promise((res) => setTimeout(res, 1000)),
-    );
+    enVueloRef.current++;
+    try {
+      const blob = await new Promise<Blob | null>((ok) => lienzo.toBlob(ok, "image/jpeg", 0.5));
+      if (!blob) return;
+      await fetch("/api/camara/cuadro", {
+        method: "POST",
+        headers: { "content-type": "image/jpeg", "x-capturado": String(capturado) },
+        body: blob,
+      }).catch(() => {});
+    } finally {
+      enVueloRef.current--;
+    }
   }, []);
 
   const bucleDeCuadros = useCallback(async () => {
     while (activoRef.current) {
-      const t0 = Date.now();
-      await mandarCuadro();
-      const resto = CUADRO_MIN_MS - (Date.now() - t0);
-      if (resto > 0) await new Promise((res) => setTimeout(res, resto));
+      void mandarCuadro();
+      await new Promise((res) => setTimeout(res, CUADRO_CADA_MS));
     }
   }, [mandarCuadro]);
 
@@ -320,7 +332,7 @@ export default function Transmisor() {
         </div>
       </dl>
       <p className="text-xs text-tinta-suave">
-        Graba un archivo por minuto y manda unos 6 cuadros por segundo para el en vivo (sin sonido; el audio queda en las grabaciones). Si se recarga la página, hay
+        Graba un archivo por minuto y manda 8 cuadros por segundo para el en vivo (sin sonido; el audio queda en las grabaciones). Si se recarga la página, hay
         que tocar «Transmitir» de nuevo (el navegador no deja arrancar la cámara solo).
       </p>
     </div>
