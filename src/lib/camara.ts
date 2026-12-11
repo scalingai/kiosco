@@ -295,7 +295,7 @@ export async function transcribirPendientes(): Promise<{ hechos: number; fallido
         try {
           const bytes = await readFile(ruta);
           const r = await transcribir(bytes, t.archivo, t.archivo.endsWith(".mp4") ? "video/mp4" : "video/webm");
-          const limpio = limpiarAlucinaciones(r.texto);
+          const limpio = limpiarAlucinaciones(r.texto, r.segmentos);
           const guardado: TranscripcionGuardada = {
             texto: limpio.texto,
             segmentos: limpio.alucinado ? [] : r.segmentos,

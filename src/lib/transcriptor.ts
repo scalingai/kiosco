@@ -88,9 +88,14 @@ export async function transcribir(
  * una y otra vez. Junta las repeticiones seguidas en una sola y, si el tramo es
  * casi todo eso, lo da por vacío. Devuelve también si hubo que limpiar.
  */
-export function limpiarAlucinaciones(texto: string): { texto: string; alucinado: boolean } {
-  const partes = texto
-    .split(/[,.;!?¿¡\n]+/)
+export function limpiarAlucinaciones(
+  texto: string,
+  segmentos: { texto: string }[] = [],
+): { texto: string; alucinado: boolean } {
+  // Si whisper cortó en segmentos, esos son las «partes»: la repetición a veces
+  // viene sin comas («No lo cierre No lo cierre…»).
+  const deSegmentos = segmentos.map((s) => s.texto.replace(/[,.;!?¿¡]+/g, "").trim()).filter(Boolean);
+  const partes = (deSegmentos.length >= 3 ? deSegmentos : texto.split(/[,.;!?¿¡\n]+/))
     .map((p) => p.trim())
     .filter(Boolean);
   if (partes.length < 3) return { texto, alucinado: false };
