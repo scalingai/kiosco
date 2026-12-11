@@ -27,13 +27,16 @@ export function carpetaCamara(): string {
 
 /* ───────── en vivo: el último cuadro, en memoria ───────── */
 
-type Cuadro = { bytes: Buffer; en: number };
+// en = cuándo llegó al server; capturado = cuándo lo sacó la cámara (reloj del
+// transmisor), que es lo que usa el visor para reproducir parejo.
+type Cuadro = { bytes: Buffer; en: number; capturado: number };
 type Suscriptor = (cuadro: Cuadro) => void;
 const g = globalThis as unknown as { __cuadroCamara?: Cuadro; __suscriptoresCamara?: Set<Suscriptor> };
 const suscriptores = (g.__suscriptoresCamara ??= new Set<Suscriptor>());
 
-export function guardarCuadro(bytes: Buffer): number {
-  const cuadro = { bytes, en: Date.now() };
+export function guardarCuadro(bytes: Buffer, capturado?: number): number {
+  const en = Date.now();
+  const cuadro = { bytes, en, capturado: capturado && Number.isFinite(capturado) ? capturado : en };
   g.__cuadroCamara = cuadro;
   // El stream (`/api/camara/vivo`) empuja cada cuadro apenas llega.
   for (const avisar of suscriptores) avisar(cuadro);

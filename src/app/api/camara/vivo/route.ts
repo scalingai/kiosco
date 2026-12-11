@@ -22,12 +22,12 @@ export async function GET(request: Request) {
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      const mandar = ({ bytes }: { bytes: Buffer }) => {
+      const mandar = ({ bytes, capturado }: { bytes: Buffer; capturado: number }) => {
         // Si el cliente no lee y se acumula, se descarta el cuadro: el en vivo no hace cola.
         if ((controller.desiredSize ?? 1) <= 0) return;
         try {
           controller.enqueue(
-            codificador.encode(`--cuadro\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.length}\r\n\r\n`),
+            codificador.encode(`--cuadro\r\nContent-Type: image/jpeg\r\nContent-Length: ${bytes.length}\r\nX-Capturado: ${capturado}\r\n\r\n`),
           );
           controller.enqueue(new Uint8Array(bytes));
           controller.enqueue(codificador.encode("\r\n"));

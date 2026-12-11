@@ -18,7 +18,8 @@ export async function POST(request: Request) {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) {
     return Response.json({ error: "No es un JPEG." }, { status: 400 });
   }
-  return Response.json({ ok: true, en: guardarCuadro(bytes) });
+  const capturado = Number(request.headers.get("x-capturado"));
+  return Response.json({ ok: true, en: guardarCuadro(bytes, capturado) });
 }
 
 export async function GET() {
