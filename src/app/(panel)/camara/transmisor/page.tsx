@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Transmisor from "@/components/Transmisor";
 
+// Sin datos del server, Next la querría prerenderizar en el build, y algo del
+// layout del panel usa useSearchParams: el build se cae. Como todas las demás.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Transmisor de cámara · El Osito" };
 
 export default function PaginaTransmisor() {

@@ -75,10 +75,10 @@ export function extensionDe(tipo: string): "webm" | "mp4" {
 
 export async function guardarTramo(inicioMs: number, bytes: Buffer, ext: "webm" | "mp4") {
   const { dia, hora } = partesAR(inicioMs);
-  const dir = path.join(carpetaCamara(), dia);
+  const dir = path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia);
   await mkdir(dir, { recursive: true });
   const archivo = `${hora}.${ext}`;
-  await writeFile(path.join(dir, archivo), bytes);
+  await writeFile(path.join(/*turbopackIgnore: true*/ dir, archivo), bytes);
   return { dia, archivo };
 }
 
@@ -86,7 +86,7 @@ export type TramoListado = { archivo: string; hora: string; bytes: number };
 
 export async function listarDias(): Promise<string[]> {
   try {
-    const nombres = await readdir(carpetaCamara());
+    const nombres = await readdir(/*turbopackIgnore: true*/ carpetaCamara());
     return nombres.filter(esDiaValido).sort().reverse();
   } catch {
     return [];
@@ -94,23 +94,23 @@ export async function listarDias(): Promise<string[]> {
 }
 
 export async function listarDia(dia: string): Promise<TramoListado[]> {
-  const dir = path.join(carpetaCamara(), dia);
+  const dir = path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia);
   let nombres: string[];
   try {
-    nombres = await readdir(dir);
+    nombres = await readdir(/*turbopackIgnore: true*/ dir);
   } catch {
     return [];
   }
   const tramos: TramoListado[] = [];
   for (const archivo of nombres.filter(esArchivoValido).sort()) {
-    const info = await stat(path.join(dir, archivo)).catch(() => null);
+    const info = await stat(path.join(/*turbopackIgnore: true*/ dir, archivo)).catch(() => null);
     if (info) tramos.push({ archivo, hora: archivo.slice(0, 8).replaceAll("-", ":"), bytes: info.size });
   }
   return tramos;
 }
 
 export async function leerTramo(dia: string, archivo: string): Promise<Buffer | null> {
-  return readFile(path.join(carpetaCamara(), dia, archivo)).catch(() => null);
+  return readFile(path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia, archivo)).catch(() => null);
 }
 
 /**
@@ -122,7 +122,7 @@ export async function borrarGrabacionesViejas(): Promise<number> {
   let borrados = 0;
   for (const dia of await listarDias()) {
     if (dia < limite) {
-      await rm(path.join(carpetaCamara(), dia), { recursive: true, force: true });
+      await rm(path.join(/*turbopackIgnore: true*/ carpetaCamara(), dia), { recursive: true, force: true });
       borrados++;
     }
   }
