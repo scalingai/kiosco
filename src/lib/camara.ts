@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { enviarAlAsistente } from "@/lib/asistente";
-import { transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
+import { armarPrompt, transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
 
 /**
  * La cámara del mostrador (Agus, 11/12): una webcam transmite desde la compu y
@@ -170,7 +170,42 @@ type TranscripcionGuardada = {
   intentos?: number;
   /** Cuándo se le avisó al asistente que alguien dijo «María» en este tramo. */
   mariaAvisadoEn?: string;
+  /** Versión corregida y separada por hablante; la escribe el asistente. El original no se toca. */
+  pulida?: Pulida;
 };
+
+export type Pulida = { texto: string; hablantes: string[]; en: string };
+export const MAX_PULIDA = 20_000;
+
+const gp = globalThis as unknown as { __promptCamara?: { en: number; texto: string } };
+
+/**
+ * El prompt de whisper: la base fija más los ~30 productos más vendidos del
+ * último mes. Se arma una vez por hora; si la base no contesta, queda el fijo.
+ */
+async function promptDeTranscripcion(): Promise<string> {
+  if (gp.__promptCamara && Date.now() - gp.__promptCamara.en < 3_600_000) return gp.__promptCamara.texto;
+  let nombres: string[] = [];
+  try {
+    const { getDb } = await import("@/db/client");
+    const { ventas, ventasItems, productos } = await import("@/db/schema");
+    const { and, desc, eq, gte, isNull, sql } = await import("drizzle-orm");
+    const db = await getDb();
+    const filas = await db
+      .select({ nombre: productos.nombre })
+      .from(ventasItems)
+      .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
+      .innerJoin(productos, eq(productos.id, ventasItems.productoId))
+      .where(and(isNull(ventas.anuladoEn), gte(ventas.creadoEn, sql`now() - interval '30 days'`)))
+      .groupBy(productos.nombre)
+      .orderBy(desc(sql`sum(${ventasItems.cantidad})`))
+      .limit(30);
+    nombres = filas.map((f) => f.nombre);
+  } catch {}
+  const texto = armarPrompt(nombres);
+  gp.__promptCamara = { en: Date.now(), texto };
+  return texto;
+}
 
 const jsonDe = (archivo: string) => archivo.replace(/\.(webm|mp4)$/, ".json");
 
@@ -188,7 +223,7 @@ async function leerJson(dia: string, archivo: string): Promise<TranscripcionGuar
 export async function leerTranscripcion(dia: string, archivo: string) {
   const j = await leerJson(dia, archivo);
   if (!j || typeof j.texto !== "string") return null;
-  return { texto: j.texto, segmentos: j.segmentos ?? [], transcriptoEn: j.transcriptoEn ?? null };
+  return { texto: j.texto, segmentos: j.segmentos ?? [], transcriptoEn: j.transcriptoEn ?? null, pulida: j.pulida ?? null };
 }
 
 const gt = globalThis as unknown as {
@@ -282,7 +317,9 @@ export async function transcribirPendientes(): Promise<{ hechos: number; fallido
         const destino = path.join(/*turbopackIgnore: true*/ base, dia, jsonDe(t.archivo));
         try {
           const bytes = await readFile(ruta);
-          const r = await transcribir(bytes, t.archivo, t.archivo.endsWith(".mp4") ? "video/mp4" : "video/webm");
+          const r = await transcribir(bytes, t.archivo, t.archivo.endsWith(".mp4") ? "video/mp4" : "video/webm", {
+            prompt: await promptDeTranscripcion(),
+          });
           const guardado: TranscripcionGuardada = {
             texto: r.texto,
             segmentos: r.segmentos,
@@ -322,19 +359,56 @@ const RE_HORA = /^\d{2}:\d{2}$/;
 export async function transcripciones(dia: string, desde?: string, hasta?: string) {
   if (!esDiaValido(dia)) throw new Error("Día inválido: va como AAAA-MM-DD.");
   if ((desde && !RE_HORA.test(desde)) || (hasta && !RE_HORA.test(hasta))) throw new Error("Las horas van como HH:MM.");
-  const tramos: { hora: string; texto: string }[] = [];
+  const tramos: {
+    hora: string;
+    archivo: string;
+    texto: string;
+    segmentos: SegmentoTranscripto[];
+    pulida?: Pulida;
+  }[] = [];
   let pendientes = 0;
   for (const t of await listarDia(dia)) {
     const hhmm = t.hora.slice(0, 5);
     if ((desde && hhmm < desde) || (hasta && hhmm > hasta)) continue;
     const j = await leerJson(dia, t.archivo);
     if (j && typeof j.texto === "string") {
-      if (j.texto.trim() !== "") tramos.push({ hora: t.hora, texto: j.texto.trim() });
+      if (j.texto.trim() !== "") {
+        tramos.push({
+          hora: t.hora,
+          archivo: t.archivo,
+          texto: j.texto.trim(),
+          segmentos: j.segmentos ?? [],
+          ...(j.pulida ? { pulida: j.pulida } : {}),
+        });
+      }
     } else if ((j?.intentos ?? 0) < REINTENTOS_TRANSCRIPCION) {
       pendientes++;
     }
   }
   return { dia, tramos, pendientes };
+}
+
+/**
+ * La versión pulida de un tramo (la escribe el asistente): una línea por
+ * intervención, `Nombre: …`. Se suma al json del tramo; el original no se toca.
+ */
+export async function guardarPulida(entrada: { dia: string; archivo: string; texto: string; hablantes?: string[] }) {
+  if (!esDiaValido(entrada.dia)) throw new Error("Día inválido: va como AAAA-MM-DD.");
+  if (!esArchivoValido(entrada.archivo)) throw new Error("Archivo inválido: va como HH-MM-SS.webm.");
+  const texto = (entrada.texto ?? "").trim();
+  if (texto === "") throw new Error("El texto está vacío.");
+  if (texto.length > MAX_PULIDA) throw new Error(`El texto pasa de ${MAX_PULIDA} caracteres.`);
+  const previo = await leerJson(entrada.dia, entrada.archivo);
+  if (!previo || typeof previo.texto !== "string") throw new Error("Ese tramo todavía no tiene transcripción original.");
+  const hablantes =
+    entrada.hablantes?.map((h) => h.trim()).filter(Boolean) ??
+    [...new Set([...texto.matchAll(/^([^:\n]{1,40}):/gm)].map((m) => m[1].trim()))];
+  const pulida: Pulida = { texto, hablantes, en: new Date().toISOString() };
+  await writeFile(
+    path.join(/*turbopackIgnore: true*/ carpetaCamara(), entrada.dia, jsonDe(entrada.archivo)),
+    JSON.stringify({ ...previo, pulida }),
+  );
+  return { dia: entrada.dia, archivo: entrada.archivo, hablantes };
 }
 
 /* ───────── el análisis del día (lo escribe el asistente) ───────── */

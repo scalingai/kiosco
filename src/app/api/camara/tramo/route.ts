@@ -53,7 +53,7 @@ export async function GET(request: Request) {
 
   if (params.get("transcripcion")) {
     const t = await leerTranscripcion(dia, archivo);
-    return Response.json({ texto: t?.texto ?? null }, { headers: { "cache-control": "no-store" } });
+    return Response.json({ texto: t?.texto ?? null, pulida: t?.pulida ?? null }, { headers: { "cache-control": "no-store" } });
   }
 
   const datos = await leerTramo(dia, archivo);
