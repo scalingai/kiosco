@@ -49,6 +49,13 @@ import { formatearCentavos, parsearMonto } from "@/lib/plata";
 import { normalizarCodigo, pareceCodigoDeBarras } from "@/lib/codigos";
 import type { ProductoVendible } from "@/lib/stock";
 
+/**
+ * En el mostrador se cobra en efectivo o por Mercado Pago. Banco se sacó
+ * (Agus, 11/12): las transferencias entran al alias de MP. Sigue existiendo
+ * como medio en las compras y los gastos.
+ */
+const MEDIOS_DEL_MOSTRADOR = ["efectivo", "mercadopago"] as const;
+
 /** Cuántas sugerencias se dibujan mientras se escribe. */
 const MAXIMO = 8;
 
@@ -1616,6 +1623,8 @@ export default function Mostrador({
               }}
               totalCentavos={total}
               conVuelto
+              medios={MEDIOS_DEL_MOSTRADOR}
+              conLogos
             />
           </>
         )}
