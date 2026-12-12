@@ -1643,6 +1643,19 @@ export async function catalogoCompacto(): Promise<string[]> {
  * escanea el origen. Para el asistente, que revisa qué falta escanear y
  * coteja los códigos cargados contra los catálogos de los súper.
  */
+/**
+ * «id | nombre | código | foto» de todo el catálogo activo, una línea por
+ * producto. Es para que el asistente sepa a quién le falta foto sin que la
+ * respuesta se recorte: la lista completa con todos los campos no entra.
+ */
+export async function fotosCompacto(): Promise<string[]> {
+  const productos = await listarParaVender();
+  return productos.map(
+    (p) =>
+      `${p.id} | ${p.nombre} | ${p.codigoBarras ?? "—"} | ${p.imagenUrl ? "foto" : "—"}`,
+  );
+}
+
 export async function codigosCompacto(): Promise<string[]> {
   const productos = await listarParaVender();
   return productos

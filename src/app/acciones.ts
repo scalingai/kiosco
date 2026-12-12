@@ -593,6 +593,34 @@ export async function editarProducto(
   }
 }
 
+/**
+ * Poner la foto a muchos productos de una (el asistente, con las fotos que
+ * encontró en los catálogos de los súper). Es lo mismo que editar la ficha
+ * uno por uno, sólo la foto: el que falla no frena a los demás y se cuenta.
+ */
+export async function ponerFotos(
+  fotos: { id: string; imagenUrl: string }[],
+): Promise<Resultado<{ puestas: number; fallaron: { id: string; error: string }[] }>> {
+  if (!Array.isArray(fotos) || fotos.length === 0) {
+    return { ok: false, error: "No vino ninguna foto" };
+  }
+  if (fotos.length > 500) return { ok: false, error: "Máximo 500 por vez" };
+  let puestas = 0;
+  const fallaron: { id: string; error: string }[] = [];
+  for (const { id, imagenUrl } of fotos) {
+    try {
+      if (!/^https:\/\//.test(imagenUrl ?? "")) throw new Error("La foto tiene que ser https");
+      const fila = await actualizarProducto(id, { imagenUrl });
+      if (fila) puestas++;
+      else fallaron.push({ id, error: "No existe ese producto" });
+    } catch (error) {
+      fallaron.push({ id, error: mensaje(error) });
+    }
+  }
+  if (puestas) revalidatePath("/", "layout");
+  return { ok: true, datos: { puestas, fallaron } };
+}
+
 /** Sacar de la lista varios productos de una, desde la selección múltiple. */
 export async function archivarVarios(
   ids: string[],
