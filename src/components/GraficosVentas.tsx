@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ordenDeJornada } from "@/lib/analisis-cuentas";
 import { formatearCentavos } from "@/lib/plata";
 
 /*
@@ -111,12 +112,11 @@ export function MapaDeHoras({
   const [activa, setActiva] = useState<{ dia: number; hora: number } | null>(null);
   const indice = new Map(celdas.map((c) => [`${c.dia}-${c.hora}`, c]));
   const maximo = Math.max(1, ...celdas.map((c) => c.ventas));
-  // Sólo las horas en que el kiosco tuvo movimiento alguna vez: veinticuatro
-  // columnas con la madrugada vacía achican lo que importa.
-  const horas = celdas.map((c) => c.hora);
-  const desde = horas.length ? Math.min(...horas) : 8;
-  const hasta = horas.length ? Math.max(...horas) : 22;
-  const columnas = Array.from({ length: hasta - desde + 1 }, (_, i) => desde + i);
+  // En orden de jornada (6 … 23, 0 … 5: la madrugada al final) y sólo las
+  // horas en que el kiosco vendió alguna vez: veinticuatro columnas con
+  // horas vacías achican lo que importa.
+  const conVentas = new Set(celdas.map((c) => c.hora));
+  const columnas = ordenDeJornada().filter((h) => conVentas.has(h));
 
   const pico = celdas.reduce<(typeof celdas)[number] | null>(
     (mejor, c) => (!mejor || c.ventas > mejor.ventas ? c : mejor),
@@ -154,7 +154,7 @@ export function MapaDeHoras({
           <span />
           {columnas.map((h) => (
             <span key={h} className="cifra text-center text-[0.6rem] text-tinta-suave">
-              {h % 2 === 0 ? h : ""}
+              {columnas.indexOf(h) % 2 === 0 ? h : ""}
             </span>
           ))}
           {DIAS.map((nombre, dia) => (

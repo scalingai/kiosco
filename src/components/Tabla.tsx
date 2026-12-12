@@ -13,6 +13,8 @@ export type Columna<T> = {
   celda: (fila: T) => ReactNode;
   /** el pie de la columna, cuando hay algo que totalizar */
   total?: (filas: T[]) => ReactNode;
+  /** el título se vuelve un botón que ordena por esta columna (hace falta `orden` + `alOrdenar` en la tabla) */
+  ordenable?: boolean;
 };
 
 /**
@@ -40,6 +42,8 @@ export default function Tabla<T>({
   alClickearFila,
   seleccion,
   cabeceraFija,
+  orden,
+  alOrdenar,
 }: {
   columnas: Columna<T>[];
   filas: T[];
@@ -54,6 +58,9 @@ export default function Tabla<T>({
    * la caja de la tabla ya scrollea de costado.
    */
   cabeceraFija?: boolean;
+  /** el orden actual, para marcar ▲▼ en el encabezado; el orden en sí lo hace quien llama */
+  orden?: { clave: string; desc: boolean };
+  alOrdenar?: (clave: string) => void;
   /**
    * Con esto la tabla dibuja una columna de casillas al principio. La lista de
    * elegidos vive afuera: así una barra de acciones puede juntar lo marcado en
@@ -113,7 +120,21 @@ export default function Tabla<T>({
                   (i === 0 && !seleccion ? " sticky left-0 z-10 bg-tarjeta" : "")
                 }
               >
-                {columna.titulo}
+                {columna.ordenable && alOrdenar ? (
+                  <button
+                    type="button"
+                    onClick={() => alOrdenar(columna.clave)}
+                    aria-label={`Ordenar por ${columna.titulo}`}
+                    className="inline-flex items-center gap-0.5 hover:text-tinta"
+                  >
+                    {columna.titulo}
+                    <span className={orden?.clave === columna.clave ? "text-tinta" : "opacity-30"}>
+                      {orden?.clave === columna.clave ? (orden.desc ? "▼" : "▲") : "↕"}
+                    </span>
+                  </button>
+                ) : (
+                  columna.titulo
+                )}
                 {columna.ayuda && (
                   <span className="mt-0.5 block text-[0.65rem] leading-tight opacity-70">
                     {columna.ayuda}
