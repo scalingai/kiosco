@@ -2,9 +2,10 @@ import "server-only";
 
 import { and, gte, isNull, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { productos, ventas, ventasItems, ventasPagos } from "@/db/schema";
+import { categorias, productos, ventas, ventasItems, ventasPagos } from "@/db/schema";
 import { MEDIOS, type MedioPago } from "@/lib/negocio";
 import { correrPeriodo, resolverRango, type Rango } from "@/lib/periodo";
+import { listarStock } from "@/lib/stock";
 
 /**
  * Las cuentas de la solapa «Análisis» de Ventas.
@@ -21,6 +22,9 @@ import { correrPeriodo, resolverRango, type Rango } from "@/lib/periodo";
 /** La hora del kiosco. La base guarda UTC; el mostrador vive en Argentina. */
 const ZONA = "America/Argentina/Buenos_Aires";
 
+/** Seis horas: el corte de la jornada (`CORTE_JORNADA_HORAS` en periodo.ts). */
+const CORTE_SQL = sql.raw("interval '6 hours'");
+
 function condicion(rango: Rango) {
   return and(
     isNull(ventas.anuladoEn),
@@ -30,8 +34,16 @@ function condicion(rango: Rango) {
   );
 }
 
-/** El período de antes, del mismo largo: la semana pasada, el mes pasado. */
+/**
+ * El período de antes, del mismo largo: la semana pasada, el mes pasado. Un
+ * día se compara con el MISMO día de la semana anterior (un sábado con otro
+ * sábado), no con el de ayer: un lunes y un sábado no se parecen.
+ */
 export function rangoAnterior(rango: Rango): Rango | null {
+  if (rango.periodo === "dia") {
+    const f = new Date(Date.parse(`${rango.fecha}T12:00:00Z`) - 7 * 86_400_000);
+    return resolverRango("dia", f.toISOString().slice(0, 10));
+  }
   const fecha = correrPeriodo(rango.periodo, rango.fecha, -1);
   return fecha ? resolverRango(rango.periodo, fecha) : null;
 }
@@ -155,8 +167,9 @@ export async function porHora(rango: Rango): Promise<Celda[]> {
   const local = sql`(${ventas.creadoEn} at time zone ${sql.raw(`'${ZONA}'`)})`;
   const filas = await db
     .select({
-      // isodow: 1 = lunes … 7 = domingo
-      dia: sql<string>`extract(isodow from ${local})`,
+      // isodow: 1 = lunes … 7 = domingo. Del día de la JORNADA: lo vendido a
+      // las 2:00 del sábado es del viernes.
+      dia: sql<string>`extract(isodow from ${local} - ${CORTE_SQL})`,
       hora: sql<string>`extract(hour from ${local})`,
       ventas: sql<string>`count(*)`,
       cobrado: sql<string>`sum(${ventas.montoCentavos})`,
@@ -190,7 +203,17 @@ export type ProductoVendido = {
   gananciaCentavos: number | null;
   /** unidades del período anterior, para la tendencia */
   unidadesAntes: number | null;
+  /** lo que costó lo vendido CON costo congelado (la base del «% arriba del costo») */
+  costoCentavos: number;
+  /** unidades de los renglones con costo */
+  unidadesConCosto: number;
+  /** el rubro chico del producto; «Sin rubro» si no tiene */
+  rubro: string;
+  /** cuánto hay ahora (calculado); null = no se sabe, nunca cero */
+  hay: number | null;
 };
+
+export const SIN_RUBRO = "Sin rubro";
 
 async function vendidos(rango: Rango) {
   const db = await getDb();
@@ -204,11 +227,15 @@ async function vendidos(rango: Rango) {
       unidades: sql<string>`sum(${ventasItems.cantidad})`,
       vendido: sql<string>`sum(${ventasItems.precioUnitarioCentavos} * ${ventasItems.cantidad})`,
       conCosto: sql<string>`count(*) filter (where ${ventasItems.costoUnitarioCentavos} is not null)`,
+      costo: sql<string>`coalesce(sum(${ventasItems.costoUnitarioCentavos} * ${ventasItems.cantidad}) filter (where ${ventasItems.costoUnitarioCentavos} is not null), 0)`,
+      unidadesConCosto: sql<string>`coalesce(sum(${ventasItems.cantidad}) filter (where ${ventasItems.costoUnitarioCentavos} is not null), 0)`,
+      rubro: sql<string>`coalesce(max(${categorias.nombre}), ${SIN_RUBRO})`,
       ganancia: sql<string>`sum((${ventasItems.precioUnitarioCentavos} - ${ventasItems.costoUnitarioCentavos}) * ${ventasItems.cantidad}) filter (where ${ventasItems.costoUnitarioCentavos} is not null)`,
     })
     .from(ventasItems)
     .innerJoin(ventas, sql`${ventas.id} = ${ventasItems.ventaId}`)
     .leftJoin(productos, sql`${productos.id} = ${ventasItems.productoId}`)
+    .leftJoin(categorias, sql`${categorias.id} = ${productos.categoriaId}`)
     .where(condicion(rango))
     .groupBy(clave, ventasItems.productoId);
 }
@@ -217,10 +244,12 @@ export async function productosVendidos(
   rango: Rango,
 ): Promise<ProductoVendido[]> {
   const anterior = rangoAnterior(rango);
-  const [ahora, antes] = await Promise.all([
+  const [ahora, antes, stock] = await Promise.all([
     vendidos(rango),
     anterior ? vendidos(anterior) : Promise.resolve(null),
+    listarStock(),
   ]);
+  const hayDe = new Map(stock.map((f) => [f.id, f.hay]));
   const previas = new Map(antes?.map((f) => [f.clave, Number(f.unidades)]));
   return ahora
     .map((f) => ({
@@ -231,8 +260,103 @@ export async function productosVendidos(
       vendidoCentavos: Number(f.vendido),
       gananciaCentavos: Number(f.conCosto) > 0 ? Number(f.ganancia) : null,
       unidadesAntes: antes ? (previas.get(f.clave) ?? 0) : null,
+      costoCentavos: Number(f.costo),
+      unidadesConCosto: Number(f.unidadesConCosto),
+      rubro: f.rubro,
+      hay: f.productoId ? (hayDe.get(f.productoId) ?? null) : null,
     }))
     .sort((a, b) => b.vendidoCentavos - a.vendidoCentavos);
+}
+
+/* ── Por rubro ───────────────────────────────────────────────────────────── */
+
+export type RubroVendido = {
+  rubro: string;
+  unidades: number;
+  vendidoCentavos: number;
+  /** null cuando NINGÚN renglón del rubro tenía costo */
+  gananciaCentavos: number | null;
+  /** lo que costó lo vendido con costo congelado */
+  costoCentavos: number;
+};
+
+/** Una fila por rubro, de una consulta agregada propia (no suma filas dibujadas). */
+export async function ventasPorRubro(rango: Rango): Promise<RubroVendido[]> {
+  const db = await getDb();
+  const rubro = sql<string>`coalesce(${categorias.nombre}, ${SIN_RUBRO})`;
+  const filas = await db
+    .select({
+      rubro,
+      unidades: sql<string>`sum(${ventasItems.cantidad})`,
+      vendido: sql<string>`sum(${ventasItems.precioUnitarioCentavos} * ${ventasItems.cantidad})`,
+      conCosto: sql<string>`count(*) filter (where ${ventasItems.costoUnitarioCentavos} is not null)`,
+      costo: sql<string>`coalesce(sum(${ventasItems.costoUnitarioCentavos} * ${ventasItems.cantidad}) filter (where ${ventasItems.costoUnitarioCentavos} is not null), 0)`,
+      ganancia: sql<string>`sum((${ventasItems.precioUnitarioCentavos} - ${ventasItems.costoUnitarioCentavos}) * ${ventasItems.cantidad}) filter (where ${ventasItems.costoUnitarioCentavos} is not null)`,
+    })
+    .from(ventasItems)
+    .innerJoin(ventas, sql`${ventas.id} = ${ventasItems.ventaId}`)
+    .leftJoin(productos, sql`${productos.id} = ${ventasItems.productoId}`)
+    .leftJoin(categorias, sql`${categorias.id} = ${productos.categoriaId}`)
+    .where(condicion(rango))
+    .groupBy(sql`1`);
+  return filas
+    .map((f) => ({
+      rubro: f.rubro,
+      unidades: Number(f.unidades),
+      vendidoCentavos: Number(f.vendido),
+      gananciaCentavos: Number(f.conCosto) > 0 ? Number(f.ganancia) : null,
+      costoCentavos: Number(f.costo),
+    }))
+    .sort((a, b) => b.vendidoCentavos - a.vendidoCentavos);
+}
+
+/* ── Plata dormida ───────────────────────────────────────────────────────── */
+
+export type Dormido = {
+  id: string;
+  nombre: string;
+  rubro: string;
+  hay: number;
+  /** el costo de referencia de UNA unidad; null si no se sabe */
+  costoCentavos: number | null;
+  /** hay × costo; null si no hay costo (no suma como cero) */
+  paradaCentavos: number | null;
+};
+
+/**
+ * Productos activos con stock que no se vendieron en los últimos `dias` días.
+ * El stock se calcula (`listarStock`); los fraccionados no tienen stock propio
+ * (es el del origen) y quedan afuera para no contar dos veces. Ordenado por
+ * plata parada; los que no tienen costo, al final.
+ */
+export async function plataDormida(hoyIso: string, dias = 14): Promise<Dormido[]> {
+  const db = await getDb();
+  const desde = new Date(Date.parse(`${hoyIso}T12:00:00Z`) - (dias - 1) * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const [stock, vendidosRecien] = await Promise.all([
+    listarStock(),
+    db
+      .selectDistinct({ productoId: ventasItems.productoId })
+      .from(ventasItems)
+      .innerJoin(ventas, sql`${ventas.id} = ${ventasItems.ventaId}`)
+      .where(
+        and(isNull(ventas.anuladoEn), isNull(ventas.pendienteEn), gte(ventas.fecha, desde)),
+      ),
+  ]);
+  const vendidos = new Set(vendidosRecien.map((v) => v.productoId));
+  return stock
+    .filter((f) => !f.fraccion && f.hay != null && f.hay > 0 && !vendidos.has(f.id))
+    .map((f) => ({
+      id: f.id,
+      nombre: f.nombre,
+      rubro: f.subcategoria ?? f.categoria ?? SIN_RUBRO,
+      hay: f.hay!,
+      costoCentavos: f.costoRealCentavos,
+      paradaCentavos:
+        f.costoRealCentavos != null ? Math.round(f.hay! * f.costoRealCentavos) : null,
+    }))
+    .sort((a, b) => (b.paradaCentavos ?? -1) - (a.paradaCentavos ?? -1));
 }
 
 /* ── Demanda ─────────────────────────────────────────────────────────────── */

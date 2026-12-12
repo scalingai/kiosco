@@ -4,16 +4,21 @@ import { BarrasPorDia, MapaDeHoras } from "@/components/GraficosVentas";
 import Planilla from "@/components/Planilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
+import TablaProductosVendidos from "@/components/TablaProductosVendidos";
 import {
   demanda,
+  plataDormida,
   porDia,
   porHora,
   productosVendidos,
   rangoAnterior,
   resumen,
+  ventasPorRubro,
   type Demanda,
-  type ProductoVendido,
+  type Dormido,
+  type RubroVendido,
 } from "@/lib/analisis";
+import { porcentajeArribaDelCosto } from "@/lib/analisis-cuentas";
 import { ETIQUETA_MEDIO, MEDIOS } from "@/lib/negocio";
 import { hoy, leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
@@ -28,25 +33,14 @@ function uno(valor: string | string[] | undefined): string | undefined {
 }
 
 /** "+12%" / "−8%" contra el período anterior; nada si no hay con qué comparar. */
-function variacion(ahora: number, antes: number | null): string | null {
+function variacion(
+  ahora: number,
+  antes: number | null,
+  contra = "el anterior",
+): string | null {
   if (antes == null || antes <= 0) return null;
   const p = Math.round(((ahora - antes) / antes) * 100);
-  return `${p > 0 ? "+" : p < 0 ? "−" : "±"}${Math.abs(p)}% que el anterior`;
-}
-
-/** La flecha de tendencia de un producto, con el número al lado. */
-function Tendencia({ ahora, antes }: { ahora: number; antes: number | null }) {
-  if (antes == null) return <Nada />;
-  if (antes === 0) {
-    return <span className="text-pago">nuevo</span>;
-  }
-  const p = Math.round(((ahora - antes) / antes) * 100);
-  if (p === 0) return <span className="text-tinta-suave">igual</span>;
-  return (
-    <span className={p > 0 ? "text-pago" : "text-deuda"}>
-      {p > 0 ? "▲" : "▼"} {Math.abs(p)}%
-    </span>
-  );
+  return `${p > 0 ? "+" : p < 0 ? "−" : "±"}${Math.abs(p)}% que ${contra}`;
 }
 
 /**
@@ -67,12 +61,16 @@ export default async function Analisis({
   );
   const anterior = rangoAnterior(rango);
 
-  const [r, rAntes, dias, horas, productos, ritmo, deben] = await Promise.all([
+  const contra = rango.periodo === "dia" ? "el mismo día de la semana pasada" : "el anterior";
+
+  const [r, rAntes, dias, horas, productos, rubros, dormidos, ritmo, deben] = await Promise.all([
     resumen(rango),
     anterior ? resumen(anterior) : Promise.resolve(null),
     porDia(rango),
     porHora(rango),
     productosVendidos(rango),
+    ventasPorRubro(rango),
+    plataDormida(hoy()),
     demanda(hoy()),
     contarDeudores(),
   ]);
@@ -88,15 +86,26 @@ export default async function Analisis({
       : 0;
   const masUsado = MEDIOS.reduce((a, b) => (r.porMedio[a] >= r.porMedio[b] ? a : b));
 
-  const columnasProductos: Columna<ProductoVendido>[] = [
+  // Días que abarca el período (hasta hoy), para el «te dura» de cada producto.
+  const diasDelRango = (() => {
+    const fin = rango.hasta && rango.hasta < hoy() ? rango.hasta : hoy();
+    const ini = rango.desde ?? dias[0]?.fecha ?? fin;
+    return Math.max(
+      1,
+      Math.round((Date.parse(`${fin}T12:00:00Z`) - Date.parse(`${ini}T12:00:00Z`)) / 86_400_000) + 1,
+    );
+  })();
+
+  const totalRubros = rubros.reduce((t, x) => t + x.vendidoCentavos, 0);
+  const columnasRubros: Columna<RubroVendido>[] = [
     {
-      clave: "producto",
-      titulo: "Producto",
-      ancho: "min-w-44",
-      celda: (p) => <span className="font-medium">{p.nombre}</span>,
-      total: (ps) => (
+      clave: "rubro",
+      titulo: "Rubro",
+      ancho: "min-w-36",
+      celda: (x) => <span className="font-medium">{x.rubro}</span>,
+      total: (xs) => (
         <span className="text-xs font-normal text-tinta-suave">
-          {ps.length === 1 ? "1 producto" : `${ps.length} productos`}
+          {xs.length === 1 ? "1 rubro" : `${xs.length} rubros`}
         </span>
       ),
     },
@@ -104,57 +113,112 @@ export default async function Analisis({
       clave: "unidades",
       titulo: "Unidades",
       numerica: true,
-      celda: (p) => p.unidades,
+      celda: (x) => x.unidades,
+      total: (xs) => xs.reduce((t, x) => t + x.unidades, 0),
     },
     {
       clave: "vendido",
       titulo: "Vendido",
-      ayuda: "a precio de góndola",
       numerica: true,
-      celda: (p) => (
-        <span className="font-medium">{formatearCentavos(p.vendidoCentavos)}</span>
-      ),
-    },
-    {
-      clave: "parte",
-      titulo: "Parte",
-      numerica: true,
-      celda: (p) => {
-        const total = productos.reduce((t, x) => t + x.vendidoCentavos, 0);
-        const pc = total > 0 ? (p.vendidoCentavos / total) * 100 : 0;
-        return (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-papel-hondo">
-              <span
-                className="block h-full rounded-full bg-tinta/70"
-                style={{ width: `${Math.max(2, pc)}%` }}
-              />
-            </span>
-            <span className="text-tinta-suave">{pc < 1 ? "<1" : Math.round(pc)}%</span>
-          </span>
-        );
-      },
+      celda: (x) => <span className="font-medium">{formatearCentavos(x.vendidoCentavos)}</span>,
+      total: (xs) => formatearCentavos(xs.reduce((t, x) => t + x.vendidoCentavos, 0)),
     },
     {
       clave: "ganancia",
       titulo: "Ganancia",
       ayuda: "con el costo al vender",
       numerica: true,
-      celda: (p) =>
-        p.gananciaCentavos != null ? (
-          <span className={p.gananciaCentavos < 0 ? "text-deuda" : "text-pago"}>
-            {formatearCentavos(p.gananciaCentavos)}
+      celda: (x) =>
+        x.gananciaCentavos != null ? (
+          <span className={x.gananciaCentavos < 0 ? "text-deuda" : "text-pago"}>
+            {formatearCentavos(x.gananciaCentavos)}
           </span>
         ) : (
           <Nada />
         ),
+      total: (xs) => {
+        const con = xs.filter((x) => x.gananciaCentavos != null);
+        return con.length ? formatearCentavos(con.reduce((t, x) => t + x.gananciaCentavos!, 0)) : <Nada />;
+      },
     },
     {
-      clave: "tendencia",
-      titulo: "vs. antes",
-      ayuda: "unidades",
+      clave: "pct",
+      titulo: "% s/ costo",
+      ayuda: "arriba del costo",
       numerica: true,
-      celda: (p) => <Tendencia ahora={p.unidades} antes={p.unidadesAntes} />,
+      celda: (x) => {
+        const p = porcentajeArribaDelCosto(x.gananciaCentavos, x.costoCentavos);
+        return p != null ? `${Math.round(p)}%` : <Nada />;
+      },
+      total: (xs) => {
+        const con = xs.filter((x) => x.gananciaCentavos != null);
+        const p = porcentajeArribaDelCosto(
+          con.length ? con.reduce((t, x) => t + x.gananciaCentavos!, 0) : null,
+          con.reduce((t, x) => t + x.costoCentavos, 0),
+        );
+        return p != null ? `${Math.round(p)}%` : <Nada />;
+      },
+    },
+    {
+      clave: "parte",
+      titulo: "Parte",
+      numerica: true,
+      celda: (x) => {
+        const p = totalRubros > 0 ? (x.vendidoCentavos / totalRubros) * 100 : 0;
+        return (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-papel-hondo">
+              <span
+                className="block h-full rounded-full bg-tinta/70"
+                style={{ width: `${Math.max(2, p)}%` }}
+              />
+            </span>
+            <span className="text-tinta-suave">{p < 1 ? "<1" : Math.round(p)}%</span>
+          </span>
+        );
+      },
+      total: () => "100%",
+    },
+  ];
+
+  const totalParado = dormidos.reduce((t, d) => t + (d.paradaCentavos ?? 0), 0);
+  const columnasDormidos: Columna<Dormido>[] = [
+    {
+      clave: "producto",
+      titulo: "Producto",
+      ancho: "min-w-44",
+      celda: (d) => (
+        <>
+          <span className="font-medium">{d.nombre}</span>
+          <span className="block text-[0.65rem] text-tinta-suave">{d.rubro}</span>
+        </>
+      ),
+      total: (ds) => (
+        <span className="text-xs font-normal text-tinta-suave">
+          {ds.length === 1 ? "1 producto" : `${ds.length} productos`}
+        </span>
+      ),
+    },
+    { clave: "hay", titulo: "Hay", numerica: true, celda: (d) => d.hay },
+    {
+      clave: "costo",
+      titulo: "Costo",
+      ayuda: "de cada una",
+      numerica: true,
+      celda: (d) => (d.costoCentavos != null ? formatearCentavos(d.costoCentavos) : <Nada />),
+    },
+    {
+      clave: "parada",
+      titulo: "Plata parada",
+      ayuda: "hay × costo",
+      numerica: true,
+      celda: (d) =>
+        d.paradaCentavos != null ? (
+          <span className="font-medium">{formatearCentavos(d.paradaCentavos)}</span>
+        ) : (
+          <Nada />
+        ),
+      total: () => formatearCentavos(totalParado),
     },
   ];
 
@@ -232,7 +296,7 @@ export default async function Analisis({
           {
             etiqueta: "Ventas",
             valor: r.ventas,
-            pie: variacion(r.ventas, rAntes?.ventas ?? null) ?? undefined,
+            pie: variacion(r.ventas, rAntes?.ventas ?? null, contra) ?? undefined,
           },
           {
             etiqueta: "Ticket promedio",
@@ -241,6 +305,7 @@ export default async function Analisis({
               variacion(
                 ticket,
                 rAntes && rAntes.ventas ? rAntes.cobradoCentavos / rAntes.ventas : null,
+                contra,
               ) ?? undefined,
           },
           {
@@ -252,7 +317,7 @@ export default async function Analisis({
                 ? `sobre el ${cobertura}% de lo vendido, el que tiene costo`
                 : "ninguna venta tiene costo cargado",
           },
-          ...MEDIOS.map((m) => ({
+          ...MEDIOS.filter((m) => m !== "banco" || r.porMedio[m] > 0).map((m) => ({
             etiqueta: ETIQUETA_MEDIO[m],
             valor: formatearCentavos(r.porMedio[m]),
             tono: (r.porMedio[m] > 0 ? "normal" : "suave") as "normal" | "suave",
@@ -266,7 +331,7 @@ export default async function Analisis({
           etiqueta: "Cobrado",
           valor: formatearCentavos(r.cobradoCentavos),
           pie:
-            variacion(r.cobradoCentavos, rAntes?.cobradoCentavos ?? null) ??
+            variacion(r.cobradoCentavos, rAntes?.cobradoCentavos ?? null, contra) ??
             rango.titulo,
         }}
       />
@@ -290,18 +355,37 @@ export default async function Analisis({
         </Planilla>
       </div>
 
-      <Planilla titulo="Lo más vendido" derecha={rango.titulo}>
+      <Planilla titulo="Por rubro" derecha={rango.titulo}>
         <Tabla
-          columnas={columnasProductos}
-          filas={productos.slice(0, 30)}
-          claveDe={(p) => p.clave}
+          columnas={columnasRubros}
+          filas={rubros}
+          claveDe={(x) => x.rubro}
           vacio="No se vendió nada con detalle de productos en este período."
         />
-        {productos.length > 30 && (
-          <p className="pb-2 text-xs text-tinta-suave">
-            Se muestran los 30 que más facturaron de {productos.length}.
+      </Planilla>
+
+      <Planilla titulo="Lo más vendido" derecha={rango.titulo}>
+        {productos.length ? (
+          <TablaProductosVendidos productos={productos} diasDelRango={diasDelRango} />
+        ) : (
+          <p className="px-1 py-3 text-sm text-tinta-suave">
+            No se vendió nada con detalle de productos en este período.
           </p>
         )}
+      </Planilla>
+
+      <Planilla titulo="Plata dormida" derecha="con stock y sin vender en 14 días">
+        <Tabla
+          columnas={columnasDormidos}
+          filas={dormidos}
+          claveDe={(d) => d.id}
+          cabeceraFija
+          vacio="No hay productos con stock sin movimiento en los últimos 14 días."
+        />
+        <p className="pb-2 text-xs text-tinta-suave">
+          Stock calculado de conteos, compras y ventas. Lo que no tiene costo
+          cargado muestra «—» y no suma a la plata parada.
+        </p>
       </Planilla>
 
       <Planilla
