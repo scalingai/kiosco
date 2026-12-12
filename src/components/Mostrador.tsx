@@ -168,11 +168,14 @@ function BotonRapido({
   precio,
   imagen,
   imagenRubro,
+  inicioDeMarca,
   alTocar,
 }: {
   nombre: string;
   marca?: string | null;
   precio: number;
+  /** la primera tarjeta de cada marca lleva su nombre como etiqueta sobre la foto */
+  inicioDeMarca?: string | null;
   imagen?: string | null;
   imagenRubro?: string | null;
   alTocar: () => void;
@@ -187,11 +190,16 @@ function BotonRapido({
     <button
       type="button"
       onClick={alTocar}
-      className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-black/[0.04] bg-tarjeta text-left shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-transform duration-100 active:scale-[0.97] escritorio:hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-black/[0.04] bg-tarjeta text-left shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-transform duration-100 active:scale-[0.97] escritorio:hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
     >
       <span className="block aspect-square w-full shrink-0 overflow-hidden bg-white">
         <FotoGrande nombre={nombre} imagen={imagen} rubro={imagenRubro} />
       </span>
+      {inicioDeMarca && (
+        <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-tinta px-2.5 py-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-white shadow-sm">
+          {inicioDeMarca}
+        </span>
+      )}
       <span className="flex flex-1 flex-col px-3 pb-3 pt-1 escritorio:px-3.5 escritorio:pb-3.5">
         <span className="block h-3 truncate text-[10px] font-medium uppercase leading-3 tracking-wider text-tinta-suave">
           {partido.marca}
@@ -1427,26 +1435,20 @@ export default function Mostrador({
           )}
           {filasRapidas.map((fila) => (
             <FilaRapida key={fila.rubro} titulo={fila.rubro}>
-              {agruparPorMarca(fila.productos).map((g) => (
-                <Fragment key={g.titulo ?? "todos"}>
-                  {g.titulo && (
-                    <p className="col-span-full mt-1 text-xs font-semibold uppercase tracking-wider text-tinta-suave">
-                      {g.titulo}
-                    </p>
-                  )}
-                  {g.productos.map((p) => (
-                    <BotonRapido
-                      key={p.id}
-                      nombre={p.nombre}
-                      marca={p.marca}
-                      precio={p.precioVentaCentavos ?? 0}
-                      imagen={p.imagenUrl ?? p.imagenOrigenUrl}
-                      imagenRubro={p.imagenRubroUrl}
-                      alTocar={() => meter(p)}
-                    />
-                  ))}
-                </Fragment>
-              ))}
+              {agruparPorMarca(fila.productos).flatMap((g) =>
+                g.productos.map((p, i) => (
+                  <BotonRapido
+                    key={p.id}
+                    nombre={p.nombre}
+                    marca={p.marca}
+                    precio={p.precioVentaCentavos ?? 0}
+                    imagen={p.imagenUrl ?? p.imagenOrigenUrl}
+                    imagenRubro={p.imagenRubroUrl}
+                    inicioDeMarca={i === 0 ? g.titulo : null}
+                    alTocar={() => meter(p)}
+                  />
+                )),
+              )}
             </FilaRapida>
           ))}
           <p className="text-xs text-tinta-suave">
