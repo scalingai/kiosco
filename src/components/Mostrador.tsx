@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   altaPorCodigo,
@@ -43,12 +43,16 @@ import {
   type RenglonCarrito,
 } from "@/lib/carrito";
 import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
-import { distancia, normalizarNombre } from "@/lib/nombres";
+import { normalizarNombre } from "@/lib/nombres";
 import { repartirPago, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos, parsearMonto } from "@/lib/plata";
 import { normalizarCodigo, pareceCodigoDeBarras } from "@/lib/codigos";
 import type { ProductoVendible } from "@/lib/stock";
 import NombreProducto from "@/components/NombreProducto";
+import { ahorroDelCombo, tonoDelNombre } from "@/lib/ahorro-combo";
+import { partirNombre } from "@/lib/nombre-visible";
+import { agruparPorMarca } from "@/lib/orden-productos";
+import { buscarProductos, indexar } from "@/lib/buscar-productos";
 
 /**
  * En el mostrador se cobra en efectivo o por Mercado Pago. Banco se sacó
@@ -58,7 +62,7 @@ import NombreProducto from "@/components/NombreProducto";
 const MEDIOS_DEL_MOSTRADOR = ["efectivo", "mercadopago"] as const;
 
 /** Cuántas sugerencias se dibujan mientras se escribe. */
-const MAXIMO = 8;
+const MAXIMO = 16;
 
 /**
  * Lo máximo que puede valer UN renglón cobrado como monto suelto: $1.000.000.
@@ -103,42 +107,177 @@ function IconoQr() {
  * supermercado de donde salió cada producto: optimizarlas obligaría a declarar
  * esos dominios y a proxear fotos ajenas por nuestro servidor.
  */
-/** Una fila de botones que se desliza de costado: un rubro de los más vendidos. */
+/**
+ * Una sección de la grilla rápida: título con aire y una grilla que se adapta
+ * al ancho (3 por fila en el celu, tarjetas de ~180 px en la compu).
+ */
 function FilaRapida({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section>
-      <p className="mb-1 text-xs font-medium text-tinta-suave">{titulo}</p>
-      {/* En el celu se desliza de costado; en la compu entra todo a la vista. */}
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 escritorio:flex-wrap escritorio:overflow-visible">
+    <section className="pt-2">
+      <h3 className="mb-3 flex items-center gap-3 text-sm font-semibold tracking-tight text-tinta">
+        {titulo}
+        <span className="h-px flex-1 bg-linea" aria-hidden />
+      </h3>
+      <div className="grid grid-cols-3 gap-2.5 escritorio:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] escritorio:gap-4">
         {children}
       </div>
     </section>
   );
 }
 
-/** Un producto o combo a un toque: foto, nombre y precio. */
+/** La foto, o la del rubro atenuada, o la inicial en un color suave del nombre. */
+function FotoGrande({
+  nombre,
+  imagen,
+  rubro,
+}: {
+  nombre: string;
+  imagen?: string | null;
+  rubro?: string | null;
+}) {
+  if (imagen) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={imagen} alt="" loading="lazy" className="h-full w-full object-contain p-3" />
+    );
+  }
+  if (rubro) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={rubro} alt="" loading="lazy" className="h-full w-full object-contain p-4 opacity-40" />
+    );
+  }
+  const tono = tonoDelNombre(nombre);
+  return (
+    <span
+      className="flex h-full w-full items-center justify-center text-4xl font-semibold"
+      style={{
+        backgroundColor: `hsl(${tono} 45% 92%)`,
+        color: `hsl(${tono} 35% 40%)`,
+      }}
+    >
+      {nombre.trim().charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
+
+/** Un producto a un toque: foto grande arriba; marca, nombre, tamaño y precio abajo. */
 function BotonRapido({
   nombre,
   marca,
   precio,
   imagen,
+  imagenRubro,
   alTocar,
 }: {
   nombre: string;
   marca?: string | null;
   precio: number;
   imagen?: string | null;
+  imagenRubro?: string | null;
   alTocar: () => void;
 }) {
+  const partido = partirNombre(nombre, marca ?? null);
+  /*
+   * Todas las tarjetas miden lo mismo y cada cosa tiene su lugar fijo, tenga o
+   * no marca, tamaño o foto: foto cuadrada, línea de marca, nombre en dos
+   * líneas, línea de tamaño y el precio siempre al pie.
+   */
   return (
     <button
       type="button"
       onClick={alTocar}
-      className="flex w-24 shrink-0 flex-col items-center gap-1 rounded-control border border-linea bg-tarjeta p-2 text-center hover:bg-papel-hondo active:bg-papel-hondo escritorio:w-32 escritorio:py-3"
+      className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-black/[0.04] bg-tarjeta text-left shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-transform duration-100 active:scale-[0.97] escritorio:hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
     >
-      <Miniatura producto={{ nombre, imagenUrl: imagen }} />
-      <NombreProducto nombre={nombre} marca={marca} tamano="chico" centrado />
-      <span className="cifra text-xs font-semibold">{formatearCentavos(precio)}</span>
+      <span className="block aspect-square w-full shrink-0 overflow-hidden bg-white">
+        <FotoGrande nombre={nombre} imagen={imagen} rubro={imagenRubro} />
+      </span>
+      <span className="flex flex-1 flex-col px-3 pb-3 pt-1 escritorio:px-3.5 escritorio:pb-3.5">
+        <span className="block h-3 truncate text-[10px] font-medium uppercase leading-3 tracking-wider text-tinta-suave">
+          {partido.marca}
+        </span>
+        <span className="mt-1 line-clamp-2 block h-[2.4em] text-[0.8125rem] font-semibold leading-[1.2] tracking-tight escritorio:text-[0.9375rem]">
+          {partido.nombre}
+        </span>
+        <span className="mt-1.5 block h-5">
+          {partido.tamano && (
+            <span className="inline-block max-w-full truncate rounded-full bg-papel-hondo px-2 py-0.5 align-top text-[11px] leading-4 text-tinta-suave">
+              {partido.tamano}
+            </span>
+          )}
+        </span>
+        <span className="cifra mt-auto block pt-1.5 text-base font-semibold tabular-nums tracking-tight escritorio:text-lg">
+          {formatearCentavos(precio)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Un combo: tarjeta cálida, más ancha, con el collage de lo que trae y lo que se ahorra. */
+function BotonCombo({
+  nombre,
+  precio,
+  fotos,
+  trae,
+  ahorro,
+  alTocar,
+}: {
+  nombre: string;
+  precio: number;
+  fotos: string[];
+  trae: string;
+  ahorro: number | null;
+  alTocar: () => void;
+}) {
+  const vista = fotos.slice(0, 3);
+  return (
+    <button
+      type="button"
+      onClick={alTocar}
+      className="relative col-span-3 flex min-w-0 items-stretch gap-3 overflow-hidden rounded-3xl border border-amber-900/[0.06] bg-amber-50 p-3 text-left shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-transform duration-100 active:scale-[0.97] escritorio:col-span-2 escritorio:gap-4 escritorio:p-4 escritorio:hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
+    >
+      <span className="relative block h-28 w-32 shrink-0 escritorio:h-36 escritorio:w-44">
+        {vista.map((src, i) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={i}
+            src={src}
+            alt=""
+            loading="lazy"
+            className="absolute aspect-square w-[62%] rounded-xl border border-amber-100 bg-white object-contain p-1 shadow-sm"
+            style={{
+              left: `${vista.length > 1 ? (i * 38) / (vista.length - 1) : 19}%`,
+              top: `${vista.length > 1 ? (i % 2 === 0 ? 0 : 30) : 18}%`,
+              zIndex: i,
+            }}
+          />
+        ))}
+        {vista.length === 0 && (
+          <span className="flex h-full w-full items-center justify-center rounded-xl bg-amber-100 text-xs font-semibold uppercase text-amber-800">
+            Combo
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="w-fit rounded-full bg-acento px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider text-white">
+          Combo
+        </span>
+        <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-tight tracking-tight escritorio:text-base">
+          {nombre}
+        </span>
+        <span className="line-clamp-2 text-xs leading-tight text-tinta-suave">{trae}</span>
+        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
+          <span className="cifra text-xl font-bold tracking-tight escritorio:text-2xl">
+            {formatearCentavos(precio)}
+          </span>
+          {ahorro != null && (
+            <span className="text-xs font-semibold text-pago">
+              Ahorrás {formatearCentavos(ahorro)}
+            </span>
+          )}
+        </span>
+      </span>
     </button>
   );
 }
@@ -337,61 +476,21 @@ export default function Mostrador({
    * Tienen que estar TODAS las palabras: cada una que se agrega achica la
    * lista, que es lo que uno espera al seguir escribiendo.
    */
-  const sugerencias = useMemo(() => {
-    const palabras = normalizarNombre(busqueda).split(" ").filter(Boolean);
-    if (!palabras.length) return [];
-
-    const puntuadas: { p: ProductoVendible; puntaje: number }[] = [];
-    for (const p of productos) {
-      const nombre = normalizarNombre(p.nombre);
-      const marca = normalizarNombre(p.marca ?? "");
-      const donde = marca ? nombre + " " + marca : nombre;
-      if (palabras.every((palabra) => donde.includes(palabra))) {
-        /*
-         * Alcanza con el principio de cada palabra: «ag man 2» es el Agua
-         * Manaos 2 L. Si cada cosa escrita arranca una palabra del producto,
-         * va primero; si sólo aparece en el medio ("ola" en "Coca-Cola"), después.
-         */
-        const suyas = donde.split(" ");
-        const alInicio = palabras.every((palabra) => suyas.some((suya) => suya.startsWith(palabra)));
-        puntuadas.push({ p, puntaje: alInicio ? 0 : 1 });
-        continue;
-      }
-      /*
-       * Mal escrito ("filing" por "Fillin"): cada palabra tecleada se acepta
-       * si está a una letra (dos, si es larga) de alguna palabra del producto.
-       * El asistente ya lo encontraba así y la venta no, y eso hacía creer
-       * que el producto no existía. Va después de los aciertos exactos.
-       */
-      const suyas = donde.split(" ");
-      const parecido = palabras.every((palabra) =>
-        palabra.length >= 3 &&
-        suyas.some(
-          (suya) =>
-            suya.includes(palabra) ||
-            distancia(palabra, suya.slice(0, palabra.length + 1)) <=
-              (palabra.length >= 6 ? 2 : 1) ||
-            distancia(palabra, suya) <= (palabra.length >= 6 ? 2 : 1),
-        ),
-      );
-      if (parecido) puntuadas.push({ p, puntaje: 2 });
-    }
-
-    // Dentro de cada grupo, lo que más se vende arriba: es lo que se busca.
-    puntuadas.sort(
-      (a, b) =>
-        a.puntaje - b.puntaje ||
-        (b.p.vendidas ?? 0) - (a.p.vendidas ?? 0) ||
-        a.p.nombre.localeCompare(b.p.nombre),
-    );
-    return puntuadas.slice(0, MAXIMO).map((x) => x.p);
-  }, [productos, busqueda]);
+  const indiceBusqueda = useMemo(() => indexar(productos), [productos]);
+  const { lista: sugerencias, mejor, aproximado, quisisteDecir } = useMemo(
+    () => buscarProductos(indiceBusqueda, busqueda, MAXIMO),
+    [indiceBusqueda, busqueda],
+  );
 
   /*
    * Los combos también se buscan («combo», «alemán»): elegir uno mete sus
    * partes al carrito y el precio del combo lo arma solo `totalDelCarrito`.
    * Van ANTES que los productos porque quien escribe «combo» quiere el combo.
    */
+  const hayVariasMarcas = useMemo(
+    () => new Set(sugerencias.map((p) => p.marca ?? "")).size > 1,
+    [sugerencias],
+  );
   const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
   const combosSugeridos = useMemo(() => {
     const palabras = normalizarNombre(busqueda).split(" ").filter(Boolean);
@@ -430,7 +529,7 @@ export default function Mostrador({
       .map(([rubro, lista]) => ({
         rubro,
         total: lista.reduce((suma, p) => suma + p.vendidas, 0),
-        productos: lista.sort((a, b) => b.vendidas - a.vendidas).slice(0, 12),
+        productos: lista.sort((a, b) => b.vendidas - a.vendidas).slice(0, 24),
       }))
       .sort((a, b) => b.total - a.total)
       .slice(0, 8);
@@ -551,7 +650,7 @@ export default function Mostrador({
 
     // 3) Si hay coincidencia por nombre, la primera.
     if (combosSugeridos.length) return void meterCombo(combosSugeridos[0]);
-    if (sugerencias.length) return void meter(sugerencias[0]);
+    if (mejor) return void meter(mejor);
 
     // 4) Lo que no está cargado se cobra como monto suelto.
     if (meterSuelto(texto)) return;
@@ -1235,6 +1334,11 @@ export default function Mostrador({
 
       {combosSugeridos.length > 0 || sugerencias.length > 0 ? (
         <ul className="mt-1 overflow-hidden rounded-xl border border-linea bg-tarjeta">
+          {aproximado && quisisteDecir && (
+            <li className="border-b border-linea px-3 py-1.5 text-xs text-tinta-suave">
+              ¿Quisiste decir <span className="font-medium text-tinta">{quisisteDecir}</span>?
+            </li>
+          )}
           {combosSugeridos.map((c) => (
             <li key={`combo-${c.id}`}>
               <button
@@ -1262,8 +1366,14 @@ export default function Mostrador({
               </button>
             </li>
           ))}
-          {sugerencias.map((p) => (
-            <li key={p.id}>
+          {sugerencias.map((p, i) => (
+            <Fragment key={p.id}>
+              {(i === 0 || p.marca !== sugerencias[i - 1].marca) && hayVariasMarcas && (
+                <li className="bg-papel-hondo px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-tinta-suave">
+                  {p.marca ?? "Otras"}
+                </li>
+              )}
+            <li>
               <button
                 type="button"
                 onClick={() => meter(p)}
@@ -1280,6 +1390,7 @@ export default function Mostrador({
                 </span>
               </button>
             </li>
+            </Fragment>
           ))}
         </ul>
       ) : busqueda.trim() ? null : (
@@ -1289,10 +1400,26 @@ export default function Mostrador({
               {combos
                 .filter((c) => c.items.every((i) => porId.has(i.productoId)))
                 .map((c) => (
-                  <BotonRapido
+                  <BotonCombo
                     key={`combo-${c.id}`}
                     nombre={c.nombre.replace(/^combo\s+/i, "")}
                     precio={c.precioCentavos}
+                    fotos={c.items.flatMap((i) => {
+                      const p = porId.get(i.productoId);
+                      const f = p?.imagenUrl ?? p?.imagenOrigenUrl ?? p?.imagenRubroUrl;
+                      return f ? [f] : [];
+                    })}
+                    trae={c.items
+                      .map((i) => {
+                        const p = porId.get(i.productoId);
+                        const partido = p ? partirNombre(p.nombre, p.marca) : null;
+                        const n = partido
+                          ? [partido.nombre, partido.tamano].filter(Boolean).join(" ")
+                          : "";
+                        return i.cantidad > 1 ? `${i.cantidad} × ${n}` : n;
+                      })
+                      .join(" + ")}
+                    ahorro={ahorroDelCombo(c, (id) => porId.get(id)?.precioVentaCentavos)}
                     alTocar={() => meterCombo(c)}
                   />
                 ))}
@@ -1300,15 +1427,25 @@ export default function Mostrador({
           )}
           {filasRapidas.map((fila) => (
             <FilaRapida key={fila.rubro} titulo={fila.rubro}>
-              {fila.productos.map((p) => (
-                <BotonRapido
-                  key={p.id}
-                  nombre={p.nombre}
-                  marca={p.marca}
-                  precio={p.precioVentaCentavos ?? 0}
-                  imagen={p.imagenUrl ?? p.imagenRubroUrl}
-                  alTocar={() => meter(p)}
-                />
+              {agruparPorMarca(fila.productos).map((g) => (
+                <Fragment key={g.titulo ?? "todos"}>
+                  {g.titulo && (
+                    <p className="col-span-full mt-1 text-xs font-semibold uppercase tracking-wider text-tinta-suave">
+                      {g.titulo}
+                    </p>
+                  )}
+                  {g.productos.map((p) => (
+                    <BotonRapido
+                      key={p.id}
+                      nombre={p.nombre}
+                      marca={p.marca}
+                      precio={p.precioVentaCentavos ?? 0}
+                      imagen={p.imagenUrl ?? p.imagenOrigenUrl}
+                      imagenRubro={p.imagenRubroUrl}
+                      alTocar={() => meter(p)}
+                    />
+                  ))}
+                </Fragment>
               ))}
             </FilaRapida>
           ))}
