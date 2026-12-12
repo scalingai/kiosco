@@ -33,9 +33,8 @@ import {
   conRecargo,
   gananciaDelCarrito,
   grupoDePromo,
-  importesDelCarrito,
-  sacar,
-  desglosarCarrito,
+  agruparCarrito,
+  cambiarCombo,
   descontar,
   type Combo,
   totalDelCarrito,
@@ -140,6 +139,33 @@ function BotonRapido({
       <NombreProducto nombre={nombre} marca={marca} tamano="chico" centrado />
       <span className="cifra text-xs font-semibold">{formatearCentavos(precio)}</span>
     </button>
+  );
+}
+
+/** El menos y el más son de dedo: en el mostrador se corrige sin mirar. */
+function Cantidad({
+  cantidad,
+  etiqueta,
+  menos,
+  mas,
+}: {
+  cantidad: number;
+  etiqueta: string;
+  menos: () => void;
+  mas: () => void;
+}) {
+  const boton =
+    "grid h-7 w-7 place-items-center rounded-full text-base leading-none text-tinta-suave transition-colors hover:bg-tarjeta hover:text-tinta active:scale-95";
+  return (
+    <span className="flex shrink-0 items-center rounded-full bg-papel-hondo p-0.5">
+      <button type="button" aria-label={"Uno menos de " + etiqueta} onClick={menos} className={boton}>
+        −
+      </button>
+      <span className="cifra w-6 text-center text-sm font-medium">{cantidad}</span>
+      <button type="button" aria-label={"Uno más de " + etiqueta} onClick={mas} className={boton}>
+        +
+      </button>
+    </span>
   );
 }
 
@@ -279,8 +305,7 @@ export default function Mostrador({
   const unidades = unidadesDelCarrito(renglones);
   const gananciaDeLista = gananciaDelCarrito(renglones, combos);
   const ganancia = { ...gananciaDeLista, centavos: gananciaDeLista.centavos - descuento };
-  const importes = importesDelCarrito(renglones, combos);
-  const etiquetas = desglosarCarrito(renglones, combos).map((d) => d.etiqueta);
+  const agrupado = agruparCarrito(renglones, combos);
   const sinPrecio = renglones.filter(
     (r) => r.precioUnitarioCentavos <= 0,
   ).length;
@@ -1221,7 +1246,7 @@ export default function Mostrador({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{c.nombre}</span>
-                  <span className="block truncate text-xs text-tinta-suave">
+                  <span className="block line-clamp-2 text-xs leading-tight text-tinta-suave">
                     {c.items
                       .map((i) => {
                         const nombre = porId.get(i.productoId)?.nombre ?? "";
@@ -1346,117 +1371,37 @@ export default function Mostrador({
       </p>
     ) : (
       <ul className="divide-y divide-linea/70 overflow-hidden rounded-superficie border border-linea/70 bg-tarjeta shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-        {renglones.map((renglon, i) => (
+        {agrupado.combos.map(({ combo, veces, importeCentavos }) => (
           <li
-            key={llaveDe(renglon)}
-            /* Se parte en dos cuando no entra (el celular): el nombre
-               entero arriba y los controles abajo, en vez de un "Va…". */
-            className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3.5"
+            key={`combo-${combo.id}`}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-pago/5 px-3 py-2"
           >
-            <Miniatura
-              producto={{
-                nombre: renglon.descripcion,
-                imagenUrl: renglon.imagenUrl,
-              }}
-            />
             <span className="min-w-0 flex-1 basis-40">
-              <NombreProducto nombre={renglon.descripcion} marca={renglon.marca} lineas={1} />
-              {/* Un renglón al que se le está escribiendo el precio sigue
-                  mostrando el campo: si se cambiara por el texto apenas vale
-                  algo, el primer dígito cerraba el campo y "800" había que
-                  tipearlo de a una cifra, volviendo a tocar cada vez. */}
-              {renglon.precioUnitarioCentavos > 0 &&
-              !(llaveDe(renglon) in precios) ? (
-                <button
-                  type="button"
-                  aria-label={"Cambiar el precio de " + renglon.descripcion}
-                  title="Cambiar el precio sólo en esta venta"
-                  onClick={() =>
-                    setPrecios((previo) => ({
-                      ...previo,
-                      [llaveDe(renglon)]: String(renglon.precioUnitarioCentavos / 100),
-                    }))
-                  }
-                  className="group mt-0.5 flex items-center gap-1 text-left text-xs text-tinta-suave transition-colors hover:text-tinta"
-                >
-                  <span className="cifra">
-                    {formatearCentavos(renglon.precioUnitarioCentavos)}
+              <span className="block truncate text-[0.9375rem] font-medium leading-tight tracking-tight">
+                {combo.nombre}
+              </span>
+              <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs leading-tight text-tinta-suave">
+                {combo.items.map((it) => (
+                  <span key={it.productoId}>
+                    {it.cantidad} × {porId.get(it.productoId)?.nombre ?? "producto"}
                   </span>
-                  <span>c/u</span>
-                  <svg
-                    aria-hidden
-                    viewBox="0 0 16 16"
-                    className="h-3 w-3 opacity-40 transition-opacity group-hover:opacity-80"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M11.5 2.5l2 2L5 13H3v-2z" />
-                  </svg>
-                </button>
-              ) : (
-                <input
-                  value={precios[llaveDe(renglon)] ?? ""}
-                  inputMode="decimal"
-                  autoFocus
-                  placeholder="precio"
-                  aria-label={"Precio de " + renglon.descripcion}
-                  onChange={(e) => ponerPrecio(renglon, e.target.value)}
-                  className="cifra mt-1 w-24 rounded-lg border border-deuda bg-white px-2 py-1 text-xs"
-                />
-              )}
+                ))}
+              </span>
             </span>
-
-            {/* Cantidad, importe y sacar van juntos: si el renglón se parte,
-                bajan los tres a la derecha y no queda el precio suelto. */}
-            <span className="ml-auto flex shrink-0 items-center gap-2.5">
-              {/* El más y el menos son de dedo: en el mostrador se corrige una
-                cantidad sin mirar, y un campo de texto obliga a apuntar. */}
-              <span className="flex shrink-0 items-center rounded-full bg-papel-hondo p-0.5">
-                <button
-                  type="button"
-                  aria-label={"Uno menos de " + renglon.descripcion}
-                  onClick={() =>
-                    setRenglones((p) =>
-                      cambiarCantidad(p, i, renglon.cantidad - 1),
-                    )
-                  }
-                  className="grid h-8 w-8 place-items-center rounded-full text-base leading-none text-tinta-suave transition-colors hover:bg-tarjeta hover:text-tinta active:scale-95"
-                >
-                  −
-                </button>
-                <span className="cifra w-7 text-center text-sm font-medium">
-                  {renglon.cantidad}
-                </span>
-                <button
-                  type="button"
-                  aria-label={"Uno más de " + renglon.descripcion}
-                  onClick={() =>
-                    setRenglones((p) =>
-                      cambiarCantidad(p, i, renglon.cantidad + 1),
-                    )
-                  }
-                  className="grid h-8 w-8 place-items-center rounded-full text-base leading-none text-tinta-suave transition-colors hover:bg-tarjeta hover:text-tinta active:scale-95"
-                >
-                  +
-                </button>
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              <Cantidad
+                cantidad={veces}
+                etiqueta={combo.nombre}
+                menos={() => setRenglones((p) => cambiarCombo(p, combo, -1, () => null))}
+                mas={() => meterCombo(combo)}
+              />
+              <span className="cifra w-20 shrink-0 text-right text-[0.9375rem] font-semibold tracking-tight">
+                {formatearCentavos(importeCentavos)}
               </span>
-
-              <span className="cifra w-24 shrink-0 text-right text-[0.9375rem] font-semibold tracking-tight">
-                {formatearCentavos(importes[i])}
-                {etiquetas[i] && (
-                  <span className="block text-xs font-normal text-pago">
-                    {etiquetas[i]}
-                  </span>
-                )}
-              </span>
-
               <button
                 type="button"
-                aria-label={"Sacar " + renglon.descripcion}
-                onClick={() => setRenglones((p) => sacar(p, i))}
+                aria-label={"Sacar " + combo.nombre}
+                onClick={() => setRenglones((p) => cambiarCombo(p, combo, -veces, () => null))}
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-base leading-none text-tinta-suave/60 transition-colors hover:bg-papel-hondo hover:text-tinta"
               >
                 ×
@@ -1464,6 +1409,98 @@ export default function Mostrador({
             </span>
           </li>
         ))}
+        {agrupado.sueltas.map(({ indice: i, cantidad, importeCentavos, etiqueta }) => {
+          const renglon = renglones[i];
+          return (
+            <li
+              key={llaveDe(renglon)}
+              className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2"
+            >
+              <span className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
+                <span className="shrink-0 [&>*]:h-9 [&>*]:w-9">
+                  <Miniatura
+                    producto={{ nombre: renglon.descripcion, imagenUrl: renglon.imagenUrl }}
+                  />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <NombreProducto
+                    nombre={renglon.descripcion}
+                    marca={renglon.marca}
+                    enLinea
+                  />
+                  {/* Un renglón al que se le está escribiendo el precio sigue
+                      mostrando el campo: si se cambiara por el texto apenas
+                      vale algo, el primer dígito cerraba el campo y "800"
+                      había que tipearlo de a una cifra. */}
+                  {renglon.precioUnitarioCentavos > 0 && !(llaveDe(renglon) in precios) ? (
+                    <button
+                      type="button"
+                      aria-label={"Cambiar el precio de " + renglon.descripcion}
+                      title="Cambiar el precio sólo en esta venta"
+                      onClick={() =>
+                        setPrecios((previo) => ({
+                          ...previo,
+                          [llaveDe(renglon)]: String(renglon.precioUnitarioCentavos / 100),
+                        }))
+                      }
+                      className="group flex items-center gap-1 text-left text-xs leading-tight text-tinta-suave transition-colors hover:text-tinta"
+                    >
+                      <span className="cifra">{formatearCentavos(renglon.precioUnitarioCentavos)}</span>
+                      <span>c/u</span>
+                      <svg
+                        aria-hidden
+                        viewBox="0 0 16 16"
+                        className="h-3 w-3 opacity-40 transition-opacity group-hover:opacity-80"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M11.5 2.5l2 2L5 13H3v-2z" />
+                      </svg>
+                      {etiqueta && <span className="ml-1 text-pago">{etiqueta}</span>}
+                    </button>
+                  ) : (
+                    <input
+                      value={precios[llaveDe(renglon)] ?? ""}
+                      inputMode="decimal"
+                      autoFocus
+                      placeholder="precio"
+                      aria-label={"Precio de " + renglon.descripcion}
+                      onChange={(e) => ponerPrecio(renglon, e.target.value)}
+                      className="cifra mt-0.5 w-24 rounded-lg border border-deuda bg-white px-2 py-0.5 text-xs"
+                    />
+                  )}
+                </span>
+              </span>
+
+              {/* Cantidad, importe y sacar van juntos: si el renglón se parte,
+                  bajan los tres a la derecha y no queda el precio suelto. */}
+              <span className="ml-auto flex shrink-0 items-center gap-1.5">
+                <Cantidad
+                  cantidad={cantidad}
+                  etiqueta={renglon.descripcion}
+                  menos={() => setRenglones((p) => cambiarCantidad(p, i, renglon.cantidad - 1))}
+                  mas={() => setRenglones((p) => cambiarCantidad(p, i, renglon.cantidad + 1))}
+                />
+                <span className="cifra w-20 shrink-0 text-right text-[0.9375rem] font-semibold tracking-tight">
+                  {formatearCentavos(importeCentavos)}
+                </span>
+                <button
+                  type="button"
+                  aria-label={"Sacar " + renglon.descripcion}
+                  onClick={() =>
+                    setRenglones((p) => cambiarCantidad(p, i, renglon.cantidad - cantidad))
+                  }
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-base leading-none text-tinta-suave/60 transition-colors hover:bg-papel-hondo hover:text-tinta"
+                >
+                  ×
+                </button>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     );
 
