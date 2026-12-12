@@ -35,6 +35,7 @@ import {
   grupoDePromo,
   agruparCarrito,
   cambiarCombo,
+  sumarUnidad,
   descontar,
   type Combo,
   totalDelCarrito,
@@ -1380,10 +1381,21 @@ export default function Mostrador({
               <span className="block truncate text-[0.9375rem] font-medium leading-tight tracking-tight">
                 {combo.nombre}
               </span>
-              <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs leading-tight text-tinta-suave">
+              <span className="mt-0.5 block text-xs leading-tight text-tinta-suave">
                 {combo.items.map((it) => (
-                  <span key={it.productoId}>
-                    {it.cantidad} × {porId.get(it.productoId)?.nombre ?? "producto"}
+                  <span key={it.productoId} className="flex items-center gap-1.5">
+                    <span className="min-w-0 truncate">
+                      {it.cantidad} × {porId.get(it.productoId)?.nombre ?? "producto"}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={"Sumar una unidad suelta de " + (porId.get(it.productoId)?.nombre ?? "producto")}
+                      title="Sumar uno suelto"
+                      onClick={() => setRenglones((p) => sumarUnidad(p, it.productoId))}
+                      className="grid h-7 min-w-7 shrink-0 place-items-center rounded-full border border-linea px-1.5 text-[0.6875rem] font-semibold leading-none text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta"
+                    >
+                      +1
+                    </button>
                   </span>
                 ))}
               </span>
@@ -1522,7 +1534,7 @@ export default function Mostrador({
      * más vendido) se lleva lo que sobra y el carrito queda a la derecha con
      * ancho fijo y pegado arriba, siempre a la vista mientras se toca.
      */
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 escritorio:grid-cols-[minmax(0,1fr)_26rem] escritorio:gap-8">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 escritorio:grid-cols-[minmax(0,1fr)_32rem] escritorio:gap-8">
       {/*
         Una venta esperando un cobro y nada más en curso: eso es lo único que
         hay que mirar, así que va arriba de todo y a lo ancho, no abajo de un
