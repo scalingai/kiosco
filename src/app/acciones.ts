@@ -14,6 +14,7 @@ import {
   anularVenta,
   buscarOCrearProveedor,
   corregirVenta as corregirVenta_,
+  acomodarVentasDeMadrugada as acomodarVentasDeMadrugada_,
   modificarVenta as modificarVenta_,
   type RenglonModificado,
   type VentaModificada,
@@ -262,6 +263,20 @@ async function anularDelNegocio(
 
 export async function anularVentaDelDia(id: string): Promise<Resultado> {
   return anularDelNegocio(anularVenta, id);
+}
+
+/**
+ * Pasa a su jornada (corte a las 6) las ventas de madrugada que quedaron con
+ * la fecha del calendario. Sólo cambia la fecha; no toca plata ni ítems.
+ */
+export async function acomodarVentasDeMadrugada(dia: string): Promise<Resultado<{ movidas: number }>> {
+  try {
+    const movidas = await acomodarVentasDeMadrugada_(dia);
+    revalidatePath("/", "layout");
+    return { ok: true, datos: { movidas } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
 }
 
 /** La nota y el medio de una venta ya cobrada. Los ítems no: eso es anular. */

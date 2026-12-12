@@ -9,6 +9,7 @@ import { anotarEnPantalla } from "@/lib/avisos-en-pantalla";
 import { intentarCobrarTransferencia, ventasEsperandoTransferencia } from "@/lib/cobros";
 import { leerPagoMp, type CobroLeido } from "@/lib/conciliacion";
 import { buscarPagosRecientes } from "@/lib/mercadopago";
+import { jornadaDe } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
 
 /**
@@ -54,12 +55,8 @@ function podar(vistos: Map<string, number>, ahora: number) {
   for (const [id, cuando] of vistos) if (ahora - cuando > VENTANA_MS * 2) vistos.delete(id);
 }
 
-/** El día argentino (YYYY-MM-DD), sin depender del TZ del servidor. */
-function diaArgentino(momento: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  }).format(momento);
-}
+/** La jornada del kiosco (corta a las 6), sin depender del TZ del servidor. */
+const diaArgentino = jornadaDe;
 
 function horaArgentina(momento: Date): string {
   return new Intl.DateTimeFormat("es-AR", {
