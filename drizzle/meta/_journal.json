@@ -260,6 +260,13 @@
       "when": 1797000392337,
       "tag": "0036_consignacion",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797100177647,
+      "tag": "0037_recetas-insumos",
+      "breakpoints": true
     }
   ]
 }
