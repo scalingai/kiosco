@@ -14,6 +14,7 @@ export default function Hoja({
   titulo,
   onCerrar,
   ancha,
+  completa,
   children,
 }: {
   abierta: boolean;
@@ -21,6 +22,12 @@ export default function Hoja({
   onCerrar: () => void;
   /** para lo que adentro es una tabla y necesita columnas legibles */
   ancha?: boolean;
+  /**
+   * En la compu ocupa la pantalla entera (Vender, pedido de Agus 11/12): es
+   * una pantalla de trabajo, no un formulario al paso. En el celular sigue
+   * siendo la hoja que sube desde abajo.
+   */
+  completa?: boolean;
   children: React.ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -83,7 +90,12 @@ export default function Hoja({
    * celular está abajo a la derecha.
    */
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+    <div
+      className={
+        "fixed inset-0 z-50 flex items-end justify-center sm:items-center" +
+        (completa ? " escritorio:items-stretch" : "")
+      }
+    >
       <button
         type="button"
         aria-label="Cerrar"
@@ -98,7 +110,11 @@ export default function Hoja({
         aria-label={titulo}
         className={
           "relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-linea bg-papel shadow-2xl outline-none sm:rounded-3xl " +
-          (ancha ? "max-w-5xl" : "max-w-2xl")
+          (completa
+            ? "max-w-5xl escritorio:h-dvh escritorio:max-h-none escritorio:max-w-none escritorio:rounded-none escritorio:border-0"
+            : ancha
+              ? "max-w-5xl"
+              : "max-w-2xl")
         }
       >
         <div className="flex items-center justify-between border-b border-linea px-5 py-3.5">
@@ -112,7 +128,9 @@ export default function Hoja({
             ×
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className={"overflow-y-auto px-5 py-4" + (completa ? " escritorio:flex-1 escritorio:px-8" : "")}>
+          {children}
+        </div>
       </div>
     </div>,
     document.body,

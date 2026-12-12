@@ -333,6 +333,7 @@ export default function AccionesFlotantes({
       <Hoja
         abierta={ventaAbierta}
         ancha
+        completa
         titulo="Nueva venta"
         onCerrar={() => {
           setVentaAbierta(false);
