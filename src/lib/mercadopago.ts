@@ -349,6 +349,19 @@ export function estaPagada(estado: string, detalle: string | null): boolean {
  * Sin `mp_user_id` guardado no se puede saber, y se deja todo como estaba.
  */
 async function soloEntrantes(sucursalId: string, crudos: unknown[]): Promise<unknown[]> {
+  return separarPorLado(sucursalId, crudos, true);
+}
+
+/** Lo que SALIÓ de la cuenta: pagos y transferencias que hizo el kiosco. */
+async function soloSalientes(sucursalId: string, crudos: unknown[]): Promise<unknown[]> {
+  return separarPorLado(sucursalId, crudos, false);
+}
+
+async function separarPorLado(
+  sucursalId: string,
+  crudos: unknown[],
+  entrantes: boolean,
+): Promise<unknown[]> {
   const db = await getDb();
   const [fila] = await db
     .select({ cuenta: sucursales.mpUserId })
@@ -356,18 +369,21 @@ async function soloEntrantes(sucursalId: string, crudos: unknown[]): Promise<unk
     .where(eq(sucursales.id, sucursalId))
     .limit(1);
   const cuenta = fila?.cuenta ? String(fila.cuenta) : null;
-  if (!cuenta) return crudos;
-  return crudos.filter((c) => {
-    const p = c as { collector_id?: unknown; collector?: { id?: unknown } | null };
-    // Lo que entra trae `collector_id` = la cuenta. Lo que sale no trae
-    // `collector_id` y su `collector.id` es el de quien lo recibió (visto el
-    // 08/12 con un cobro de $1.900 y la salida de $448.577). Ojo: NO se mira
-    // el pagador: las transferencias desde un banco al CVU vienen con la
-    // propia cuenta como pagador, y son cobros.
-    if (p.collector_id != null) return String(p.collector_id) === cuenta;
-    if (p.collector?.id != null) return String(p.collector.id) === cuenta;
-    return true;
-  });
+  // Sin saber cuál es la cuenta no se puede separar: todo cuenta como cobro.
+  if (!cuenta) return entrantes ? crudos : [];
+  return crudos.filter((c) => esEntrante(c, cuenta) === entrantes);
+}
+
+function esEntrante(c: unknown, cuenta: string): boolean {
+  const p = c as { collector_id?: unknown; collector?: { id?: unknown } | null };
+  // Lo que entra trae `collector_id` = la cuenta. Lo que sale no trae
+  // `collector_id` y su `collector.id` es el de quien lo recibió (visto el
+  // 08/12 con un cobro de $1.900 y la salida de $448.577). Ojo: NO se mira
+  // el pagador: las transferencias desde un banco al CVU vienen con la
+  // propia cuenta como pagador, y son cobros.
+  if (p.collector_id != null) return String(p.collector_id) === cuenta;
+  if (p.collector?.id != null) return String(p.collector.id) === cuenta;
+  return true;
 }
 
 /**
@@ -408,6 +424,27 @@ export async function buscarPagosEntre(
   desde: Date,
   hasta: Date,
 ): Promise<unknown[]> {
+  return soloEntrantes(sucursalId, await traerPagosEntre(sucursalId, desde, hasta));
+}
+
+/**
+ * Lo que la cuenta PAGÓ entre dos momentos (a proveedores, a la familia, lo
+ * que sea): el reverso de `buscarPagosEntre`. Sirve para cargar una compra
+ * pagada por Mercado Pago sin que alguien tenga que dictar el monto.
+ */
+export async function buscarSalidasEntre(
+  sucursalId: string,
+  desde: Date,
+  hasta: Date,
+): Promise<unknown[]> {
+  return soloSalientes(sucursalId, await traerPagosEntre(sucursalId, desde, hasta));
+}
+
+async function traerPagosEntre(
+  sucursalId: string,
+  desde: Date,
+  hasta: Date,
+): Promise<unknown[]> {
   const token = await tokenDeSucursal(sucursalId);
   if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
   const todos: unknown[] = [];
@@ -426,7 +463,7 @@ export async function buscarPagosEntre(
     todos.push(...pagina);
     if (pagina.length < 50) break;
   }
-  return soloEntrantes(sucursalId, todos);
+  return todos;
 }
 
 /** Un pago puntual, para verificarlo antes de cargarlo como venta. */
