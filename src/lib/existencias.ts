@@ -19,6 +19,12 @@
  * si es una cadena: caja → bolsón → bolsita). Lo que se muestra en la bolsita
  * es cuántas se podrían armar con lo que queda del origen. Por eso las
  * existencias pueden tener decimales: «quedan 2,4 bolsas».
+ *
+ * **Recetas.** El pancho no tiene stock propio, pero cada pancho vendido gasta
+ * un pan y una salchicha: una venta de un producto con receta genera además una
+ * salida de cada insumo (cantidad vendida × cantidad de la receta). Un insumo
+ * con cantidad null (el aderezo) no descuenta nada. Anular la venta lo devuelve
+ * solo, porque la salida deja de existir.
  */
 
 export type TipoAjuste = "rotura" | "vencido" | "consumo" | "robo" | "otro";
@@ -45,6 +51,8 @@ export type Entrada = {
 export type Salida = { productoId: string; cantidad: number; en: Date };
 export type Ajuste = { productoId: string; cantidad: number; en: Date };
 export type Vinculo = { origen: string; rinde: number | null };
+/** Lo que gasta una unidad vendida: `cantidad` null = se usa pero no se mide. */
+export type RecetaItem = { insumoId: string; cantidad: number | null };
 
 export type Existencia = {
   /** unidades (puede tener decimales si se vendieron fracciones); null = no se sabe */
@@ -115,6 +123,8 @@ export function calcularExistencias(hechos: {
   salidas: Salida[];
   ajustes: Ajuste[];
   vinculos: Map<string, Vinculo>;
+  /** producto vendido → insumos que gasta (sin receta, no va) */
+  recetas?: Map<string, RecetaItem[]>;
 }): Map<string, Existencia> {
   // El último conteo de cada uno
   const ultimo = new Map<string, Conteo>();
@@ -140,7 +150,22 @@ export function calcularExistencias(hechos: {
   }
 
   // Las ventas descuentan de la raíz: una bolsita es 1/rinde de la bolsa.
-  for (const s of hechos.salidas) {
+  // Y las ventas de un producto con receta también gastan sus insumos.
+  const salidas: Salida[] = [...hechos.salidas];
+  if (hechos.recetas?.size) {
+    for (const s of hechos.salidas) {
+      for (const item of hechos.recetas.get(s.productoId) ?? []) {
+        if (item.cantidad == null) continue;
+        salidas.push({
+          productoId: item.insumoId,
+          cantidad: s.cantidad * item.cantidad,
+          en: s.en,
+        });
+      }
+    }
+  }
+
+  for (const s of salidas) {
     const raiz = raizDe(s.productoId, hechos.vinculos);
     if (!raiz) continue;
     if (!despues(raiz.id, s.en)) continue;

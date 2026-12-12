@@ -57,7 +57,8 @@ export default async function PanelLayout({
         // El catálogo va en el layout y no en la página de ventas porque la
         // venta se arranca desde donde sea que estés: el cliente llega al
         // mostrador sin fijarse qué pantalla tenías abierta.
-        listarParaVender(),
+        // Los insumos (pan, salchicha) se compran y se cuentan, pero no se venden solos.
+        listarParaVender().then((l) => l.filter((p) => !p.esInsumo)),
         listarProveedores(),
         listarCombos(),
       ]);

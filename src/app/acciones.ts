@@ -37,6 +37,7 @@ import {
 } from "@/lib/consultas";
 import {
   actualizarProducto,
+  guardarReceta,
   archivarProducto,
   archivarProductos,
   buscarPorCodigo,
@@ -587,6 +588,26 @@ export async function editarProducto(
   try {
     const fila = await actualizarProducto(id, ficha);
     if (!fila) return { ok: false, error: "No se pudo guardar ese producto" };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * La receta de un producto: qué insumos gasta cada unidad vendida (el pancho
+ * gasta 1 pan y 1 salchicha). `cantidad` null = el insumo se usa pero no se
+ * mide por unidad (el aderezo). Reemplaza la receta anterior; lista vacía la
+ * saca. El stock de los insumos se descuenta solo, por las ventas.
+ */
+export async function ponerReceta(
+  productoId: string,
+  items: { insumoId: string; cantidad: number | null }[],
+): Promise<Resultado> {
+  try {
+    if (!Array.isArray(items)) return { ok: false, error: "Los insumos van en una lista." };
+    await guardarReceta(productoId, items);
     revalidatePath("/", "layout");
     return { ok: true, datos: null };
   } catch (error) {

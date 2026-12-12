@@ -760,6 +760,7 @@ export default function Mostrador({
       promoCantidad: null,
       promoPrecioCentavos: null,
       fraccionDeId: null,
+      esInsumo: false,
       vendidas: 0,
       rubro: null,
     });

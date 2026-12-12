@@ -1042,6 +1042,12 @@ export const productos = pgTable(
     stockMinimo: integer("stock_minimo"),
     /** marcado a mano cuando se ve el hueco en la góndola */
     falta: boolean("falta").notNull().default(false),
+    /**
+     * Lo que se usa para armar otra cosa y no se vende solo (el pan y la
+     * salchicha del pancho). Es un producto normal —se compra, se cuenta, se
+     * ajusta— pero no aparece en el mostrador. Ver `recetas_items`.
+     */
+    esInsumo: boolean("es_insumo").notNull().default(false),
     archivadoEn: timestamp("archivado_en", { withTimezone: true }),
     creadoEn: timestamp("creado_en", { withTimezone: true })
       .notNull()
@@ -1060,6 +1066,48 @@ export const productos = pgTable(
     check(
       "productos_fraccion_rinde_positivo",
       sql`${t.fraccionRinde} is null or ${t.fraccionRinde} > 0`,
+    ),
+  ],
+);
+
+/**
+ * ── Recetas: qué insumos gasta lo que se vende ────────────────────────────
+ *
+ * El pancho se vende como producto, pero lo que se acaba es el pan y la
+ * salchicha. Una fila acá dice «una unidad vendida de `producto_id` gasta
+ * `cantidad` unidades de `insumo_id`». El stock del insumo se calcula como
+ * siempre (`existencias.ts`): cada venta del producto es una salida del insumo.
+ *
+ * `cantidad` en null = el insumo se usa pero no se mide por unidad (el
+ * aderezo): no descuenta stock, sólo sirve para calcular cuántos panchos rindió
+ * cada compra (`rindeDeInsumos`).
+ *
+ * Es configuración, no historia: reemplazar una receta borra y vuelve a
+ * insertar sus filas. Lo vendido ya quedó en `ventas_items` y la cuenta se
+ * rehace siempre con la receta vigente.
+ */
+export const recetasItems = pgTable(
+  "recetas_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** lo que se vende */
+    productoId: uuid("producto_id")
+      .notNull()
+      .references(() => productos.id, { onDelete: "cascade" }),
+    /** lo que se gasta al venderlo */
+    insumoId: uuid("insumo_id")
+      .notNull()
+      .references(() => productos.id, { onDelete: "restrict" }),
+    /** unidades del insumo por UNA unidad vendida; null = no se mide */
+    cantidad: integer("cantidad"),
+    creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("recetas_items_producto_insumo_key").on(t.productoId, t.insumoId),
+    index("recetas_items_insumo_idx").on(t.insumoId),
+    check(
+      "recetas_items_cantidad_positiva",
+      sql`${t.cantidad} is null or ${t.cantidad} > 0`,
     ),
   ],
 );
