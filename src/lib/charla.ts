@@ -75,6 +75,72 @@ export function separarAdjuntos(texto: string): { texto: string; adjuntos: strin
   return { texto: limpio, adjuntos: adjuntos.filter(Boolean) };
 }
 
+/**
+ * Las mismas tarjetas y botones, escritos en markdown común (pedido de Agus,
+ * 12/12): la charla también se lee desde la app de Claude, que no conoce los
+ * bloques ```botones / ```tarjeta y los muestra como código. Así se ven bien
+ * en los dos lados:
+ *
+ *   > **Compra cargada · Susi**      → tarjeta (cita cuyo primer renglón va en negrita)
+ *   > Total: $44.000
+ *
+ *   Opciones:                         → botones (al FINAL del mensaje)
+ *   - **Joya**                        (en negrita = el principal)
+ *   - Otros precios
+ */
+function partirMarkdownComun(md: string): Bloque[] {
+  const bloques: Bloque[] = [];
+  let resto = md;
+  let botones: Boton[] = [];
+  const fin = /(?:^|\n)[ \t]*Opciones:[ \t]*\n((?:[ \t]*[-*][ \t]+\S.*(?:\n|$))+)\s*$/.exec(resto);
+  if (fin) {
+    botones = fin[1]
+      .split("\n")
+      .map((l) => l.trim().replace(/^[-*]\s+/, ""))
+      .filter(Boolean)
+      .slice(0, 4)
+      .map((l) => {
+        const negrita = /^\*\*(.+)\*\*$/.exec(l);
+        const principal = Boolean(negrita) || l.startsWith("!");
+        const t = (negrita ? negrita[1] : l).replace(/^!\s*/, "");
+        return { texto: t.slice(0, 60), principal };
+      });
+    resto = resto.slice(0, fin.index);
+  }
+  const lineas = resto.split("\n");
+  let parrafo: string[] = [];
+  const cerrarParrafo = () => {
+    const limpio = parrafo.join("\n").trim();
+    if (limpio) bloques.push({ tipo: "texto", md: limpio });
+    parrafo = [];
+  };
+  for (let i = 0; i < lineas.length; i++) {
+    const titulo = /^>\s*\*\*(.+)\*\*\s*$/.exec(lineas[i].trim());
+    if (!titulo) {
+      parrafo.push(lineas[i]);
+      continue;
+    }
+    const filas: Fila[] = [];
+    let link: string | null = null;
+    let j = i + 1;
+    for (; j < lineas.length && /^>/.test(lineas[j].trim()); j++) {
+      const l = lineas[j].trim().replace(/^>\s?/, "").trim();
+      if (!l) continue;
+      const k = l.indexOf(":");
+      const etiqueta = k > 0 ? l.slice(0, k).replace(/\*\*/g, "").trim() : "";
+      const valor = (k > 0 ? l.slice(k + 1) : l).replace(/^\s*\*\*\s*/, "").trim();
+      if (/^link$/i.test(etiqueta) && /^https:\/\//.test(valor)) link = valor;
+      else filas.push({ etiqueta, valor });
+    }
+    cerrarParrafo();
+    bloques.push({ tipo: "tarjeta", titulo: titulo[1], filas, link });
+    i = j - 1;
+  }
+  cerrarParrafo();
+  if (botones.length) bloques.push({ tipo: "botones", botones });
+  return bloques;
+}
+
 /** Saca los bloques ```botones y ```tarjeta del markdown del asistente. */
 export function partirTexto(md: string): Bloque[] {
   const bloques: Bloque[] = [];
@@ -82,8 +148,7 @@ export function partirTexto(md: string): Bloque[] {
   let desde = 0;
   let m: RegExpExecArray | null;
   const texto = (t: string) => {
-    const limpio = t.trim();
-    if (limpio) bloques.push({ tipo: "texto", md: limpio });
+    for (const b of partirMarkdownComun(t)) bloques.push(b);
   };
   while ((m = re.exec(md))) {
     texto(md.slice(desde, m.index));
