@@ -9,11 +9,13 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   ne,
   or,
   sql,
 } from "drizzle-orm";
+import { jornadaDe, limitesDeJornada } from "@/lib/periodo";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { getDb, type DB } from "@/db/client";
 import {
@@ -618,6 +620,30 @@ export async function corregirVenta(
     const [fila] = await tx.update(ventas).set(set).where(eq(ventas.id, id)).returning();
     return fila ?? null;
   });
+}
+
+/**
+ * Las ventas de madrugada cargadas con la fecha del calendario pasan a su
+ * jornada (la que corta a las 6). Para lo cargado antes de que existiera la
+ * jornada: una venta del 12 a la 1:00 es del 11. Sólo cambia `fecha`; la hora
+ * de carga queda como estaba. Devuelve cuántas movió.
+ */
+export async function acomodarVentasDeMadrugada(dia: string): Promise<number> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new Error("Fecha inválida");
+  const { desde } = limitesDeJornada(dia);
+  const db = await getDb();
+  const filas = await db
+    .select({ id: ventas.id, creadoEn: ventas.creadoEn })
+    .from(ventas)
+    .where(and(eq(ventas.fecha, dia), isNull(ventas.anuladoEn), lt(ventas.creadoEn, desde)));
+  let movidas = 0;
+  for (const f of filas) {
+    const jornada = jornadaDe(f.creadoEn);
+    if (jornada === dia) continue;
+    await db.update(ventas).set({ fecha: jornada }).where(eq(ventas.id, f.id));
+    movidas++;
+  }
+  return movidas;
 }
 
 /** Un renglón de la venta modificada, como se guarda: precio por unidad. */

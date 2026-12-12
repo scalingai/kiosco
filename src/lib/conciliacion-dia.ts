@@ -10,7 +10,7 @@ import {
   type Conciliacion,
 } from "@/lib/conciliacion";
 import { buscarPagosEntre } from "@/lib/mercadopago";
-import type { Rango } from "@/lib/periodo";
+import { jornadaDe, limitesDeJornada, type Rango } from "@/lib/periodo";
 import { listarVentas, type FilaVenta } from "@/lib/ventas";
 
 export type VentaCruzada = FilaVenta & { montoCentavos: number };
@@ -47,9 +47,9 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
     .from(sucursales)
     .where(isNotNull(sucursales.mpAccessToken));
 
-  // El día argentino entero, de 00:00 a 23:59:59 (UTC−3, sin horario de verano).
-  const desde = new Date(`${rango.fecha}T00:00:00-03:00`);
-  const hasta = new Date(`${rango.fecha}T23:59:59.999-03:00`);
+  // La jornada entera: de las 6:00 a las 5:59 del día siguiente (lo de la
+  // madrugada es del día que se abrió).
+  const { desde, hasta } = limitesDeJornada(rango.fecha);
 
   const errores: string[] = [];
   const porId = new Map<string, CobroLeido>();
@@ -150,9 +150,7 @@ export async function resumenConciliacion(fecha?: string) {
   const dia =
     fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)
       ? fecha
-      : new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(
-          new Date(),
-        );
+      : jornadaDe(new Date());
   const c = await leerConciliacionDia({
     periodo: "dia",
     fecha: dia,
@@ -209,7 +207,7 @@ function diasEntre(desde: string, hasta: string): string[] {
 }
 
 function hoyAr(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  return jornadaDe(new Date());
 }
 
 function rangoDia(dia: string): Rango {

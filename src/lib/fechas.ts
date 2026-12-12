@@ -1,6 +1,11 @@
-/** ISO corto (YYYY-MM-DD) en la zona horaria de quien está mirando la pantalla. */
+import { hoy } from "@/lib/periodo";
+
+/**
+ * La jornada del kiosco en curso (AAAA-MM-DD): hasta las 6 de la mañana sigue
+ * siendo el día anterior (ver `jornadaDe()` en periodo.ts).
+ */
 export function hoyLocal(): string {
-  return new Date().toLocaleDateString("sv-SE");
+  return hoy();
 }
 
 const FORMATO_CORTO = new Intl.DateTimeFormat("es-AR", {

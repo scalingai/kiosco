@@ -5,7 +5,7 @@ import CabeceraStock from "@/components/CabeceraStock";
 import PlanillaPedido from "@/components/PlanillaPedido";
 import Tira from "@/components/Tira";
 import { formatearCentavos } from "@/lib/plata";
-import { resolverRango } from "@/lib/periodo";
+import { hoy, resolverRango } from "@/lib/periodo";
 import { contarPedidosAbiertos, leerPedido } from "@/lib/reposicion";
 import { listarNombresDeProductos } from "@/lib/stock";
 
@@ -31,7 +31,7 @@ export default async function CompraAbiertaPage({
     <div className="space-y-3">
       <CabeceraStock
         activa="cargar"
-        rango={resolverRango("mes", new Date().toLocaleDateString("sv-SE"))}
+        rango={resolverRango("mes", hoy())}
         base="/reponer"
         pedidosAbiertos={pedidosAbiertos}
         sinSelector

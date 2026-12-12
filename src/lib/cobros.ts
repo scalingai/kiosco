@@ -23,6 +23,7 @@ import {
 } from "@/lib/conciliacion";
 import { buscarPagosRecientes, obtenerPago } from "@/lib/mercadopago";
 import { normalizarNombre } from "@/lib/nombres";
+import { jornadaDe } from "@/lib/periodo";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -215,10 +216,8 @@ async function confirmarEn(
   });
 }
 
-/** El día argentino (YYYY-MM-DD) de un momento, sin depender del TZ del server. */
-function diaArgentino(momento: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(momento);
-}
+/** La jornada del kiosco (corta a las 6) de un momento, sin depender del TZ del server. */
+const diaArgentino = jornadaDe;
 
 /**
  * Carga como venta un cobro de Mercado Pago que nadie anotó (el mostrador en

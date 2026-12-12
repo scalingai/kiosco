@@ -57,12 +57,32 @@ function correr(iso: string, dias: number): string {
   return aIso(new Date(aFecha(iso).getTime() + dias * DIA_MS));
 }
 
+/**
+ * La jornada del kiosco corta a las 6 de la mañana, no a la medianoche (Agus,
+ * 12/12): cierran a las 3 y lo vendido de madrugada es del día que se abrió.
+ * Una venta del sábado a las 2:00 es del viernes. Siempre en hora argentina,
+ * sea cual sea la zona del servidor o del navegador.
+ */
+export const CORTE_JORNADA_HORAS = 6;
+
+/** La jornada (AAAA-MM-DD) a la que pertenece un momento. */
+export function jornadaDe(momento: Date): string {
+  const corrido = new Date(momento.getTime() - CORTE_JORNADA_HORAS * 3_600_000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  }).format(corrido);
+}
+
+/** Dónde empieza y termina una jornada: de las 6:00 a las 5:59:59 del día siguiente. */
+export function limitesDeJornada(dia: string): { desde: Date; hasta: Date } {
+  const hh = String(CORTE_JORNADA_HORAS).padStart(2, "0");
+  const desde = new Date(`${dia}T${hh}:00:00-03:00`);
+  return { desde, hasta: new Date(desde.getTime() + DIA_MS - 1) };
+}
+
 export function hoy(): string {
-  // La misma cuenta que `hoyLocal()` en fechas.ts, repetida acá para que este
-  // módulo no dependa de nada: lo importan tanto el servidor como el navegador.
-  const ahora = new Date();
-  const local = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
-  return local.toISOString().slice(0, 10);
+  // La jornada en curso. `hoyLocal()` de fechas.ts es esta misma.
+  return jornadaDe(new Date());
 }
 
 /** Lunes de la semana en la que cae `iso`. La semana acá arranca el lunes. */
