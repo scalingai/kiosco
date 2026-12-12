@@ -41,6 +41,8 @@ export type RenglonCarrito = {
   /** null cuando se vendió algo que no está en el catálogo */
   productoId: string | null;
   descripcion: string;
+  /** la marca, sólo para dibujar el nombre en capas; no se guarda con la venta */
+  marca?: string | null;
   /**
    * La foto, sólo para dibujar. NO se guarda con la venta: es del producto y
    * ya vive en su ficha, así que copiarla acá sería tener la misma URL en dos

@@ -1,5 +1,7 @@
 "use client";
 
+import NombreProducto from "@/components/NombreProducto";
+import { partirNombre } from "@/lib/nombre-visible";
 import Foto from "@/components/Foto";
 import { useState } from "react";
 import CeldaPrecio from "@/components/CeldaPrecio";
@@ -103,20 +105,15 @@ export default function TablaStock({
           >
             <span className="block h-6 w-6 shrink-0 rounded bg-papel-hondo" />
           </Foto>
-          <span className="min-w-0 truncate">
-            <span className="font-medium">{f.nombre}</span>
-            {(f.marca || f.contenido != null) && (
-              <span className="ml-1.5 text-[0.7rem] text-tinta-suave">
-                {[
-                  f.marca,
-                  f.contenido != null && f.contenidoUnidad != null
-                    ? formatearContenidoCorto(f.contenido, f.contenidoUnidad)
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            )}
+          <span className="min-w-0">
+            <NombreProducto nombre={f.nombre} marca={f.marca} lineas={1} />
+            {f.contenido != null &&
+              f.contenidoUnidad != null &&
+              !partirNombre(f.nombre, f.marca).tamano && (
+                <span className="ml-1.5 text-[0.7rem] text-tinta-suave">
+                  {formatearContenidoCorto(f.contenido, f.contenidoUnidad)}
+                </span>
+              )}
             {f.fraccion && (
               <span
                 className="ml-1.5 text-[0.7rem] text-tinta-suave"

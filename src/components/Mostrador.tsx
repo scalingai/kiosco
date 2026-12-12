@@ -48,6 +48,7 @@ import { repartirPago, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos, parsearMonto } from "@/lib/plata";
 import { normalizarCodigo, pareceCodigoDeBarras } from "@/lib/codigos";
 import type { ProductoVendible } from "@/lib/stock";
+import NombreProducto from "@/components/NombreProducto";
 
 /**
  * En el mostrador se cobra en efectivo o por Mercado Pago. Banco se sacó
@@ -118,11 +119,13 @@ function FilaRapida({ titulo, children }: { titulo: string; children: React.Reac
 /** Un producto o combo a un toque: foto, nombre y precio. */
 function BotonRapido({
   nombre,
+  marca,
   precio,
   imagen,
   alTocar,
 }: {
   nombre: string;
+  marca?: string | null;
   precio: number;
   imagen?: string | null;
   alTocar: () => void;
@@ -134,7 +137,7 @@ function BotonRapido({
       className="flex w-24 shrink-0 flex-col items-center gap-1 rounded-control border border-linea bg-tarjeta p-2 text-center hover:bg-papel-hondo active:bg-papel-hondo escritorio:w-32 escritorio:py-3"
     >
       <Miniatura producto={{ nombre, imagenUrl: imagen }} />
-      <span className="line-clamp-2 min-h-[2lh] text-[11px] leading-tight">{nombre}</span>
+      <NombreProducto nombre={nombre} marca={marca} tamano="chico" centrado />
       <span className="cifra text-xs font-semibold">{formatearCentavos(precio)}</span>
     </button>
   );
@@ -412,6 +415,7 @@ export default function Mostrador({
       agregar(previo, {
         productoId: producto.id,
         descripcion: producto.nombre,
+        marca: producto.marca,
         imagenUrl: producto.imagenUrl,
         precioBaseCentavos: producto.precioVentaCentavos ?? 0,
         recargoMilesimas: producto.recargoMilesimas,
@@ -1241,12 +1245,7 @@ export default function Mostrador({
               >
                 <Miniatura producto={p} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{p.nombre}</span>
-                  {p.marca && (
-                    <span className="block truncate text-xs text-tinta-suave">
-                      {p.marca}
-                    </span>
-                  )}
+                  <NombreProducto nombre={p.nombre} marca={p.marca} lineas={1} />
                 </span>
                 <span className="cifra shrink-0 text-sm">
                   {p.precioVentaCentavos != null
@@ -1279,6 +1278,7 @@ export default function Mostrador({
                 <BotonRapido
                   key={p.id}
                   nombre={p.nombre}
+                  marca={p.marca}
                   precio={p.precioVentaCentavos ?? 0}
                   imagen={p.imagenUrl ?? p.imagenRubroUrl}
                   alTocar={() => meter(p)}
@@ -1360,9 +1360,7 @@ export default function Mostrador({
               }}
             />
             <span className="min-w-0 flex-1 basis-40">
-              <span className="block truncate text-[0.9375rem] font-medium tracking-tight">
-                {renglon.descripcion}
-              </span>
+              <NombreProducto nombre={renglon.descripcion} marca={renglon.marca} lineas={1} />
               {/* Un renglón al que se le está escribiendo el precio sigue
                   mostrando el campo: si se cambiara por el texto apenas vale
                   algo, el primer dígito cerraba el campo y "800" había que
