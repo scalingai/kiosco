@@ -119,6 +119,7 @@ const LECTURAS: Record<string, Funcion> = {
   "arca.topeMonotributo": arca.topeMonotributo,
   "stock.catalogoCompacto": stock.catalogoCompacto,
   "stock.codigosCompacto": stock.codigosCompacto,
+  "stock.fotosCompacto": stock.fotosCompacto,
   "stock.historialDeStock": stock.historialDeStock,
   "stock.contarFaltantes": stock.contarFaltantes,
   "stock.listarMarcas": stock.listarMarcas,
