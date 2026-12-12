@@ -92,8 +92,11 @@ export default async function Inicio() {
       titulo: "Qué se vendió",
       ancho: "min-w-44",
       celda: (v) => (
-        <span className={v.anulada ? "text-tinta-suave line-through" : ""}>
-          {v.detalle ?? <Nada />}
+        <span>
+          <span className={v.anulada ? "text-tinta-suave line-through" : ""}>
+            {v.detalle ?? <Nada />}
+          </span>
+          {v.nota && <span className="block text-xs text-acento">✎ {v.nota}</span>}
         </span>
       ),
     },

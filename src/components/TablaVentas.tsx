@@ -117,13 +117,22 @@ export default function TablaVentas({
       celda: (f) => (
         <span className={"flex items-center gap-2.5" + (f.anulada ? " opacity-50" : "")}>
           <FotosVenta items={f.items} />
-          {f.detalle ? (
-            <span className="block max-w-72 truncate" title={f.detalle}>
-              <Apagable fila={f}>{f.detalle}</Apagable>
-            </span>
-          ) : (
-            <Nada />
-          )}
+          <span className="min-w-0">
+            {f.detalle ? (
+              <span className="block max-w-72 truncate" title={f.detalle}>
+                <Apagable fila={f}>{f.detalle}</Apagable>
+              </span>
+            ) : (
+              <Nada />
+            )}
+            {/* La nota se ve sin abrir la venta (Agus, 12/12): es lo que explica
+                un total raro o un descuento. */}
+            {f.nota && (
+              <span className="block max-w-72 truncate text-xs text-acento" title={f.nota}>
+                ✎ {f.nota}
+              </span>
+            )}
+          </span>
         </span>
       ),
     },
@@ -252,6 +261,9 @@ export default function TablaVentas({
                           .join(" + ")}
                   {f.cliente ? ` · ${f.cliente.nombre}` : ""}
                 </span>
+                {f.nota && (
+                  <span className="block truncate text-xs text-acento">✎ {f.nota}</span>
+                )}
               </span>
               <span className="cifra text-sm font-medium">
                 <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
