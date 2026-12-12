@@ -18,10 +18,11 @@ import {
   elegirTransferencia,
   leerPagoMp,
   nombreParaCliente,
+  pesosDeMpACentavos,
   TOLERANCIA_ANTES_MS,
   type CobroLeido,
 } from "@/lib/conciliacion";
-import { buscarPagosRecientes, obtenerPago } from "@/lib/mercadopago";
+import { buscarPagosRecientes, buscarSalidasEntre, obtenerPago } from "@/lib/mercadopago";
 import { normalizarNombre } from "@/lib/nombres";
 import { jornadaDe } from "@/lib/periodo";
 
@@ -560,4 +561,64 @@ export async function verPagoMp(mpId: string) {
     };
   }
   throw new Error("Mercado Pago no encuentra ese pago");
+}
+
+export type PagoHecho = {
+  mpId: string;
+  cuando: string;
+  montoCentavos: number | null;
+  estado: string | null;
+  descripcion: string | null;
+  /** A quién: el titular de la cuenta destino, si Mercado Pago lo manda. */
+  destinatario: string | null;
+  tipo: string | null;
+  medio: string | null;
+};
+
+/**
+ * Lo que la cuenta de Mercado Pago del kiosco PAGÓ entre dos días (hora
+ * Argentina, `hasta` incluido): transferencias a proveedores, a la familia,
+ * etc. El reverso de los cobros. Sólo lee: no carga ninguna compra.
+ */
+export async function pagosHechos(
+  entrada: { desde?: string; hasta?: string } = {},
+): Promise<PagoHecho[]> {
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  const hoy = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
+  const desde = entrada.desde ?? hoy;
+  const hasta = entrada.hasta ?? desde;
+  if (!dia.test(desde) || !dia.test(hasta)) throw new Error("Las fechas van AAAA-MM-DD");
+  const inicio = new Date(`${desde}T00:00:00-03:00`);
+  const fin = new Date(new Date(`${hasta}T00:00:00-03:00`).getTime() + 86_400_000);
+  if (fin.getTime() - inicio.getTime() > 31 * 86_400_000) {
+    throw new Error("Como mucho 31 días por consulta");
+  }
+  const db = await getDb();
+  const conectadas = await db
+    .select({ id: sucursales.id })
+    .from(sucursales)
+    .where(isNotNull(sucursales.mpAccessToken));
+  const salida: PagoHecho[] = [];
+  for (const s of conectadas) {
+    const crudos = await buscarSalidasEntre(s.id, inicio, fin);
+    for (const c of crudos) {
+      const p = c as Record<string, unknown>;
+      const poi = (p.point_of_interaction ?? {}) as Record<string, unknown>;
+      const datos = (poi.transaction_data ?? {}) as Record<string, unknown>;
+      const banco = (datos.bank_info ?? {}) as Record<string, unknown>;
+      const destino = (banco.collector ?? {}) as Record<string, unknown>;
+      const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+      salida.push({
+        mpId: String(p.id),
+        cuando: texto(p.date_approved) ?? texto(p.date_created) ?? "",
+        montoCentavos: pesosDeMpACentavos(p.transaction_amount),
+        estado: texto(p.status),
+        descripcion: texto(p.description),
+        destinatario: texto(destino.account_holder_name),
+        tipo: texto(p.operation_type),
+        medio: texto(p.payment_method_id),
+      });
+    }
+  }
+  return salida.sort((a, b) => b.cuando.localeCompare(a.cuando));
 }

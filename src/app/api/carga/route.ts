@@ -103,6 +103,7 @@ const LECTURAS: Record<string, Funcion> = {
   "conciliacion.resumenConciliacion": conciliacionDia.resumenConciliacion,
   "conciliacion.previaFacturacion": conciliacionDia.previaFacturacion,
   "cobros.verPagoMp": cobros.verPagoMp,
+  "cobros.pagosHechos": cobros.pagosHechos,
   "stock.listarStock": stock.listarStock,
   "stock.listarNombresDeProductos": stock.listarNombresDeProductos,
   "stock.listarSinPrecio": stock.listarSinPrecio,
