@@ -49,7 +49,7 @@ import { formatearCentavos, parsearMonto } from "@/lib/plata";
 import { normalizarCodigo, pareceCodigoDeBarras } from "@/lib/codigos";
 import type { ProductoVendible } from "@/lib/stock";
 import NombreProducto from "@/components/NombreProducto";
-import { ahorroDelCombo, tonoDelNombre } from "@/lib/ahorro-combo";
+import { TIPOS_DE_COMBO, ahorroDelCombo, tipoDeCombo, tonoDelNombre } from "@/lib/ahorro-combo";
 import { partirNombre } from "@/lib/nombre-visible";
 import { agruparPorMarca } from "@/lib/orden-productos";
 import { buscarProductos, indexar } from "@/lib/buscar-productos";
@@ -519,6 +519,22 @@ export default function Mostrador({
       for (let i = 0; i < item.cantidad; i++) meter(producto);
     }
   }
+
+  /*
+   * Los combos en filas por tipo (panchos, previa, golosinas): mezclados en
+   * una sola fila había que leer cada tarjeta para encontrar el que se pedía.
+   */
+  const combosPorTipo = useMemo(() => {
+    const textoDe = (id: string) => {
+      const p = porId.get(id);
+      return p ? `${p.rubro ?? ""} ${p.marca ?? ""} ${p.nombre}` : "";
+    };
+    const vendibles = combos.filter((c) => c.items.every((i) => porId.has(i.productoId)));
+    return TIPOS_DE_COMBO.map((tipo) => ({
+      tipo,
+      lista: vendibles.filter((c) => tipoDeCombo(c, textoDe) === tipo),
+    })).filter((g) => g.lista.length > 0);
+  }, [combos, porId]);
 
   /*
    * Con el buscador vacío, lo que más se vende a un toque: una fila por rubro,
@@ -1403,11 +1419,9 @@ export default function Mostrador({
         </ul>
       ) : busqueda.trim() ? null : (
         <div className="mt-2 space-y-3">
-          {combos.length > 0 && (
-            <FilaRapida titulo="Combos">
-              {combos
-                .filter((c) => c.items.every((i) => porId.has(i.productoId)))
-                .map((c) => (
+          {combosPorTipo.map(({ tipo, lista }) => (
+            <FilaRapida key={tipo} titulo={tipo}>
+              {lista.map((c) => (
                   <BotonCombo
                     key={`combo-${c.id}`}
                     nombre={c.nombre.replace(/^combo\s+/i, "")}
@@ -1432,7 +1446,7 @@ export default function Mostrador({
                   />
                 ))}
             </FilaRapida>
-          )}
+          ))}
           {filasRapidas.map((fila) => (
             <FilaRapida key={fila.rubro} titulo={fila.rubro}>
               {agruparPorMarca(fila.productos).flatMap((g) =>
