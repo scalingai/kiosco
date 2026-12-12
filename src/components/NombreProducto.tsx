@@ -26,20 +26,22 @@ export default function NombreProducto({
   const chico = tamano === "chico";
   if (enLinea) {
     return (
-      <span className="flex min-w-0 items-center gap-1.5 text-left">
+      <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
         {p.marca && (
-          <span className="shrink-0 text-[10px] font-medium uppercase leading-none tracking-wider text-tinta-suave">
+          <span className="max-w-full truncate text-[10px] font-medium uppercase leading-none tracking-wider text-tinta-suave">
             {p.marca}
           </span>
         )}
-        <span className="min-w-0 truncate text-[0.9375rem] font-medium leading-tight tracking-tight">
-          {p.nombre}
-        </span>
-        {p.tamano && (
-          <span className="shrink-0 rounded-full bg-papel-hondo px-2 py-0.5 text-[11px] leading-none text-tinta-suave">
-            {p.tamano}
+        <span className="flex min-w-0 max-w-full items-center gap-1.5">
+          <span className="line-clamp-2 min-w-0 text-[0.9375rem] font-medium leading-tight tracking-tight">
+            {p.nombre}
           </span>
-        )}
+          {p.tamano && (
+            <span className="shrink-0 whitespace-nowrap rounded-full bg-papel-hondo px-2 py-0.5 text-[11px] leading-none text-tinta-suave">
+              {p.tamano}
+            </span>
+          )}
+        </span>
       </span>
     );
   }

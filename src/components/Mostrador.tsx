@@ -1380,10 +1380,12 @@ export default function Mostrador({
               <span className="block truncate text-[0.9375rem] font-medium leading-tight tracking-tight">
                 {combo.nombre}
               </span>
-              <span className="block line-clamp-2 text-xs leading-tight text-tinta-suave">
-                {combo.items
-                  .map((it) => `${it.cantidad} × ${porId.get(it.productoId)?.nombre ?? "producto"}`)
-                  .join(" · ")}
+              <span className="mt-0.5 flex flex-wrap gap-x-2 text-xs leading-tight text-tinta-suave">
+                {combo.items.map((it) => (
+                  <span key={it.productoId}>
+                    {it.cantidad} × {porId.get(it.productoId)?.nombre ?? "producto"}
+                  </span>
+                ))}
               </span>
             </span>
             <span className="ml-auto flex shrink-0 items-center gap-1.5">
