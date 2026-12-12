@@ -1345,13 +1345,13 @@ export default function Mostrador({
         Pasá el primer producto por el lector.
       </p>
     ) : (
-      <ul className="divide-y divide-linea overflow-hidden rounded-xl border border-linea bg-tarjeta">
+      <ul className="divide-y divide-linea/70 overflow-hidden rounded-superficie border border-linea/70 bg-tarjeta shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
         {renglones.map((renglon, i) => (
           <li
             key={llaveDe(renglon)}
             /* Se parte en dos cuando no entra (el celular): el nombre
                entero arriba y los controles abajo, en vez de un "Va…". */
-            className="flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3.5"
           >
             <Miniatura
               producto={{
@@ -1360,7 +1360,7 @@ export default function Mostrador({
               }}
             />
             <span className="min-w-0 flex-1 basis-40">
-              <span className="block truncate text-sm">
+              <span className="block truncate text-[0.9375rem] font-medium tracking-tight">
                 {renglon.descripcion}
               </span>
               {/* Un renglón al que se le está escribiendo el precio sigue
@@ -1379,9 +1379,24 @@ export default function Mostrador({
                       [llaveDe(renglon)]: String(renglon.precioUnitarioCentavos / 100),
                     }))
                   }
-                  className="cifra block text-left text-xs text-tinta-suave underline decoration-dotted underline-offset-2"
+                  className="group mt-0.5 flex items-center gap-1 text-left text-xs text-tinta-suave transition-colors hover:text-tinta"
                 >
-                  {formatearCentavos(renglon.precioUnitarioCentavos)} c/u ✎
+                  <span className="cifra">
+                    {formatearCentavos(renglon.precioUnitarioCentavos)}
+                  </span>
+                  <span>c/u</span>
+                  <svg
+                    aria-hidden
+                    viewBox="0 0 16 16"
+                    className="h-3 w-3 opacity-40 transition-opacity group-hover:opacity-80"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M11.5 2.5l2 2L5 13H3v-2z" />
+                  </svg>
                 </button>
               ) : (
                 <input
@@ -1401,7 +1416,7 @@ export default function Mostrador({
             <span className="ml-auto flex shrink-0 items-center gap-2.5">
               {/* El más y el menos son de dedo: en el mostrador se corrige una
                 cantidad sin mirar, y un campo de texto obliga a apuntar. */}
-              <span className="flex shrink-0 items-center gap-1">
+              <span className="flex shrink-0 items-center rounded-full bg-papel-hondo p-0.5">
                 <button
                   type="button"
                   aria-label={"Uno menos de " + renglon.descripcion}
@@ -1410,11 +1425,11 @@ export default function Mostrador({
                       cambiarCantidad(p, i, renglon.cantidad - 1),
                     )
                   }
-                  className="h-8 w-8 rounded-lg border border-linea text-base leading-none"
+                  className="grid h-8 w-8 place-items-center rounded-full text-base leading-none text-tinta-suave transition-colors hover:bg-tarjeta hover:text-tinta active:scale-95"
                 >
                   −
                 </button>
-                <span className="cifra w-7 text-center text-sm">
+                <span className="cifra w-7 text-center text-sm font-medium">
                   {renglon.cantidad}
                 </span>
                 <button
@@ -1425,13 +1440,13 @@ export default function Mostrador({
                       cambiarCantidad(p, i, renglon.cantidad + 1),
                     )
                   }
-                  className="h-8 w-8 rounded-lg border border-linea text-base leading-none"
+                  className="grid h-8 w-8 place-items-center rounded-full text-base leading-none text-tinta-suave transition-colors hover:bg-tarjeta hover:text-tinta active:scale-95"
                 >
                   +
                 </button>
               </span>
 
-              <span className="cifra w-24 shrink-0 text-right text-sm font-medium">
+              <span className="cifra w-24 shrink-0 text-right text-[0.9375rem] font-semibold tracking-tight">
                 {formatearCentavos(importes[i])}
                 {etiquetas[i] && (
                   <span className="block text-xs font-normal text-pago">
@@ -1444,7 +1459,7 @@ export default function Mostrador({
                 type="button"
                 aria-label={"Sacar " + renglon.descripcion}
                 onClick={() => setRenglones((p) => sacar(p, i))}
-                className="shrink-0 px-1 text-lg leading-none text-tinta-suave"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-base leading-none text-tinta-suave/60 transition-colors hover:bg-papel-hondo hover:text-tinta"
               >
                 ×
               </button>
@@ -1506,34 +1521,46 @@ export default function Mostrador({
             {/* Sólo cuando hay algo que cambie de precio: un interruptor que
                 no mueve ningún número es una pregunta de más en cada venta. */}
             {conRecargoEncima > 0 && (
-              <div className="rounded-xl border border-linea bg-tarjeta p-2">
-                <div className="flex gap-1">
+              <div>
+                <div
+                  role="radiogroup"
+                  aria-label="Precio de lista"
+                  className="grid grid-cols-2 gap-1 rounded-full bg-papel-hondo p-1"
+                >
                   {[
-                    { tarjeta: false, texto: "Efectivo" },
-                    { tarjeta: true, texto: "Transferencia / MP / tarjeta" },
-                  ].map((opcion) => (
-                    <button
-                      key={opcion.texto}
-                      type="button"
-                      aria-pressed={conTarjeta === opcion.tarjeta}
-                      onClick={() => cambiarFormaDePago(opcion.tarjeta)}
-                      className={
-                        "flex-1 rounded-lg px-3 py-2 text-sm transition-colors " +
-                        (conTarjeta === opcion.tarjeta
-                          ? "bg-acento text-white"
-                          : "text-tinta hover:bg-papel-hondo")
-                      }
-                    >
-                      {opcion.texto}
-                    </button>
-                  ))}
+                    { tarjeta: false, texto: "Efectivo", sub: null },
+                    { tarjeta: true, texto: "Otro medio", sub: "MP · transf. · tarjeta" },
+                  ].map((opcion) => {
+                    const elegida = conTarjeta === opcion.tarjeta;
+                    return (
+                      <button
+                        key={opcion.texto}
+                        type="button"
+                        role="radio"
+                        aria-checked={elegida}
+                        onClick={() => cambiarFormaDePago(opcion.tarjeta)}
+                        className={
+                          "flex min-h-11 flex-col items-center justify-center rounded-full px-3 py-1.5 leading-tight transition-all " +
+                          (elegida
+                            ? "bg-tarjeta text-tinta shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
+                            : "text-tinta-suave hover:text-tinta")
+                        }
+                      >
+                        <span className="text-sm font-medium">{opcion.texto}</span>
+                        {opcion.sub && (
+                          <span className="text-[0.6875rem] text-tinta-suave">
+                            {opcion.sub}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
-                <p className="mt-1.5 px-1 text-xs text-tinta-suave">
+                <p className="mt-2 px-3 text-center text-xs text-tinta-suave">
                   {conRecargoEncima === 1
-                    ? "1 producto de este carrito"
-                    : `${conRecargoEncima} productos de este carrito`}{" "}
-                  {conRecargoEncima === 1 ? "tiene" : "tienen"} otro precio
-                  por transferencia, Mercado Pago o tarjeta.
+                    ? "1 producto cambia de precio"
+                    : `${conRecargoEncima} productos cambian de precio`}{" "}
+                  si no es efectivo.
                 </p>
               </div>
             )}
