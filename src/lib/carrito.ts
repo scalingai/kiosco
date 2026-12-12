@@ -387,6 +387,21 @@ export function cambiarCombo(
   return res;
 }
 
+/**
+ * Suma `n` unidades sueltas de un producto que ya está en el carrito (la parte
+ * de un combo). Si completa otro combo, `agruparCarrito` lo arma solo: la regla
+ * de siempre. Si el producto no está, no hace nada.
+ */
+export function sumarUnidad(
+  renglones: RenglonCarrito[],
+  productoId: string,
+  n = 1,
+): RenglonCarrito[] {
+  const i = renglones.findIndex((r) => r.productoId === productoId);
+  if (i === -1) return renglones;
+  return cambiarCantidad(renglones, i, renglones[i].cantidad + n);
+}
+
 /** Si el renglón se está cobrando al precio de lista en efectivo. */
 function entraEnPrecioDeLista(r: RenglonCarrito): boolean {
   return r.precioBaseCentavos != null && r.precioUnitarioCentavos === r.precioBaseCentavos;
