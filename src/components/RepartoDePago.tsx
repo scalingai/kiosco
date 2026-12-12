@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Boton, { type TamanoControl } from "@/components/ui/Boton";
 import Segmentado from "@/components/ui/Segmentado";
+import { IconoEfectivo, LogoMercadoPago } from "@/components/LogosDePago";
 import { ETIQUETA_MEDIO, MEDIOS, type MedioPago } from "@/lib/negocio";
 import { centavosAPesos, formatearCentavos, parsearMonto } from "@/lib/plata";
 
@@ -74,6 +75,8 @@ export default function RepartoDePago({
   totalCentavos,
   conVuelto = false,
   tamano = "grande",
+  medios = MEDIOS,
+  conLogos = false,
 }: {
   montos: MontosPorMedio;
   alCambiar: (montos: MontosPorMedio) => void;
@@ -83,8 +86,12 @@ export default function RepartoDePago({
   conVuelto?: boolean;
   /** grande en el mostrador (dedo); medio en los formularios de compu */
   tamano?: TamanoControl;
+  /** qué medios se ofrecen; en el mostrador no va Banco (Agus, 11/12) */
+  medios?: readonly MedioPago[];
+  /** botones grandes con logo en vez del segmentado (el mostrador) */
+  conLogos?: boolean;
 }) {
-  const lineas = MEDIOS.filter((m) => montos[m] !== "");
+  const lineas = medios.filter((m) => montos[m] !== "");
   const dividido = lineas.length >= 2;
   // Un solo medio: el elegido, o efectivo si no se tocó nada.
   const elegido: MedioPago = lineas[0] ?? "efectivo";
@@ -114,7 +121,7 @@ export default function RepartoDePago({
   }
 
   function dividir() {
-    const segundo = MEDIOS.find((m) => m !== elegido)!;
+    const segundo = medios.find((m) => m !== elegido)!;
     alCambiar({
       ...montosVacios(),
       [elegido]: aTexto(totalCentavos),
@@ -123,7 +130,7 @@ export default function RepartoDePago({
   }
 
   function agregar() {
-    const libre = MEDIOS.find((m) => montos[m] === "");
+    const libre = medios.find((m) => montos[m] === "");
     if (!libre) return;
     alCambiar({ ...montos, [libre]: aTexto(falta) });
   }
@@ -154,13 +161,45 @@ export default function RepartoDePago({
       pagaConCentavos != null ? pagaConCentavos - totalCentavos : null;
     return (
       <div className="space-y-2.5">
-        <Segmentado
-          etiqueta="Con qué paga"
-          opciones={MEDIOS.map((m) => ({ valor: m, texto: CORTO[m] }))}
-          valor={elegido}
-          alCambiar={elegirUno}
-          tamano={tamano}
-        />
+        {conLogos ? (
+          <div role="radiogroup" aria-label="Con qué paga" className="grid grid-cols-2 gap-2">
+            {medios.map((m) => {
+              const activo = elegido === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={activo}
+                  onClick={() => elegirUno(m)}
+                  className={
+                    "flex min-h-14 items-center justify-center gap-2.5 rounded-superficie border-2 px-3 text-base font-semibold transition " +
+                    (activo
+                      ? m === "mercadopago"
+                        ? "border-[#009EE3] bg-[#009EE3]/10 text-[#0A3D62]"
+                        : "border-pago bg-pago/10 text-pago"
+                      : "border-linea bg-tarjeta text-tinta-suave hover:border-tinta-suave/40")
+                  }
+                >
+                  {m === "mercadopago" ? (
+                    <LogoMercadoPago className="h-7 w-auto" />
+                  ) : m === "efectivo" ? (
+                    <IconoEfectivo className="h-6 w-auto" />
+                  ) : null}
+                  <span>{CORTO[m]}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <Segmentado
+            etiqueta="Con qué paga"
+            opciones={medios.map((m) => ({ valor: m, texto: CORTO[m] }))}
+            valor={elegido}
+            alCambiar={elegirUno}
+            tamano={tamano}
+          />
+        )}
 
         {conVuelto && elegido === "efectivo" && totalCentavos > 0 && (
           <div className="rounded-control bg-papel-hondo px-3 py-2.5">
@@ -215,7 +254,7 @@ export default function RepartoDePago({
   }
 
   /* ── Repartido ────────────────────────────────────────────────────── */
-  const libres = MEDIOS.filter((m) => montos[m] === "");
+  const libres = medios.filter((m) => montos[m] === "");
   return (
     <div className="space-y-2">
       <p className="text-xs text-tinta-suave">
@@ -224,7 +263,11 @@ export default function RepartoDePago({
       <ul className="space-y-1.5">
         {lineas.map((m, i) => (
           <li key={m} className="flex items-center gap-2">
-            <span className="w-28 shrink-0 text-sm font-medium">{CORTO[m]}</span>
+            <span className="flex w-36 shrink-0 items-center gap-2 text-sm font-medium">
+              {conLogos && m === "mercadopago" && <LogoMercadoPago className="h-5 w-auto" />}
+              {conLogos && m === "efectivo" && <IconoEfectivo className="h-4 w-auto" />}
+              {CORTO[m]}
+            </span>
             <div className="flex min-h-control-g min-w-0 flex-1 items-center rounded-control border border-linea bg-white px-3 focus-within:border-acento focus-within:ring-1 focus-within:ring-acento">
               <span className="cifra text-sm text-tinta-suave">$</span>
               <input
