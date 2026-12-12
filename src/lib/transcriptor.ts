@@ -154,12 +154,23 @@ export function limpiarAlucinaciones(
   const cuenta = new Map<string, number>();
   for (const p of partes) cuenta.set(p.toLowerCase(), (cuenta.get(p.toLowerCase()) ?? 0) + 1);
   const [masRepetida, veces] = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (veces < 3) return { texto, alucinado: false };
+  if (veces < 3) {
+    // Sin una parte que domine, igual puede ser un bucle de dos partes que se
+    // turnan: unidas con comas lo agarra el recorte de frases.
+    if (partes === deSegmentos) {
+      const unido = limpiarAlucinaciones(partes.join(", "), []);
+      if (unido.alucinado) return unido;
+    }
+    return { texto, alucinado: false };
+  }
   if (veces / partes.length >= 0.5) return { texto: "", alucinado: true };
   const sinRepetir: string[] = [];
   for (const p of partes) {
     if (p.toLowerCase() === masRepetida && sinRepetir.at(-1)?.toLowerCase() === masRepetida) continue;
     sinRepetir.push(p);
   }
-  return { texto: sinRepetir.join(", "), alucinado: true };
+  // Unido con comas, un bucle alternado («Tienen chicas / Sí / Tienen chicas…»)
+  // recién ahí se ve como frase repetida: se pasa una vez más por el recorte.
+  const unido = sinRepetir.join(", ");
+  return { texto: limpiarAlucinaciones(unido, []).texto, alucinado: true };
 }
