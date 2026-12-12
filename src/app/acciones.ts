@@ -40,6 +40,7 @@ import {
   archivarProducto,
   archivarProductos,
   buscarPorCodigo,
+  idDeProducto,
   crearProducto,
   darDeAltaProducto,
   desarchivarProductos,
@@ -599,7 +600,7 @@ export async function editarProducto(
  * uno por uno, sólo la foto: el que falla no frena a los demás y se cuenta.
  */
 export async function ponerFotos(
-  fotos: { id: string; imagenUrl: string }[],
+  fotos: { id?: string; codigo?: string; nombre?: string; imagenUrl: string }[],
 ): Promise<Resultado<{ puestas: number; fallaron: { id: string; error: string }[] }>> {
   if (!Array.isArray(fotos) || fotos.length === 0) {
     return { ok: false, error: "No vino ninguna foto" };
@@ -607,10 +608,15 @@ export async function ponerFotos(
   if (fotos.length > 500) return { ok: false, error: "Máximo 500 por vez" };
   let puestas = 0;
   const fallaron: { id: string; error: string }[] = [];
-  for (const { id, imagenUrl } of fotos) {
+  for (const { id: idDado, codigo, nombre, imagenUrl } of fotos) {
+    const id = idDado ?? codigo ?? nombre ?? "?";
     try {
-      if (!/^https:\/\//.test(imagenUrl ?? "")) throw new Error("La foto tiene que ser https");
-      const fila = await actualizarProducto(id, { imagenUrl });
+      if (!/^(https:\/\/|\/productos\/)/.test(imagenUrl ?? "")) {
+        throw new Error("La foto tiene que ser https o de /productos/");
+      }
+      const encontrado = await idDeProducto({ id: idDado, codigo, nombre });
+      if (!encontrado) throw new Error("No encontré ese producto activo");
+      const fila = await actualizarProducto(encontrado, { imagenUrl });
       if (fila) puestas++;
       else fallaron.push({ id, error: "No existe ese producto" });
     } catch (error) {
@@ -626,7 +632,7 @@ export async function ponerFotos(
  * el catálogo). Es `editarProducto` en fila; el que falla no frena al resto.
  */
 export async function editarVarios(
-  cambios: { id: string; ficha: FichaProducto }[],
+  cambios: { id?: string; codigo?: string; nombre?: string; ficha: FichaProducto }[],
 ): Promise<Resultado<{ editados: number; fallaron: { id: string; error: string }[] }>> {
   if (!Array.isArray(cambios) || cambios.length === 0) {
     return { ok: false, error: "No vino ningún cambio" };
@@ -634,9 +640,12 @@ export async function editarVarios(
   if (cambios.length > 500) return { ok: false, error: "Máximo 500 por vez" };
   let editados = 0;
   const fallaron: { id: string; error: string }[] = [];
-  for (const { id, ficha } of cambios) {
+  for (const { id: idDado, codigo, nombre, ficha } of cambios) {
+    const id = idDado ?? codigo ?? nombre ?? "?";
     try {
-      const fila = await actualizarProducto(id, ficha);
+      const encontrado = await idDeProducto({ id: idDado, codigo, nombre });
+      if (!encontrado) throw new Error("No encontré ese producto activo");
+      const fila = await actualizarProducto(encontrado, ficha);
       if (fila) editados++;
       else fallaron.push({ id, error: "No existe ese producto" });
     } catch (error) {
