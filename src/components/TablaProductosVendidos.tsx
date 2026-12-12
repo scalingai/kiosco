@@ -255,7 +255,12 @@ export default function TablaProductosVendidos({
       ? "border-tinta bg-tinta font-medium text-white"
       : "border-linea bg-tarjeta text-tinta hover:border-tinta-suave");
 
-  const linea = (titulo: string, lista: Fila[], detalle: (f: Fila) => string) => (
+  const linea = (
+    titulo: string,
+    lista: Fila[],
+    detalle: (f: Fila) => string,
+    vacio = "Ninguno con costo cargado.",
+  ) => (
     <div className="min-w-0 flex-1">
       <p className="text-[0.65rem] uppercase tracking-wider text-tinta-suave">{titulo}</p>
       {lista.length ? (
@@ -268,7 +273,7 @@ export default function TablaProductosVendidos({
           ))}
         </ul>
       ) : (
-        <p className="mt-0.5 text-xs text-tinta-suave">Ninguno con costo cargado.</p>
+        <p className="mt-0.5 text-xs text-tinta-suave">{vacio}</p>
       )}
     </div>
   );
@@ -279,8 +284,11 @@ export default function TablaProductosVendidos({
         {linea("Los que más plata dejan", topGanancia, (f) =>
           formatearCentavos(f.gananciaCentavos!),
         )}
-        {linea("Mucho volumen, poca ganancia", pocaGanancia, (f) =>
-          `${f.unidades} u · ${pct(f.pct!)} s/ costo`,
+        {linea(
+          "Mucho volumen, poca ganancia",
+          pocaGanancia,
+          (f) => `${f.unidades} u · ${pct(f.pct!)} s/ costo`,
+          "Ninguno: lo que más se vende deja más de 15% arriba del costo.",
         )}
       </div>
 
