@@ -100,7 +100,10 @@ function FilaRapida({ titulo, children }: { titulo: string; children: React.Reac
   return (
     <section>
       <p className="mb-1 text-xs font-medium text-tinta-suave">{titulo}</p>
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">{children}</div>
+      {/* En el celu se desliza de costado; en la compu entra todo a la vista. */}
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 escritorio:flex-wrap escritorio:overflow-visible">
+        {children}
+      </div>
     </section>
   );
 }
@@ -121,7 +124,7 @@ function BotonRapido({
     <button
       type="button"
       onClick={alTocar}
-      className="flex w-24 shrink-0 flex-col items-center gap-1 rounded-control border border-linea bg-tarjeta p-2 text-center active:bg-papel-hondo"
+      className="flex w-24 shrink-0 flex-col items-center gap-1 rounded-control border border-linea bg-tarjeta p-2 text-center hover:bg-papel-hondo active:bg-papel-hondo escritorio:w-32 escritorio:py-3"
     >
       <Miniatura producto={{ nombre, imagenUrl: imagen }} />
       <span className="line-clamp-2 min-h-[2lh] text-[11px] leading-tight">{nombre}</span>
@@ -391,7 +394,7 @@ export default function Mostrador({
       .map(([rubro, lista]) => ({
         rubro,
         total: lista.reduce((suma, p) => suma + p.vendidas, 0),
-        productos: lista.sort((a, b) => b.vendidas - a.vendidas).slice(0, 10),
+        productos: lista.sort((a, b) => b.vendidas - a.vendidas).slice(0, 12),
       }))
       .sort((a, b) => b.total - a.total)
       .slice(0, 8);
@@ -1457,7 +1460,12 @@ export default function Mostrador({
      * columna se estiraba al ancho del renglón más largo del carrito y la hoja
      * entera se corría de costado.
      */
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    /*
+     * En la compu Vender ocupa la pantalla entera: la izquierda (buscar y lo
+     * más vendido) se lleva lo que sobra y el carrito queda a la derecha con
+     * ancho fijo y pegado arriba, siempre a la vista mientras se toca.
+     */
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 escritorio:grid-cols-[minmax(0,1fr)_26rem] escritorio:gap-8">
       {/*
         Una venta esperando un cobro y nada más en curso: eso es lo único que
         hay que mirar, así que va arriba de todo y a lo ancho, no abajo de un
@@ -1483,7 +1491,7 @@ export default function Mostrador({
         {PEDIR_CLIENTE && fichaCliente}
       </div>
 
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-3 escritorio:sticky escritorio:top-0 escritorio:self-start">
         {carrito}
 
         {renglones.length > 0 && (
