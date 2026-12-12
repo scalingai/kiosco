@@ -136,6 +136,40 @@ export async function fichasDeStock(ids: string[]): Promise<FilaStock[]> {
  * en un producto choca, casi siempre lo tiene uno viejo archivado, y ninguna
  * otra lectura lo muestra. Sin esto el asistente no puede liberar el código.
  */
+/**
+ * El id de un producto ACTIVO a partir de su id, su código de barras o su
+ * nombre (normalizado, como el índice único). Para los cambios en lote del
+ * asistente, que conoce el nombre o el código pero no siempre el id.
+ */
+export async function idDeProducto(ref: {
+  id?: string;
+  codigo?: string;
+  nombre?: string;
+}): Promise<string | null> {
+  if (ref.id) return ref.id;
+  const db = await getDb();
+  if (ref.codigo?.trim()) {
+    const [fila] = await db
+      .select({ id: productos.id })
+      .from(productos)
+      .where(and(eq(productos.codigoBarras, ref.codigo.trim()), isNull(productos.archivadoEn)));
+    if (fila) return fila.id;
+  }
+  if (ref.nombre?.trim()) {
+    const [fila] = await db
+      .select({ id: productos.id })
+      .from(productos)
+      .where(
+        and(
+          eq(productos.nombreNormalizado, normalizarNombre(ref.nombre)),
+          isNull(productos.archivadoEn),
+        ),
+      );
+    if (fila) return fila.id;
+  }
+  return null;
+}
+
 export async function buscarPorCodigo(codigo: string) {
   const db = await getDb();
   return db
