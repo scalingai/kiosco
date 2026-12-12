@@ -47,6 +47,16 @@ faltante, otro: `cantidad` con signo). Se anulan, no se borran.
 - Un fraccionado no tiene stock propio: vender una bolsita descuenta 1/rinde de
   la RAÍZ, y lo que muestra es cuántas se pueden armar con lo que queda. No se
   cuenta ni se ajusta el fraccionado: se cuenta el origen (la acción lo rechaza).
+- **Insumos y recetas** (el pan y la salchicha del pancho). Un insumo es un
+  producto normal con `productos.es_insumo = true`: se compra, se cuenta y se
+  ajusta como cualquiera, pero el mostrador no lo ofrece. `recetas_items` dice
+  cuánto gasta UNA unidad vendida de un producto (`cantidad`: pan 1, salchicha 1)
+  y la venta genera la salida del insumo en la misma cuenta pura
+  (`calcularExistencias`, `recetas`). El producto con receta sigue sin stock
+  propio. `cantidad` null = el aderezo: se usa pero no se mide, no descuenta, y
+  se controla por rinde (`rindeDeInsumos`: panchos vendidos entre una compra y la
+  siguiente → costo por pancho). Las recetas son configuración: `ponerReceta`
+  las reemplaza borrando y reinsertando filas.
 - Las ventas por total suelto (sin ítems) y el fiado no descuentan nada: no
   dicen qué se llevó. Las diferencias las corrige el próximo conteo.
 - El stock inicial de la lista dictada se carga con `node scripts/cargar-catalogo.mjs

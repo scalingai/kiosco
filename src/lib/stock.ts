@@ -11,6 +11,7 @@ import {
   marcas,
   productos,
   proveedores,
+  recetasItems,
   stockAjustes,
   ventas,
   ventasItems,
@@ -22,6 +23,7 @@ import {
   raizDe as raizDeExistencias,
   MOTIVOS_AJUSTE,
   type Existencia,
+  type RecetaItem,
   type TipoAjuste,
   type Vinculo,
 } from "@/lib/existencias";
@@ -29,11 +31,13 @@ import {
   calcularMargen,
   costoConIva,
   costoDeReferencia,
+  netoDelRenglon,
   precioSugerido,
   type Margen,
   type Unidad,
 } from "@/lib/negocio";
 import { normalizarNombre } from "@/lib/nombres";
+import { calcularRinde, type CompraDeInsumo, type TramoDeRinde } from "@/lib/rinde";
 import { armarTandas, costoDeLaSalida, type Tanda } from "@/lib/tandas";
 import { codigoPropio, codigoValido, normalizarCodigo, PREFIJO_PROPIO } from "@/lib/codigos";
 
@@ -253,6 +257,8 @@ export type ProductoVendible = {
    * suelto: el suelto no tiene código propio, y el lector lee el del atado.
    */
   fraccionDeId: string | null;
+  /** un insumo (el pan del pancho) no se vende solo: el mostrador no lo muestra */
+  esInsumo: boolean;
   /** unidades vendidas en los últimos 30 días: ordena el buscador */
   vendidas: number;
   /** el rubro chico («Gaseosas»), o el grande si no hay: agrupa los más vendidos */
@@ -277,6 +283,7 @@ export async function listarParaVender(): Promise<ProductoVendible[]> {
     promoCantidad: f.promoCantidad,
     promoPrecioCentavos: f.promoPrecioCentavos,
     fraccionDeId: f.fraccion?.origenId ?? null,
+    esInsumo: f.esInsumo,
     vendidas: vendidas.get(f.id) ?? 0,
     rubro: f.subcategoria ?? f.categoria,
   }));
@@ -336,6 +343,8 @@ export type FilaStock = {
   contenido: number | null;
   contenidoUnidad: Unidad | null;
   falta: boolean;
+  /** se usa para armar otra cosa y no se vende solo (ver `recetas_items`) */
+  esInsumo: boolean;
   /** lo que decía la factura: la unidad, el kilo o el litro, sin IVA */
   costoCentavos: number | null;
   /** cómo se lee ese costo: "cada una", "el kilo", "el litro" */
@@ -410,6 +419,7 @@ export async function listarStock(): Promise<FilaStock[]> {
         id: productos.id,
         nombre: productos.nombre,
         falta: productos.falta,
+        esInsumo: productos.esInsumo,
         proveedor: proveedores.nombre,
         marcaId: productos.marcaId,
         marca: marcas.nombre,
@@ -607,6 +617,7 @@ export async function listarStock(): Promise<FilaStock[]> {
           ? calcularMargen(costoReal, producto.precioVentaCentavos)
           : null,
       falta: producto.falta,
+      esInsumo: producto.esInsumo,
       costoCentavos: costo?.centavos ?? costoManual,
       costoDe: costo != null ? "compra" : costoManual != null ? "mano" : null,
       costoManualCentavos: producto.costoManualCentavos,
@@ -884,6 +895,8 @@ export type FichaProducto = {
    * producto no tenga una compra cargada. null lo saca.
    */
   costoManualCentavos?: number | null;
+  /** un insumo no aparece en el mostrador; se arma con él lo que sí se vende */
+  esInsumo?: boolean;
 };
 
 /**
@@ -916,6 +929,7 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     stockMinimo?: number | null;
     costoManualCentavos?: number | null;
     costoManualEn?: Date | null;
+    esInsumo?: boolean;
   } = {};
 
   if (ficha.nombre != null) {
@@ -1073,6 +1087,10 @@ export async function actualizarProducto(id: string, ficha: FichaProducto) {
     cambios.costoManualEn = c != null ? new Date() : null;
   }
 
+  if (ficha.esInsumo !== undefined) {
+    cambios.esInsumo = ficha.esInsumo === true;
+  }
+
   if (ficha.stockMinimo !== undefined) {
     const m = ficha.stockMinimo;
     if (m != null && (!Number.isInteger(m) || m < 0 || m > 100_000)) {
@@ -1146,7 +1164,7 @@ export async function leerExistencias(): Promise<{
   vinculos: Map<string, Vinculo>;
 }> {
   const db = await getDb();
-  const [conteos, entradas, salidas, ajustes, fraccionados, consignadas] = await Promise.all([
+  const [conteos, entradas, salidas, ajustes, fraccionados, consignadas, filasRecetas] = await Promise.all([
     db
       .select({ productoId: stockAjustes.productoId, cantidad: stockAjustes.cantidad, en: stockAjustes.en })
       .from(stockAjustes)
@@ -1191,11 +1209,19 @@ export async function leerExistencias(): Promise<{
       })
       .from(consignacionMovimientos)
       .where(and(isNull(consignacionMovimientos.anuladoEn), isNotNull(consignacionMovimientos.productoId))),
+    db
+      .select({
+        productoId: recetasItems.productoId,
+        insumoId: recetasItems.insumoId,
+        cantidad: recetasItems.cantidad,
+      })
+      .from(recetasItems),
   ]);
 
   const vinculos = new Map<string, Vinculo>(
     fraccionados.map((f) => [f.id, { origen: f.origen!, rinde: f.rinde }]),
   );
+  const recetas = recetasPorProducto(filasRecetas);
 
   return {
     vinculos,
@@ -1224,6 +1250,7 @@ export async function leerExistencias(): Promise<{
           .map((c) => ({ productoId: c.productoId!, cantidad: -(c.cantidad ?? 0), en: c.creadoEn })),
       ],
       vinculos,
+      recetas,
     }),
   };
 }
@@ -1695,4 +1722,214 @@ export async function codigosCompacto(): Promise<string[]> {
   return productos
     .filter((p) => !p.fraccionDeId)
     .map((p) => `${p.codigoBarras ?? "—"} | ${p.nombre}`);
+}
+
+
+/* ── Insumos y recetas ───────────────────────────────────────────────────── */
+
+function recetasPorProducto(
+  filas: { productoId: string; insumoId: string; cantidad: number | null }[],
+): Map<string, RecetaItem[]> {
+  const mapa = new Map<string, RecetaItem[]>();
+  for (const f of filas) {
+    const lista = mapa.get(f.productoId) ?? [];
+    lista.push({ insumoId: f.insumoId, cantidad: f.cantidad });
+    mapa.set(f.productoId, lista);
+  }
+  return mapa;
+}
+
+/**
+ * Reemplaza la receta de un producto: lo que gasta cada unidad vendida. Lista
+ * vacía = sin receta. Las recetas son configuración (no historia), así que se
+ * borran las filas viejas y se insertan las nuevas, en una transacción.
+ */
+export async function guardarReceta(
+  productoId: string,
+  items: { insumoId: string; cantidad: number | null }[],
+) {
+  if (!UUID.test(productoId)) throw new Error("Ese producto no existe.");
+  const vistos = new Set<string>();
+  for (const item of items) {
+    if (!UUID.test(item.insumoId)) throw new Error("Hay un insumo que no existe.");
+    if (item.insumoId === productoId) {
+      throw new Error("Un producto no puede ser insumo de sí mismo.");
+    }
+    if (vistos.has(item.insumoId)) throw new Error("Hay un insumo repetido en la receta.");
+    vistos.add(item.insumoId);
+    if (item.cantidad != null && (!Number.isInteger(item.cantidad) || item.cantidad < 1)) {
+      throw new Error("La cantidad de cada insumo es un entero de 1 o más (o vacía, si no se mide).");
+    }
+  }
+
+  const db = await getDb();
+  const ids = [productoId, ...vistos];
+  const existentes = await db
+    .select({ id: productos.id, archivadoEn: productos.archivadoEn })
+    .from(productos)
+    .where(inArray(productos.id, ids));
+  if (existentes.length !== ids.length) throw new Error("Algún producto de la receta no existe.");
+  if (existentes.some((p) => p.archivadoEn)) {
+    throw new Error("Hay un producto archivado en la receta.");
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.delete(recetasItems).where(eq(recetasItems.productoId, productoId));
+    if (items.length) {
+      await tx.insert(recetasItems).values(
+        items.map((i) => ({ productoId, insumoId: i.insumoId, cantidad: i.cantidad })),
+      );
+    }
+  });
+}
+
+export type RecetaDeProducto = {
+  productoId: string;
+  producto: string;
+  items: { insumoId: string; insumo: string; cantidad: number | null }[];
+};
+
+/** Todas las recetas cargadas: qué gasta cada producto al venderse. */
+export async function listarRecetas(): Promise<RecetaDeProducto[]> {
+  const db = await getDb();
+  const insumo = alias(productos, "insumo");
+  const filas = await db
+    .select({
+      productoId: recetasItems.productoId,
+      producto: productos.nombre,
+      insumoId: recetasItems.insumoId,
+      insumo: insumo.nombre,
+      cantidad: recetasItems.cantidad,
+    })
+    .from(recetasItems)
+    .innerJoin(productos, eq(productos.id, recetasItems.productoId))
+    .innerJoin(insumo, eq(insumo.id, recetasItems.insumoId))
+    .orderBy(asc(productos.nombre), asc(insumo.nombre));
+  const porProducto = new Map<string, RecetaDeProducto>();
+  for (const f of filas) {
+    const r = porProducto.get(f.productoId) ?? { productoId: f.productoId, producto: f.producto, items: [] };
+    r.items.push({ insumoId: f.insumoId, insumo: f.insumo, cantidad: f.cantidad });
+    porProducto.set(f.productoId, r);
+  }
+  return [...porProducto.values()];
+}
+
+export type RindeDeInsumo = {
+  insumoId: string;
+  insumo: string;
+  /** qué productos lo gastan y cuánto cada uno (null = no se mide) */
+  usadoPor: { productoId: string; producto: string; cantidad: number | null }[];
+  /** existencia actual; null si no se mide por unidad o no se sabe */
+  hay: number | null;
+  /** lo descontado por ventas en el período (sólo si se mide por unidad) */
+  descontadasEnElPeriodo: number | null;
+  /** unidades vendidas de los productos que lo usan, en el período */
+  vendidosEnElPeriodo: number;
+  /** una fila por compra, en orden; la última está en curso */
+  compras: TramoDeRinde[];
+};
+
+/**
+ * Cuánto rindió cada compra de cada insumo que esté en alguna receta: de una
+ * compra a la siguiente, cuántos productos se vendieron. Con eso, el costo por
+ * pancho de un aderezo (que no se descuenta por unidad) sale de dividir. La
+ * cuenta pura vive en `src/lib/rinde.ts`.
+ *
+ * `desde` (AAAA-MM-DD) recorta: sólo compras con esa fecha de factura o
+ * posterior, y ventas posteriores a la primera de ellas.
+ */
+export async function rindeDeInsumos(desde?: string): Promise<RindeDeInsumo[]> {
+  if (desde != null && !/^\d{4}-\d{2}-\d{2}$/.test(desde)) {
+    throw new Error("`desde` va como AAAA-MM-DD.");
+  }
+  const recetas = await listarRecetas();
+  if (!recetas.length) return [];
+
+  const insumos = new Map<
+    string,
+    { nombre: string; usadoPor: RindeDeInsumo["usadoPor"] }
+  >();
+  for (const r of recetas) {
+    for (const i of r.items) {
+      const actual = insumos.get(i.insumoId) ?? { nombre: i.insumo, usadoPor: [] };
+      actual.usadoPor.push({ productoId: r.productoId, producto: r.producto, cantidad: i.cantidad });
+      insumos.set(i.insumoId, actual);
+    }
+  }
+  const idsInsumos = [...insumos.keys()];
+  const idsVendidos = [...new Set(recetas.map((r) => r.productoId))];
+
+  const db = await getDb();
+  const [renglones, ventasDeUsuarios, { porRaiz }] = await Promise.all([
+    db
+      .select({
+        compraId: compras.id,
+        productoId: comprasItems.productoId,
+        cantidad: comprasItems.cantidad,
+        unidadesPorBulto: comprasItems.unidadesPorBulto,
+        unidad: comprasItems.unidad,
+        importeCentavos: comprasItems.importeCentavos,
+        descuentoCentavos: comprasItems.descuentoCentavos,
+        enBlanco: compras.enBlanco,
+        fecha: compras.fecha,
+        creadoEn: compras.creadoEn,
+      })
+      .from(comprasItems)
+      .innerJoin(compras, eq(compras.id, comprasItems.compraId))
+      .where(and(isNull(compras.anuladoEn), inArray(comprasItems.productoId, idsInsumos))),
+    db
+      .select({ productoId: ventasItems.productoId, cantidad: ventasItems.cantidad, en: ventas.creadoEn })
+      .from(ventasItems)
+      .innerJoin(ventas, eq(ventas.id, ventasItems.ventaId))
+      .where(and(isNull(ventas.anuladoEn), inArray(ventasItems.productoId, idsVendidos))),
+    leerExistencias(),
+  ]);
+
+  const salida: RindeDeInsumo[] = [];
+  for (const [insumoId, info] of insumos) {
+    // Un renglón por compra y por insumo: si el mismo insumo está dos veces en
+    // la factura, se suman unidades y costo (null si a alguno le falta importe).
+    const porCompra = new Map<string, CompraDeInsumo>();
+    for (const r of renglones.filter((x) => x.productoId === insumoId)) {
+      if (desde && r.fecha < desde) continue;
+      const neto = netoDelRenglon(r);
+      const costo = neto != null ? costoConIva(neto, r.enBlanco) : null;
+      const previo = porCompra.get(r.compraId);
+      if (!previo) {
+        porCompra.set(r.compraId, {
+          compraId: r.compraId,
+          fecha: r.fecha,
+          creadoEn: r.creadoEn,
+          unidades: unidadesDelRenglon(r),
+          costoCentavos: costo,
+        });
+      } else {
+        previo.unidades += unidadesDelRenglon(r);
+        previo.costoCentavos =
+          previo.costoCentavos != null && costo != null ? previo.costoCentavos + costo : null;
+      }
+    }
+
+    const usuarios = new Map(info.usadoPor.map((u) => [u.productoId, u.cantidad]));
+    const tramos = calcularRinde([...porCompra.values()], ventasDeUsuarios.map((v) => ({
+      productoId: v.productoId!,
+      cantidad: v.cantidad,
+      en: v.en,
+    })), usuarios);
+
+    const medido = info.usadoPor.some((u) => u.cantidad != null);
+    const vendidosEnElPeriodo = tramos.reduce((t, x) => t + x.vendidos, 0);
+    salida.push({
+      insumoId,
+      insumo: info.nombre,
+      usadoPor: info.usadoPor,
+      hay: medido ? (porRaiz.get(insumoId)?.hay ?? null) : null,
+      descontadasEnElPeriodo: medido
+        ? tramos.reduce((t, x) => t + (x.descontadas ?? 0), 0)
+        : null,
+      vendidosEnElPeriodo,
+      compras: tramos,
+    });
+  }
+  return salida.sort((a, b) => a.insumo.localeCompare(b.insumo, "es"));
 }

@@ -33,7 +33,7 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
     resumenDeVentas(rango),
     contarDeudores(),
     // Para «Modificar» una venta: agregar un producto necesita el catálogo.
-    listarParaVender(),
+    listarParaVender().then((l) => l.filter((p) => !p.esInsumo)),
   ]);
 
   // El ticket promedio se saca sobre lo cobrado: una venta anulada o esperando
