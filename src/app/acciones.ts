@@ -621,6 +621,32 @@ export async function ponerFotos(
   return { ok: true, datos: { puestas, fallaron } };
 }
 
+/**
+ * Editar muchas fichas de una (el asistente: marcas, nombres, tamaños de todo
+ * el catálogo). Es `editarProducto` en fila; el que falla no frena al resto.
+ */
+export async function editarVarios(
+  cambios: { id: string; ficha: FichaProducto }[],
+): Promise<Resultado<{ editados: number; fallaron: { id: string; error: string }[] }>> {
+  if (!Array.isArray(cambios) || cambios.length === 0) {
+    return { ok: false, error: "No vino ningún cambio" };
+  }
+  if (cambios.length > 500) return { ok: false, error: "Máximo 500 por vez" };
+  let editados = 0;
+  const fallaron: { id: string; error: string }[] = [];
+  for (const { id, ficha } of cambios) {
+    try {
+      const fila = await actualizarProducto(id, ficha);
+      if (fila) editados++;
+      else fallaron.push({ id, error: "No existe ese producto" });
+    } catch (error) {
+      fallaron.push({ id, error: mensaje(error) });
+    }
+  }
+  if (editados) revalidatePath("/", "layout");
+  return { ok: true, datos: { editados, fallaron } };
+}
+
 /** Sacar de la lista varios productos de una, desde la selección múltiple. */
 export async function archivarVarios(
   ids: string[],
