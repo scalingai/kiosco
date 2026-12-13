@@ -494,6 +494,8 @@ export default function Mostrador({
    * Los combos también se buscan («combo», «alemán»): elegir uno mete sus
    * partes al carrito y el precio del combo lo arma solo `totalDelCarrito`.
    * Van ANTES que los productos porque quien escribe «combo» quiere el combo.
+   * Hasta 8: «combo 5» son cinco (Coca + cuatro gustos de Manaos) y con 4
+   * el último quedaba afuera sin avisar.
    */
   const hayVariasMarcas = useMemo(
     () => new Set(sugerencias.map((p) => p.marca ?? "")).size > 1,
@@ -509,7 +511,7 @@ export default function Mostrador({
         return palabras.every((palabra) => donde.includes(palabra));
       })
       .filter((c) => c.items.every((i) => porId.has(i.productoId)))
-      .slice(0, 4);
+      .slice(0, 8);
   }, [combos, busqueda, porId]);
 
   function meterCombo(combo: Combo) {
