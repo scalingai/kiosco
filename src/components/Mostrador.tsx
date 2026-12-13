@@ -51,7 +51,7 @@ import type { ProductoVendible } from "@/lib/stock";
 import NombreProducto from "@/components/NombreProducto";
 import { TIPOS_DE_COMBO, ahorroDelCombo, tipoDeCombo, tonoDelNombre } from "@/lib/ahorro-combo";
 import { partirNombre } from "@/lib/nombre-visible";
-import { agruparPorMarca } from "@/lib/orden-productos";
+import { agruparPorMarca, columnasPorFormato } from "@/lib/orden-productos";
 import { buscarProductos, indexar } from "@/lib/buscar-productos";
 
 /**
@@ -502,6 +502,37 @@ export default function Mostrador({
     [sugerencias],
   );
   const porId = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
+
+  /*
+   * En la compu, si lo buscado es de cigarrillos o bebidas, los resultados van
+   * en columnas por formato (10/12 · 20 · box 20; chicas · medianas · grandes):
+   * se ubica el producto de un vistazo en vez de leer renglón por renglón.
+   */
+  const columnas = useMemo(() => columnasPorFormato(sugerencias), [sugerencias]);
+
+  /** Un resultado del buscador; el cigarrillo muestra también su precio por MP. */
+  const filaSugerencia = (p: ProductoVendible) => (
+    <button
+      type="button"
+      onClick={() => meter(p)}
+      className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-papel-hondo"
+    >
+      <Miniatura producto={p} />
+      <span className="min-w-0 flex-1">
+        <NombreProducto nombre={p.nombre} marca={p.marca} lineas={1} />
+      </span>
+      <span className="shrink-0 text-right">
+        <span className="cifra block text-sm">
+          {p.precioVentaCentavos != null ? formatearCentavos(p.precioVentaCentavos) : "sin precio"}
+        </span>
+        {p.precioOtroMedioCentavos != null && (
+          <span className="cifra block text-[11px] text-tinta-suave">
+            MP {formatearCentavos(p.precioOtroMedioCentavos)}
+          </span>
+        )}
+      </span>
+    </button>
+  );
   const combosSugeridos = useMemo(() => {
     const palabras = normalizarNombre(busqueda).split(" ").filter(Boolean);
     if (!palabras.length) return [];
@@ -1359,7 +1390,9 @@ export default function Mostrador({
         </div>
       )}
 
-      {combosSugeridos.length > 0 || sugerencias.length > 0 ? (
+      {combosSugeridos.length > 0 ||
+      (sugerencias.length > 0 && !columnas) ||
+      (aproximado && quisisteDecir) ? (
         <ul className="mt-1 overflow-hidden rounded-xl border border-linea bg-tarjeta">
           {aproximado && quisisteDecir && (
             <li className="border-b border-linea px-3 py-1.5 text-xs text-tinta-suave">
@@ -1393,34 +1426,37 @@ export default function Mostrador({
               </button>
             </li>
           ))}
-          {sugerencias.map((p, i) => (
-            <Fragment key={p.id}>
-              {(i === 0 || p.marca !== sugerencias[i - 1].marca) && hayVariasMarcas && (
-                <li className="bg-papel-hondo px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-tinta-suave">
-                  {p.marca ?? "Otras"}
-                </li>
-              )}
-            <li>
-              <button
-                type="button"
-                onClick={() => meter(p)}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-papel-hondo"
-              >
-                <Miniatura producto={p} />
-                <span className="min-w-0 flex-1">
-                  <NombreProducto nombre={p.nombre} marca={p.marca} lineas={1} />
-                </span>
-                <span className="cifra shrink-0 text-sm">
-                  {p.precioVentaCentavos != null
-                    ? formatearCentavos(p.precioVentaCentavos)
-                    : "sin precio"}
-                </span>
-              </button>
-            </li>
-            </Fragment>
-          ))}
+          {!columnas &&
+            sugerencias.map((p, i) => (
+              <Fragment key={p.id}>
+                {(i === 0 || p.marca !== sugerencias[i - 1].marca) && hayVariasMarcas && (
+                  <li className="bg-papel-hondo px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-tinta-suave">
+                    {p.marca ?? "Otras"}
+                  </li>
+                )}
+                <li>{filaSugerencia(p)}</li>
+              </Fragment>
+            ))}
         </ul>
-      ) : busqueda.trim() ? null : (
+      ) : null}
+      {columnas && (
+        <div className="mt-2 grid gap-2 md:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]">
+          {columnas.map((col) => (
+            <ul
+              key={col.titulo}
+              className="h-fit overflow-hidden rounded-xl border border-linea bg-tarjeta"
+            >
+              <li className="bg-papel-hondo px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-tinta-suave">
+                {col.titulo}
+              </li>
+              {col.productos.map((p) => (
+                <li key={p.id}>{filaSugerencia(p)}</li>
+              ))}
+            </ul>
+          ))}
+        </div>
+      )}
+      {combosSugeridos.length > 0 || sugerencias.length > 0 ? null : busqueda.trim() ? null : (
         <div className="mt-2 space-y-3">
           {combosPorTipo.map(({ tipo, lista }) => (
             <FilaRapida key={tipo} titulo={tipo}>
