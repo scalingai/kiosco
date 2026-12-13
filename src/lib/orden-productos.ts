@@ -140,3 +140,71 @@ export function agruparPorMarca<T extends ConNombre>(
   }
   return grupos;
 }
+
+/*
+ * Columnas por formato para los resultados del buscador (pedido de Agus, 13/12):
+ * buscando «red po» se ve de un golpe qué es de 10/12, qué de 20 y qué box 20,
+ * en vez de leer renglón por renglón. Sólo cigarrillos y bebidas tienen un
+ * formato que se reconoce sin adivinar; lo demás va a «Otros».
+ */
+type ConFormato = ConNombre & {
+  rubro?: string | null;
+  precioOtroMedioCentavos?: number | null;
+};
+
+const COLUMNAS = [
+  "De 10 / 12",
+  "De 20",
+  "Box 20",
+  "Sueltos",
+  "Chicas",
+  "Medianas",
+  "Grandes",
+  "Otros",
+] as const;
+export type ColumnaFormato = (typeof COLUMNAS)[number];
+
+function esCigarrillo(p: ConFormato): boolean {
+  // Sólo el cigarrillo tiene precio fijo por otro medio (el del cartel de MP).
+  return p.rubro === "Cigarrillos" || p.precioOtroMedioCentavos != null;
+}
+
+/** En qué columna va un producto; «Otros» si no tiene un formato claro. */
+export function columnaDeFormato(p: ConFormato): ColumnaFormato {
+  const n = p.nombre.toLowerCase().trim();
+  if (esCigarrillo(p)) {
+    if (/\bsuelto/.test(n)) return "Sueltos";
+    if (/\bbox\s*20$/.test(n)) return "Box 20";
+    if (/(?:\bx\s?10|\b10|\b12)$/.test(n)) return "De 10 / 12";
+    if (/\b20$/.test(n)) return "De 20";
+    return "Otros";
+  }
+  const c = cantidadDelProducto(p);
+  if (c && c.familia === "vol") {
+    if (c.base <= 600) return "Chicas";
+    if (c.base < 2000) return "Medianas";
+    return "Grandes";
+  }
+  return "Otros";
+}
+
+/**
+ * Reparte la lista (ya ordenada) en columnas, en un orden fijo. Devuelve null
+ * si no vale la pena: menos de dos columnas con un formato reconocido, o más
+ * «Otros» que reconocidos (la búsqueda no era de cigarrillos ni de bebidas).
+ */
+export function columnasPorFormato<T extends ConFormato>(
+  lista: T[],
+): { titulo: ColumnaFormato; productos: T[] }[] | null {
+  const por = new Map<ColumnaFormato, T[]>();
+  for (const p of lista) {
+    const c = columnaDeFormato(p);
+    const l = por.get(c);
+    if (l) l.push(p);
+    else por.set(c, [p]);
+  }
+  const reconocidas = [...por.keys()].filter((c) => c !== "Otros");
+  const otros = por.get("Otros")?.length ?? 0;
+  if (reconocidas.length < 2 || otros > lista.length - otros) return null;
+  return COLUMNAS.filter((c) => por.has(c)).map((c) => ({ titulo: c, productos: por.get(c)! }));
+}
