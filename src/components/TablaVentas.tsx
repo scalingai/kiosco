@@ -154,7 +154,10 @@ export default function TablaVentas({
         return suma > 0 ? `−${formatearCentavos(suma)}` : <Nada />;
       },
     },
-    ...MEDIOS.map(
+    // Banco casi no se usa (Agus, 14/12: «sacala»). Se oculta mientras el
+    // período no tenga nada cobrado por banco; si hay, vuelve a aparecer para
+    // que las columnas sigan sumando el total y no se esconda plata.
+    ...MEDIOS.filter((m) => m !== "banco" || filas.some((f) => (f.porMedio.banco ?? 0) > 0)).map(
       (medio: MedioPago): Columna<FilaVenta> => ({
         clave: `medio-${medio}`,
         titulo: ETIQUETA_MEDIO[medio],
