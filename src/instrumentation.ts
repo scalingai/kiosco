@@ -27,10 +27,13 @@ export async function register() {
   setInterval(vuelta, 60_000);
 
   // El vigía de la plata (08/12): cobra las transferencias que esperan y
-  // avisa cobros y ventas al celular. Ver `src/lib/vigia-cobros.ts`.
+  // avisa cobros y ventas al celular. Ver `src/lib/vigia-cobros.ts`. Cada 20 s
+  // desde el 14/12 (antes cada minuto: Agus lo quería más rápido). Es UNA
+  // consulta a Mercado Pago por vuelta; si una vuelta tarda más, la siguiente
+  // no se pisa (`corriendo`).
   const { vueltaDelVigia } = await import("@/lib/vigia-cobros");
   setTimeout(vueltaDelVigia, 20_000);
-  setInterval(vueltaDelVigia, 60_000);
+  setInterval(vueltaDelVigia, 20_000);
 
   // Las grabaciones de la cámara se borran a los 7 días (única excepción a
   // «nada se borra»: no son historia del negocio). Una vez por hora alcanza.

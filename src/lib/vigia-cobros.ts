@@ -13,7 +13,7 @@ import { jornadaDe } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
 
 /**
- * El vigía de la plata (Agus, 08/12): cada minuto, desde el reloj de
+ * El vigía de la plata (Agus, 08/12): cada 20 segundos, desde el reloj de
  * `instrumentation.ts`,
  *
  * 1. cobra las transferencias que quedaron esperando con la pantalla del
@@ -150,6 +150,34 @@ async function vuelta(e: Estado) {
     .sort((a, b) => a.fechaEn.getTime() - b.fechaEn.getTime());
   for (const c of nuevos) e.cobros.set(c.mpId, ahora);
 
+  // Las ventas nuevas (las que esperan un cobro, recién cuando se cobran).
+  const recientes = await db
+    .select({ id: ventas.id, monto: ventas.montoCentavos, medio: ventas.medio })
+    .from(ventas)
+    .where(and(gte(ventas.creadoEn, desde), isNull(ventas.anuladoEn), isNull(ventas.pendienteEn)))
+    .orderBy(ventas.creadoEn);
+  const nuevas = recientes.filter((v) => !e.ventas.has(v.id));
+  for (const v of nuevas) e.ventas.set(v.id, ahora);
+
+  // 2b. Vincular solo cada cobro con su venta cuando cruzan por monto exacto y
+  //     hora (Agus, 14/12): la venta marcada «Mercado Pago» en el mostrador y
+  //     la transferencia que entró. Antes lo hacía el asistente cada 30 min, a
+  //     mano; ahora sale en la misma vuelta, así el aviso ya dice «con su
+  //     venta» y la planilla muestra «Cobrada · MP ✓». Sólo cuando apareció
+  //     algo nuevo: leer la conciliación del día le pregunta a Mercado Pago.
+  //     Lo dudoso (efectivo con una transferencia del mismo monto, cobros sin
+  //     venta) no se toca: eso lo sigue preguntando el asistente.
+  if (nuevos.length || nuevas.some((v) => v.medio === "mercadopago")) {
+    try {
+      const { asociarCruzadasDelPeriodo } = await import("@/lib/conciliacion-dia");
+      const hoy = diaArgentino(new Date(ahora));
+      const r = await asociarCruzadasDelPeriodo(hoy, hoy);
+      for (const f of r.fallas) console.error("[vigía] no pude vincular", f.mpId, "con", f.ventaId, f.error);
+    } catch (error) {
+      console.error("[vigía] no pude vincular cobros:", error);
+    }
+  }
+
   if (!primera && nuevos.length) {
     const conVenta = new Set(
       (
@@ -172,15 +200,7 @@ async function vuelta(e: Estado) {
     }
   }
 
-  // 3. Las ventas nuevas (las que esperan un cobro, recién cuando se cobran).
-  const recientes = await db
-    .select({ id: ventas.id, monto: ventas.montoCentavos, medio: ventas.medio })
-    .from(ventas)
-    .where(and(gte(ventas.creadoEn, desde), isNull(ventas.anuladoEn), isNull(ventas.pendienteEn)))
-    .orderBy(ventas.creadoEn);
-  const nuevas = recientes.filter((v) => !e.ventas.has(v.id));
-  for (const v of nuevas) e.ventas.set(v.id, ahora);
-
+  // 3. Las ventas nuevas: avisarlas.
   if (!primera && nuevas.length) {
     const hoy = diaArgentino(new Date(ahora));
     const [dia] = await db

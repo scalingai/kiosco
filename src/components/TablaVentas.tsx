@@ -35,6 +35,14 @@ function Apagable({ fila, children }: { fila: FilaVenta; children: React.ReactNo
   );
 }
 
+/** Todos los productos de la venta: «2 × Coca 600, Pancho clásico, Sprite». */
+function detalleCompleto(f: FilaVenta): string {
+  if (f.items.length === 0) return f.detalle ?? "";
+  return f.items
+    .map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.descripcion}` : i.descripcion))
+    .join(", ");
+}
+
 /** Lo que cuenta para los totales: ni anuladas ni esperando el QR. */
 const cuenta = (f: FilaVenta) => !f.anulada && !f.pendiente;
 
@@ -113,14 +121,16 @@ export default function TablaVentas({
     {
       clave: "detalle",
       titulo: "Detalle",
-      ancho: "min-w-56",
+      ancho: "min-w-72 w-full",
       celda: (f) => (
         <span className={"flex items-center gap-2.5" + (f.anulada ? " opacity-50" : "")}>
           <FotosVenta items={f.items} />
           <span className="min-w-0">
-            {f.detalle ? (
-              <span className="block max-w-72 truncate" title={f.detalle}>
-                <Apagable fila={f}>{f.detalle}</Apagable>
+            {/* Todos los productos, no «+ 2 más» (Agus, 14/12): si no entran
+                en el ancho, la fila crece para abajo. */}
+            {f.items.length > 0 || f.detalle ? (
+              <span className="block break-words leading-snug">
+                <Apagable fila={f}>{detalleCompleto(f)}</Apagable>
               </span>
             ) : (
               <Nada />
@@ -128,7 +138,7 @@ export default function TablaVentas({
             {/* La nota se ve sin abrir la venta (Agus, 12/12): es lo que explica
                 un total raro o un descuento. */}
             {f.nota && (
-              <span className="block max-w-72 truncate text-xs text-acento" title={f.nota}>
+              <span className="block break-words text-xs text-acento">
                 ✎ {f.nota}
               </span>
             )}
@@ -184,7 +194,7 @@ export default function TablaVentas({
     {
       clave: "estado",
       titulo: "Estado",
-      ancho: "w-28",
+      ancho: "w-36",
       celda: (f) =>
         f.anulada ? (
           <Pastilla tono="apagado">Anulada</Pastilla>
@@ -192,6 +202,15 @@ export default function TablaVentas({
           <Pastilla tono="espera">
             {f.esperaTransferencia ? "Esperando transferencia" : "Esperando QR"}
           </Pastilla>
+        ) : (f.porMedio.mercadopago ?? 0) > 0 ? (
+          // Con Mercado Pago, «cobrada» es que el cobro se vio entrar.
+          f.cobroMpVinculado ? (
+            <Pastilla tono="pago" icono={<Tilde />}>
+              Cobrada · MP ✓
+            </Pastilla>
+          ) : (
+            <Pastilla tono="espera">Cobrada · sin ver en MP</Pastilla>
+          )
         ) : (
           <Pastilla tono="pago" icono={<Tilde />}>
             Cobrada
@@ -247,8 +266,8 @@ export default function TablaVentas({
             >
               <FotosVenta items={f.items} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">
-                  <Apagable fila={f}>{f.detalle ?? "Venta suelta"}</Apagable>
+                <span className="block break-words text-sm leading-snug">
+                  <Apagable fila={f}>{detalleCompleto(f) || "Venta suelta"}</Apagable>
                 </span>
                 <span className="block text-xs text-tinta-suave">
                   {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)} ·{" "}

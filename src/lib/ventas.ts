@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import {
   categorias,
   clientes,
+  cobrosMp,
   movimientos,
   productos,
   ventas,
@@ -49,6 +50,12 @@ export type FilaVenta = {
   esperaTransferencia: boolean;
   anulada: boolean;
   nota: string | null;
+  /**
+   * El cobro de Mercado Pago que le corresponde ya está vinculado (Agus,
+   * 14/12): «cobrada» con MP quiere decir que la plata se vio entrar, no sólo
+   * que alguien tocó el botón. Sólo importa si la venta tiene parte en MP.
+   */
+  cobroMpVinculado: boolean;
   /** cada ítem con su foto: la del producto o, si no tiene, la del rubro */
   items: ItemVenta[];
 };
@@ -147,7 +154,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
   if (base.length === 0) return [];
   const ids = base.map((v) => v.id);
 
-  const [pagos, items] = await Promise.all([
+  const [pagos, items, vinculados] = await Promise.all([
     db
       .select({
         ventaId: ventasPagos.ventaId,
@@ -173,7 +180,12 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       .leftJoin(categorias, eq(categorias.id, productos.categoriaId))
       .where(inArray(ventasItems.ventaId, ids))
       .orderBy(asc(ventasItems.posicion)),
+    db
+      .select({ ventaId: cobrosMp.ventaId })
+      .from(cobrosMp)
+      .where(inArray(cobrosMp.ventaId, ids)),
   ]);
+  const conCobro = new Set(vinculados.map((c) => c.ventaId));
 
   const pagosDe = new Map<string, PorMedio>();
   for (const p of pagos) {
@@ -224,6 +236,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       esperaTransferencia: v.pendienteEn !== null && v.mpOrderId === null,
       anulada: v.anuladoEn !== null,
       nota: v.nota?.trim() || null,
+      cobroMpVinculado: conCobro.has(v.id),
       items: suyos.map((i) => ({
         productoId: i.productoId,
         costoCentavos: i.costoCentavos,
