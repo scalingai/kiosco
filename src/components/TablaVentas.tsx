@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import BotonAnularFila from "@/components/BotonAnularFila";
 import DetalleVenta from "@/components/DetalleVenta";
 import CierreDeCaja from "@/components/CierreDeCaja";
@@ -100,23 +99,6 @@ export default function TablaVentas({
         </span>
       ),
       total: (todas) => `${todas.filter(cuenta).length} cobradas`,
-    },
-    {
-      clave: "cliente",
-      titulo: "Cliente",
-      ancho: "min-w-32",
-      celda: (f) =>
-        f.cliente ? (
-          <Link
-            href={`/cliente/${f.cliente.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="underline-offset-4 hover:underline"
-          >
-            {f.cliente.nombre}
-          </Link>
-        ) : (
-          <Nada />
-        ),
     },
     {
       clave: "detalle",
