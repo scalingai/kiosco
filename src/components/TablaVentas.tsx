@@ -11,7 +11,15 @@ import Pastilla, { Tilde } from "@/components/Pastilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import { MEDIOS, ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos } from "@/lib/plata";
-import type { FilaVenta } from "@/lib/ventas";
+import type { FilaVenta, ViaMp } from "@/lib/ventas";
+
+const VIAS: ViaMp[] = ["transferencia", "qr", "debito", "credito"];
+const ETIQUETA_VIA: Record<ViaMp, string> = {
+  transferencia: "Transferencia",
+  qr: "QR",
+  debito: "Débito posnet",
+  credito: "Crédito posnet",
+};
 
 const HORA = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
@@ -154,25 +162,59 @@ export default function TablaVentas({
         return suma > 0 ? `−${formatearCentavos(suma)}` : <Nada />;
       },
     },
-    // Banco casi no se usa (Agus, 14/12: «sacala»). Se oculta mientras el
-    // período no tenga nada cobrado por banco; si hay, vuelve a aparecer para
-    // que las columnas sigan sumando el total y no se esconda plata.
-    ...MEDIOS.filter((m) => m !== "banco" || filas.some((f) => (f.porMedio.banco ?? 0) > 0)).map(
+    // Banco no se usa nunca (Agus, 14/12): transferencia, QR y débito del
+    // posnet caen todos en Mercado Pago. La aclaración va adentro de esa
+    // columna, debajo del importe.
+    ...MEDIOS.filter((m) => m !== "banco").map(
       (medio: MedioPago): Columna<FilaVenta> => ({
         clave: `medio-${medio}`,
         titulo: ETIQUETA_MEDIO[medio],
         numerica: true,
         celda: (f) => {
           const importe = f.porMedio[medio];
-          return importe ? (
-            <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
-          ) : (
-            <Nada />
+          if (!importe) return <Nada />;
+          return (
+            <>
+              <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
+              {medio === "mercadopago" && f.viaMp && (
+                <span className="block text-[0.68rem] font-normal text-tinta-suave">
+                  {ETIQUETA_VIA[f.viaMp]}
+                </span>
+              )}
+            </>
           );
         },
         total: (todas) => {
           const suma = sumar(todas, (f) => f.porMedio[medio] ?? 0);
-          return suma > 0 ? formatearCentavos(suma) : <Nada />;
+          if (suma <= 0) return <Nada />;
+          if (medio !== "mercadopago") return formatearCentavos(suma);
+          // Debajo del total de MP, cuánto fue por cada vía.
+          const partes = VIAS.map((via) => ({
+            via,
+            suma: sumar(
+              todas.filter((f) => f.viaMp === via),
+              (f) => f.porMedio.mercadopago ?? 0,
+            ),
+          })).filter((p) => p.suma > 0);
+          const sinVer = sumar(
+            todas.filter((f) => !f.viaMp),
+            (f) => f.porMedio.mercadopago ?? 0,
+          );
+          return (
+            <>
+              {formatearCentavos(suma)}
+              {partes.map((p) => (
+                <span key={p.via} className="block text-[0.68rem] font-normal text-tinta-suave">
+                  {ETIQUETA_VIA[p.via]} {formatearCentavos(p.suma)}
+                </span>
+              ))}
+              {sinVer > 0 && (
+                <span className="block text-[0.68rem] font-normal text-amber-800">
+                  Sin ver {formatearCentavos(sinVer)}
+                </span>
+              )}
+            </>
+          );
         },
       }),
     ),
@@ -261,7 +303,9 @@ export default function TablaVentas({
                     : f.pendiente
                       ? "Esperando cobro"
                       : (Object.keys(f.porMedio) as MedioPago[])
-                          .map((m) => ETIQUETA_MEDIO[m])
+                          .map((m) =>
+                            m === "mercadopago" && f.viaMp ? `MP · ${ETIQUETA_VIA[f.viaMp]}` : ETIQUETA_MEDIO[m],
+                          )
                           .join(" + ")}
                   {f.cliente ? ` · ${f.cliente.nombre}` : ""}
                 </span>
