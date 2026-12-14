@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
+import RefrescarSolo from "@/components/RefrescarSolo";
 import TablaVentas from "@/components/TablaVentas";
 import TarjetaPlanilla from "@/components/TarjetaPlanilla";
 import Tira from "@/components/Tira";
@@ -45,8 +46,11 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   const recortada = resumen.cobradas + resumen.pendientes + resumen.anuladas > TOPE_FILAS;
 
   return (
-    <div className="space-y-3">
+    <div className="ancho-completo space-y-3">
       <CabeceraVentas rango={rango} activa="/ventas" deben={deben} />
+      {/* Mirando hoy, la planilla se pone al día sola: un cobro que entra a
+          Mercado Pago pasa a «Cobrada · MP ✓» sin recargar (Agus, 14/12). */}
+      {rango.esActual && <RefrescarSolo cadaMs={15_000} />}
 
       <Tira
         datos={[

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import BotonAnularFila from "@/components/BotonAnularFila";
 import DetalleVenta from "@/components/DetalleVenta";
 import CierreDeCaja from "@/components/CierreDeCaja";
@@ -12,7 +11,15 @@ import Pastilla, { Tilde } from "@/components/Pastilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import { MEDIOS, ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos } from "@/lib/plata";
-import type { FilaVenta } from "@/lib/ventas";
+import type { FilaVenta, ViaMp } from "@/lib/ventas";
+
+const VIAS: ViaMp[] = ["transferencia", "qr", "debito", "credito"];
+const ETIQUETA_VIA: Record<ViaMp, string> = {
+  transferencia: "Transferencia",
+  qr: "QR",
+  debito: "Débito posnet",
+  credito: "Crédito posnet",
+};
 
 const HORA = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
@@ -33,6 +40,14 @@ function Apagable({ fila, children }: { fila: FilaVenta; children: React.ReactNo
   ) : (
     <>{children}</>
   );
+}
+
+/** Todos los productos de la venta: «2 × Coca 600, Pancho clásico, Sprite». */
+function detalleCompleto(f: FilaVenta): string {
+  if (f.items.length === 0) return f.detalle ?? "";
+  return f.items
+    .map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.descripcion}` : i.descripcion))
+    .join(", ");
 }
 
 /** Lo que cuenta para los totales: ni anuladas ni esperando el QR. */
@@ -94,33 +109,18 @@ export default function TablaVentas({
       total: (todas) => `${todas.filter(cuenta).length} cobradas`,
     },
     {
-      clave: "cliente",
-      titulo: "Cliente",
-      ancho: "min-w-32",
-      celda: (f) =>
-        f.cliente ? (
-          <Link
-            href={`/cliente/${f.cliente.id}`}
-            onClick={(e) => e.stopPropagation()}
-            className="underline-offset-4 hover:underline"
-          >
-            {f.cliente.nombre}
-          </Link>
-        ) : (
-          <Nada />
-        ),
-    },
-    {
       clave: "detalle",
       titulo: "Detalle",
-      ancho: "min-w-56",
+      ancho: "min-w-72 w-full",
       celda: (f) => (
         <span className={"flex items-center gap-2.5" + (f.anulada ? " opacity-50" : "")}>
           <FotosVenta items={f.items} />
           <span className="min-w-0">
-            {f.detalle ? (
-              <span className="block max-w-72 truncate" title={f.detalle}>
-                <Apagable fila={f}>{f.detalle}</Apagable>
+            {/* Todos los productos, no «+ 2 más» (Agus, 14/12): si no entran
+                en el ancho, la fila crece para abajo. */}
+            {f.items.length > 0 || f.detalle ? (
+              <span className="block break-words leading-snug">
+                <Apagable fila={f}>{detalleCompleto(f)}</Apagable>
               </span>
             ) : (
               <Nada />
@@ -128,7 +128,7 @@ export default function TablaVentas({
             {/* La nota se ve sin abrir la venta (Agus, 12/12): es lo que explica
                 un total raro o un descuento. */}
             {f.nota && (
-              <span className="block max-w-72 truncate text-xs text-acento" title={f.nota}>
+              <span className="block break-words text-xs text-acento">
                 ✎ {f.nota}
               </span>
             )}
@@ -162,29 +162,66 @@ export default function TablaVentas({
         return suma > 0 ? `−${formatearCentavos(suma)}` : <Nada />;
       },
     },
-    ...MEDIOS.map(
+    // Banco no se usa nunca (Agus, 14/12): transferencia, QR y débito del
+    // posnet caen todos en Mercado Pago. La aclaración va adentro de esa
+    // columna, debajo del importe.
+    ...MEDIOS.filter((m) => m !== "banco").map(
       (medio: MedioPago): Columna<FilaVenta> => ({
         clave: `medio-${medio}`,
         titulo: ETIQUETA_MEDIO[medio],
         numerica: true,
         celda: (f) => {
           const importe = f.porMedio[medio];
-          return importe ? (
-            <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
-          ) : (
-            <Nada />
+          if (!importe) return <Nada />;
+          return (
+            <>
+              <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
+              {medio === "mercadopago" && f.viaMp && (
+                <span className="block text-[0.68rem] font-normal text-tinta-suave">
+                  {ETIQUETA_VIA[f.viaMp]}
+                </span>
+              )}
+            </>
           );
         },
         total: (todas) => {
           const suma = sumar(todas, (f) => f.porMedio[medio] ?? 0);
-          return suma > 0 ? formatearCentavos(suma) : <Nada />;
+          if (suma <= 0) return <Nada />;
+          if (medio !== "mercadopago") return formatearCentavos(suma);
+          // Debajo del total de MP, cuánto fue por cada vía.
+          const partes = VIAS.map((via) => ({
+            via,
+            suma: sumar(
+              todas.filter((f) => f.viaMp === via),
+              (f) => f.porMedio.mercadopago ?? 0,
+            ),
+          })).filter((p) => p.suma > 0);
+          const sinVer = sumar(
+            todas.filter((f) => !f.viaMp),
+            (f) => f.porMedio.mercadopago ?? 0,
+          );
+          return (
+            <>
+              {formatearCentavos(suma)}
+              {partes.map((p) => (
+                <span key={p.via} className="block text-[0.68rem] font-normal text-tinta-suave">
+                  {ETIQUETA_VIA[p.via]} {formatearCentavos(p.suma)}
+                </span>
+              ))}
+              {sinVer > 0 && (
+                <span className="block text-[0.68rem] font-normal text-amber-800">
+                  Sin ver {formatearCentavos(sinVer)}
+                </span>
+              )}
+            </>
+          );
         },
       }),
     ),
     {
       clave: "estado",
       titulo: "Estado",
-      ancho: "w-28",
+      ancho: "w-36",
       celda: (f) =>
         f.anulada ? (
           <Pastilla tono="apagado">Anulada</Pastilla>
@@ -192,6 +229,15 @@ export default function TablaVentas({
           <Pastilla tono="espera">
             {f.esperaTransferencia ? "Esperando transferencia" : "Esperando QR"}
           </Pastilla>
+        ) : (f.porMedio.mercadopago ?? 0) > 0 ? (
+          // Con Mercado Pago, «cobrada» es que el cobro se vio entrar.
+          f.cobroMpVinculado ? (
+            <Pastilla tono="pago" icono={<Tilde />}>
+              Cobrada · MP ✓
+            </Pastilla>
+          ) : (
+            <Pastilla tono="espera">Cobrada · sin ver en MP</Pastilla>
+          )
         ) : (
           <Pastilla tono="pago" icono={<Tilde />}>
             Cobrada
@@ -247,8 +293,8 @@ export default function TablaVentas({
             >
               <FotosVenta items={f.items} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">
-                  <Apagable fila={f}>{f.detalle ?? "Venta suelta"}</Apagable>
+                <span className="block break-words text-sm leading-snug">
+                  <Apagable fila={f}>{detalleCompleto(f) || "Venta suelta"}</Apagable>
                 </span>
                 <span className="block text-xs text-tinta-suave">
                   {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)} ·{" "}
@@ -257,7 +303,9 @@ export default function TablaVentas({
                     : f.pendiente
                       ? "Esperando cobro"
                       : (Object.keys(f.porMedio) as MedioPago[])
-                          .map((m) => ETIQUETA_MEDIO[m])
+                          .map((m) =>
+                            m === "mercadopago" && f.viaMp ? `MP · ${ETIQUETA_VIA[f.viaMp]}` : ETIQUETA_MEDIO[m],
+                          )
                           .join(" + ")}
                   {f.cliente ? ` · ${f.cliente.nombre}` : ""}
                 </span>

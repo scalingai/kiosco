@@ -5,6 +5,7 @@ import { getDb } from "@/db/client";
 import {
   categorias,
   clientes,
+  cobrosMp,
   movimientos,
   productos,
   ventas,
@@ -49,9 +50,39 @@ export type FilaVenta = {
   esperaTransferencia: boolean;
   anulada: boolean;
   nota: string | null;
+  /**
+   * El cobro de Mercado Pago que le corresponde ya está vinculado (Agus,
+   * 14/12): «cobrada» con MP quiere decir que la plata se vio entrar, no sólo
+   * que alguien tocó el botón. Sólo importa si la venta tiene parte en MP.
+   */
+  cobroMpVinculado: boolean;
+  /**
+   * Por dónde entró lo de Mercado Pago, según el cobro vinculado: todo cae en
+   * la misma cuenta, pero Agus quiere ver la diferencia (14/12). null = no hay
+   * cobro vinculado, no se sabe.
+   */
+  viaMp: ViaMp | null;
   /** cada ítem con su foto: la del producto o, si no tiene, la del rubro */
   items: ItemVenta[];
 };
+
+/** Cómo pagó el cliente lo que cayó en Mercado Pago. */
+export type ViaMp = "transferencia" | "qr" | "debito" | "credito";
+
+/**
+ * De lo que guarda el cobro a cómo pagó el cliente. Las transferencias (al
+ * alias o al CVU desde un banco) llegan como `money_transfer` o `account_fund`;
+ * las tarjetas del posnet traen el método (`debvisa`, `debmaster`, `visa`…); lo
+ * demás pagado con dinero en cuenta es un QR, del posnet o de la caja.
+ */
+export function viaDelCobro(c: { tipo: string; medio: string | null; referenciaExterna: string | null }): ViaMp {
+  const medio = (c.medio ?? "").toLowerCase();
+  if (c.referenciaExterna) return "qr";
+  if (c.tipo === "money_transfer" || c.tipo === "account_fund" || medio === "cvu") return "transferencia";
+  if (medio.startsWith("deb") || medio === "maestro" || medio === "debit_card") return "debito";
+  if (medio && medio !== "account_money" && medio !== "consumer_credits") return "credito";
+  return "qr";
+}
 
 export type ItemVenta = {
   /** null cuando se vendió algo que no está en el catálogo */
@@ -147,7 +178,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
   if (base.length === 0) return [];
   const ids = base.map((v) => v.id);
 
-  const [pagos, items] = await Promise.all([
+  const [pagos, items, vinculados] = await Promise.all([
     db
       .select({
         ventaId: ventasPagos.ventaId,
@@ -173,7 +204,18 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       .leftJoin(categorias, eq(categorias.id, productos.categoriaId))
       .where(inArray(ventasItems.ventaId, ids))
       .orderBy(asc(ventasItems.posicion)),
+    db
+      .select({
+        ventaId: cobrosMp.ventaId,
+        tipo: cobrosMp.tipo,
+        medio: cobrosMp.medio,
+        referenciaExterna: cobrosMp.referenciaExterna,
+      })
+      .from(cobrosMp)
+      .where(inArray(cobrosMp.ventaId, ids)),
   ]);
+  const viaDe = new Map<string, ViaMp>();
+  for (const c of vinculados) if (c.ventaId) viaDe.set(c.ventaId, viaDelCobro(c));
 
   const pagosDe = new Map<string, PorMedio>();
   for (const p of pagos) {
@@ -224,6 +266,8 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       esperaTransferencia: v.pendienteEn !== null && v.mpOrderId === null,
       anulada: v.anuladoEn !== null,
       nota: v.nota?.trim() || null,
+      cobroMpVinculado: viaDe.has(v.id),
+      viaMp: viaDe.get(v.id) ?? null,
       items: suyos.map((i) => ({
         productoId: i.productoId,
         costoCentavos: i.costoCentavos,
