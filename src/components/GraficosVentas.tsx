@@ -20,85 +20,11 @@ import { formatearCentavos } from "@/lib/plata";
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const DIA_LARGO = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
 
-const FECHA = new Intl.DateTimeFormat("es-AR", {
-  weekday: "short",
-  day: "2-digit",
-  month: "short",
-  timeZone: "UTC",
-});
-
 function Detalle({ texto, ayuda }: { texto: string | null; ayuda: string }) {
   return (
     <p className="cifra h-5 truncate text-xs text-tinta" aria-live="polite">
       {texto ?? <span className="font-sans text-tinta-suave">{ayuda}</span>}
     </p>
-  );
-}
-
-/* ── Día por día ─────────────────────────────────────────────────────────── */
-
-export function BarrasPorDia({
-  dias,
-}: {
-  dias: { fecha: string; ventas: number; cobradoCentavos: number }[];
-}) {
-  const [activo, setActivo] = useState<number | null>(null);
-  const maximo = Math.max(1, ...dias.map((d) => d.cobradoCentavos));
-  const promedio =
-    dias.reduce((t, d) => t + d.cobradoCentavos, 0) / Math.max(1, dias.length);
-  const elegido = activo != null ? dias[activo] : null;
-  const ALTO = 140;
-
-  return (
-    <div>
-      <Detalle
-        ayuda={`Promedio ${formatearCentavos(Math.round(promedio / 100) * 100)} por día con ventas. Tocá una barra para ver el día.`}
-        texto={
-          elegido
-            ? `${FECHA.format(new Date(`${elegido.fecha}T12:00:00Z`))} · ${formatearCentavos(elegido.cobradoCentavos)} · ${elegido.ventas} ${elegido.ventas === 1 ? "venta" : "ventas"}`
-            : null
-        }
-      />
-      <div
-        className="relative mt-1 flex items-end gap-[2px] border-b border-linea-fuerte"
-        style={{ height: ALTO }}
-        onMouseLeave={() => setActivo(null)}
-      >
-        {/* La línea del promedio: lo que hace que "alto" y "bajo" signifiquen algo. */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 border-t border-dashed border-tinta-suave/50"
-          style={{ bottom: (promedio / maximo) * ALTO }}
-        />
-        {dias.map((d, i) => (
-          <button
-            key={d.fecha}
-            type="button"
-            aria-label={`${d.fecha}: ${formatearCentavos(d.cobradoCentavos)}`}
-            onMouseEnter={() => setActivo(i)}
-            onFocus={() => setActivo(i)}
-            onClick={() => setActivo(i)}
-            className="group flex h-full min-w-0 flex-1 items-end"
-          >
-            <span
-              className={
-                "block w-full rounded-t-[4px] transition-colors " +
-                (activo === i ? "bg-tinta" : "bg-tinta/70 group-hover:bg-tinta")
-              }
-              style={{ height: Math.max(2, (d.cobradoCentavos / maximo) * ALTO) }}
-            />
-          </button>
-        ))}
-      </div>
-      <div className="cifra mt-1 flex justify-between text-[0.65rem] text-tinta-suave">
-        <span>{dias[0] ? FECHA.format(new Date(`${dias[0].fecha}T12:00:00Z`)) : ""}</span>
-        <span>
-          {dias.length > 1
-            ? FECHA.format(new Date(`${dias[dias.length - 1].fecha}T12:00:00Z`))
-            : ""}
-        </span>
-      </div>
-    </div>
   );
 }
 
