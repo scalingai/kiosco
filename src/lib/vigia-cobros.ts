@@ -68,13 +68,16 @@ function horaArgentina(momento: Date): string {
 
 /** Cómo se dice el cobro: QR, transferencia, tarjeta o, si no se sabe, MP. */
 export function comoEntro(c: Pick<CobroLeido, "tipo" | "medio" | "referenciaExterna">): string {
-  if (c.referenciaExterna) return "QR";
-  if (c.tipo === "money_transfer" || c.medio === "cvu" || c.medio === "account_money") {
+  // El método va antes que la referencia: el posnet también trae referencia
+  // externa y su débito salía como «QR».
+  if (c.tipo === "money_transfer" || c.tipo === "account_fund" || c.medio === "cvu") {
     return "transferencia";
   }
-  if (c.medio?.includes("card") || c.medio === "debvisa" || c.medio === "debmaster") {
-    return "tarjeta";
+  if (c.medio?.includes("card") || c.medio?.startsWith("deb") || c.medio === "visa" || c.medio === "master") {
+    return c.tipo === "pos_payment" ? "posnet" : "tarjeta";
   }
+  if (c.referenciaExterna) return "QR";
+  if (c.medio === "account_money") return "transferencia";
   return "Mercado Pago";
 }
 

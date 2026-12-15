@@ -93,7 +93,9 @@ export const TOLERANCIA_ANTES_MS = 5 * 60_000;
  * tenerlo. Lo que se exige:
  *
  * - aprobado, del mismo monto, y no antes de 5 minutos de anotada la venta;
- * - que no sea el cobro de un QR (esos ya tienen su venta por la orden);
+ * - que no sea el cobro de un QR (esos ya tienen su venta por la orden). El
+ *   posnet (`pos_payment`) también trae referencia externa y NO es un QR de la
+ *   app: un débito del posnet sí puede ser el pago de la venta que espera;
  * - que no lo haya usado otra venta.
  *
  * Si hay varias ventas esperando el MISMO monto, van en orden de llegada: la
@@ -114,7 +116,7 @@ export function elegirTransferencia(
       (p) =>
         p.estado === "approved" &&
         p.montoCentavos === venta.montoCentavos &&
-        !p.referenciaExterna &&
+        (!p.referenciaExterna || p.tipo === "pos_payment") &&
         !usados.has(p.mpId) &&
         p.fechaEn.getTime() >= desde,
     )

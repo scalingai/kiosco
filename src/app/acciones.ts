@@ -90,7 +90,7 @@ import {
   crearCaja,
   crearOrden,
 } from "@/lib/mercadopago";
-import { intentarCobrarTransferencia } from "@/lib/cobros";
+import { darPorCobradaAMano, intentarCobrarTransferencia } from "@/lib/cobros";
 import { recalcularCostosPorTanda as recalcularCostosPorTanda_, type Recalculo } from "@/lib/recalcular-costos";
 import {
   agregarSucursal,
@@ -978,6 +978,22 @@ export async function revisarTransferencia(ventaId: string): Promise<
         cliente: r.cliente,
       },
     };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * «Ya está cobrada»: el que atiende vio el pago (el débito del posnet tarda
+ * hasta una hora en aparecer en Mercado Pago) y no quiere seguir esperando.
+ * La venta cuenta desde ya; el cobro se le pega solo cuando aparece.
+ */
+export async function darPorCobrada(ventaId: string): Promise<Resultado> {
+  try {
+    const hecha = await darPorCobradaAMano(ventaId);
+    if (!hecha) return { ok: false, error: "Esa venta ya no está esperando." };
+    revalidatePath("/", "layout");
+    return { ok: true, datos: null };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

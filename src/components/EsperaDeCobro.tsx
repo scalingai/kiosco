@@ -61,6 +61,7 @@ export default function EsperaDeCobro({
   onCancelar,
   onSeguirEsperando,
   onListo,
+  onYaCobrada,
 }: {
   espera: Espera;
   alias: string | null;
@@ -68,6 +69,12 @@ export default function EsperaDeCobro({
   onCancelar: () => void;
   onSeguirEsperando: () => void;
   onListo: () => void;
+  /**
+   * «Ya está cobrada»: el que atiende vio el pago y no espera más (el débito
+   * del posnet tarda hasta una hora en aparecer en Mercado Pago). Sólo para
+   * transferencias: el QR de la app se confirma solo por la orden.
+   */
+  onYaCobrada?: () => void;
 }) {
   const [ahora, setAhora] = useState(() => Date.now());
   const [copiado, setCopiado] = useState(false);
@@ -173,6 +180,15 @@ export default function EsperaDeCobro({
           {esTransferencia ? "por transferencia" : "por QR"}
         </span>
         <span className="cifra text-xs text-tinta-suave">{reloj(ahora - espera.desde)}</span>
+        {esTransferencia && onYaCobrada && (
+          <button
+            type="button"
+            onClick={onYaCobrada}
+            className="shrink-0 text-xs text-pago underline underline-offset-2"
+          >
+            ya está
+          </button>
+        )}
       </div>
     );
   }
@@ -228,7 +244,7 @@ export default function EsperaDeCobro({
           {espera.cansada
             ? "Si ya transfirió, revisá de nuevo. Si no, cancelá la venta."
             : esTransferencia
-              ? "Apenas llegue, la venta se cobra sola y queda a nombre de quien pagó."
+              ? "Si ya pagó, la encuentra sola. Apenas llegue, la venta se cobra y queda a nombre de quien pagó. Con el posnet, tocá «Ya está cobrada» cuando salga aprobado."
               : "Apenas pague, la venta se cobra sola."}
         </p>
       </div>
@@ -255,6 +271,11 @@ export default function EsperaDeCobro({
               {espera.cansada && (
                 <Boton tamano="chico" onClick={onSeguirEsperando}>
                   Revisar de nuevo
+                </Boton>
+              )}
+              {esTransferencia && onYaCobrada && (
+                <Boton variante="secundario" tamano="chico" onClick={onYaCobrada}>
+                  Ya está cobrada
                 </Boton>
               )}
               <Boton variante="texto" tamano="chico" onClick={() => setConfirmando(true)}>
