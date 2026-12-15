@@ -73,11 +73,14 @@ export type ViaMp = "transferencia" | "qr" | "debito" | "credito";
  * De lo que guarda el cobro a cómo pagó el cliente. Las transferencias (al
  * alias o al CVU desde un banco) llegan como `money_transfer` o `account_fund`;
  * las tarjetas del posnet traen el método (`debvisa`, `debmaster`, `visa`…); lo
- * demás pagado con dinero en cuenta es un QR, del posnet o de la caja.
+ * demás (dinero en cuenta, con o sin referencia externa) es un QR, del posnet o
+ * de la caja.
  */
 export function viaDelCobro(c: { tipo: string; medio: string | null; referenciaExterna: string | null }): ViaMp {
   const medio = (c.medio ?? "").toLowerCase();
-  if (c.referenciaExterna) return "qr";
+  // El método va primero: el débito del posnet TAMBIÉN trae referencia externa
+  // (pos_payment + debvisa con external_reference, 14/12), y mirando la
+  // referencia antes salía «QR».
   if (c.tipo === "money_transfer" || c.tipo === "account_fund" || medio === "cvu") return "transferencia";
   if (medio.startsWith("deb") || medio === "maestro" || medio === "debit_card") return "debito";
   if (medio && medio !== "account_money" && medio !== "consumer_credits") return "credito";
