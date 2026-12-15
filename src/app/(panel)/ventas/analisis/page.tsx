@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
-import { BarrasPorDia, MapaDeHoras } from "@/components/GraficosVentas";
+import CalendarioCaja from "@/components/CalendarioCaja";
+import { MapaDeHoras } from "@/components/GraficosVentas";
 import Planilla from "@/components/Planilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
@@ -19,6 +20,7 @@ import {
   type RubroVendido,
 } from "@/lib/analisis";
 import { porcentajeArribaDelCosto } from "@/lib/analisis-cuentas";
+import { diasDeCaja, plataEnElNegocio } from "@/lib/bitacora";
 import { ETIQUETA_MEDIO, MEDIOS } from "@/lib/negocio";
 import { hoy, leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
@@ -63,10 +65,21 @@ export default async function Analisis({
 
   const contra = rango.periodo === "dia" ? "el mismo día de la semana pasada" : "el anterior";
 
-  const [r, rAntes, dias, horas, productos, rubros, dormidos, ritmo, deben] = await Promise.all([
+  // El calendario muestra el mes del día que se está mirando (con «todo», el
+  // de hoy): un calendario de varios meses ya no se lee de un vistazo.
+  const hoyIso = hoy();
+  const mes = (rango.periodo === "todo" ? hoyIso : rango.fecha).slice(0, 7);
+  const finDeMes = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0))
+    .toISOString()
+    .slice(0, 10);
+
+  const [r, rAntes, dias, diasCaja, plata, horas, productos, rubros, dormidos, ritmo, deben] = await Promise.all([
     resumen(rango),
     anterior ? resumen(anterior) : Promise.resolve(null),
-    porDia(rango),
+    // Sólo para saber desde cuándo hay ventas cuando el período es «todo».
+    rango.desde ? Promise.resolve([]) : porDia(rango),
+    diasDeCaja(`${mes}-01`, finDeMes),
+    plataEnElNegocio(hoyIso),
     porHora(rango),
     productosVendidos(rango),
     ventasPorRubro(rango),
@@ -336,24 +349,15 @@ export default async function Analisis({
         }}
       />
 
-      <div className="grid gap-3 escritorio:grid-cols-2">
-        {rango.periodo !== "dia" && (
-          <Planilla titulo="Día por día" derecha={rango.titulo}>
-            <div className="py-3">
-              {dias.length ? (
-                <BarrasPorDia dias={dias} />
-              ) : (
-                <p className="text-sm text-tinta-suave">No hubo ventas en este período.</p>
-              )}
-            </div>
-          </Planilla>
-        )}
-        <Planilla titulo="Horas de más movimiento" derecha="ventas del mostrador">
-          <div className="py-3">
-            <MapaDeHoras celdas={horas} />
-          </div>
-        </Planilla>
-      </div>
+      <Planilla titulo="Bitácora de la caja" derecha="lo que entró y salió cada día">
+        <CalendarioCaja mes={mes} dias={diasCaja} plata={plata} hoy={hoyIso} />
+      </Planilla>
+
+      <Planilla titulo="Horas de más movimiento" derecha="ventas del mostrador">
+        <div className="py-3">
+          <MapaDeHoras celdas={horas} />
+        </div>
+      </Planilla>
 
       <Planilla titulo="Por rubro" derecha={rango.titulo}>
         <Tabla
