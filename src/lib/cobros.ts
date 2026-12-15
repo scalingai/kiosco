@@ -410,6 +410,27 @@ export async function intentarCobrarTransferencia(ventaId: string): Promise<Inte
   return { estado: "cobrada", cobro, cliente: confirmacion.cliente };
 }
 
+/**
+ * Da por cobrada una venta que esperaba una transferencia, sin el cobro de
+ * Mercado Pago a la vista. Es para el débito del posnet, que aparece en la
+ * búsqueda de Mercado Pago hasta una hora después: el que atiende vio el
+ * «aprobado» en la maquinita y no tiene sentido tener al cliente esperando.
+ *
+ * El cobro se pega después solo: la venta queda como Mercado Pago sin cobro
+ * vinculado y el vigía la cruza por monto y hora cuando aparece.
+ */
+export async function darPorCobradaAMano(ventaId: string): Promise<boolean> {
+  const venta = await ventaQueEspera(ventaId);
+  if (!venta || venta.anuladoEn || !venta.pendienteEn || venta.mpOrderId) return false;
+  const db = await getDb();
+  const [hecha] = await db
+    .update(ventas)
+    .set({ pendienteEn: null })
+    .where(and(eq(ventas.id, ventaId), isNotNull(ventas.pendienteEn), isNull(ventas.anuladoEn)))
+    .returning({ id: ventas.id });
+  return !!hecha;
+}
+
 /** Las ventas que esperan una transferencia (sin orden de QR) desde `desde`. */
 export async function ventasEsperandoTransferencia(desde: Date) {
   const db = await getDb();

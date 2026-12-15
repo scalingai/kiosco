@@ -6,6 +6,7 @@ import {
   altaPorCodigo,
   cobrarConQr,
   cobrarPorTransferencia,
+  darPorCobrada,
   revisarTransferencia,
   editarProducto,
   guardarVenta,
@@ -929,6 +930,25 @@ export default function Mostrador({
      * default).
      */
     const usados = mediosUsados(montos);
+
+    /*
+     * Todo por Mercado Pago (transferencia, QR del posnet, débito): la venta no
+     * se cierra de una, queda ESPERANDO el cobro, como con el botón de
+     * Transferencia (pedido de Agus, 15/12). Si el cliente pagó antes de que
+     * se cargara la venta, lo encuentra enseguida (mira hasta 5 minutos para
+     * atrás); si paga después, aparece solo. Mientras tanto se puede seguir
+     * vendiendo. Con un reparto entre dos medios no se espera: es una mezcla.
+     */
+    if (
+      sucursalConQr &&
+      usados.length === 1 &&
+      usados[0] === "mercadopago" &&
+      sumarMontos(montos) === total
+    ) {
+      await cobrarTransferencia();
+      return;
+    }
+
     let medio: MedioPago = usados[0] ?? "efectivo";
     let reparto;
 
@@ -1131,12 +1151,17 @@ export default function Mostrador({
     setConDescuento(false);
     setMontos(montosVacios());
     setBusqueda("");
+    // La venta siguiente arranca como cualquier otra: en efectivo y sin cliente.
+    setConTarjeta(false);
+    setCliente("");
+    setClienteId(null);
+    setTelefono("");
     router.refresh();
   }
 
   /*
    * Mientras se espera una transferencia, se le pregunta a Mercado Pago cada
-   * 4 segundos. A los 15 minutos se deja de preguntar sola —nadie tarda tanto
+   * segundo los primeros 3 minutos y después cada 4. A los 15 minutos se deja de preguntar sola —nadie tarda tanto
    * parado en el mostrador— y queda un botón para revisar a mano.
    */
   const esperandoId =
@@ -1185,15 +1210,29 @@ export default function Mostrador({
         setEsperando(null);
       }
     };
-    const id = setInterval(revisar, 4000);
-    void revisar();
+    // Cada segundo los primeros 3 minutos (el cliente está ahí parado) y
+    // después cada 4: si no pagó en 3 minutos, ya no hay apuro.
+    let id: ReturnType<typeof setTimeout>;
+    const ciclo = async () => {
+      await revisar();
+      if (!vivo) return;
+      id = setTimeout(ciclo, Date.now() - arranque < 3 * 60_000 ? 1000 : 4000);
+    };
+    void ciclo();
     return () => {
       vivo = false;
-      clearInterval(id);
+      clearTimeout(id);
     };
   }, [esperandoId, router]);
 
   /** El cliente se arrepintió: se saca el monto del QR y se anula la venta. */
+  async function yaCobrada(ventaId: string) {
+    const resultado = await darPorCobrada(ventaId);
+    if (!resultado.ok) setError(resultado.error);
+    setEsperando((e) => (e?.ventaId === ventaId ? null : e));
+    router.refresh();
+  }
+
   async function soltar(ventaId: string) {
     setEsperando(null);
     const resultado = await soltarCobroQr(ventaId);
@@ -1743,6 +1782,7 @@ export default function Mostrador({
               setEsperando((e) => (e ? { ...e, cansada: false } : e))
             }
             onListo={() => setEsperando(null)}
+            onYaCobrada={() => yaCobrada(esperando.ventaId)}
           />
         </div>
       )}
@@ -1915,6 +1955,7 @@ export default function Mostrador({
               setEsperando((e) => (e ? { ...e, cansada: false } : e))
             }
             onListo={() => setEsperando(null)}
+            onYaCobrada={() => yaCobrada(esperando.ventaId)}
           />
         )}
 
