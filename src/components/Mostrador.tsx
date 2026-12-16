@@ -462,6 +462,18 @@ export default function Mostrador({
    * barra se va, así nunca hay dos botones de cobrar a la vista.
    */
   const zonaCobrar = useRef<HTMLDivElement>(null);
+  /* El producto nuevo entra al final de la lista: si la lista tiene scroll
+     propio, se la baja para que se vea lo último que se pasó. */
+  const listaCarrito = useRef<HTMLUListElement>(null);
+  const cuantosRenglones = renglones.length;
+  const renglonesAntes = useRef(cuantosRenglones);
+  useEffect(() => {
+    const lista = listaCarrito.current;
+    if (lista && cuantosRenglones > renglonesAntes.current) {
+      lista.scrollTop = lista.scrollHeight;
+    }
+    renglonesAntes.current = cuantosRenglones;
+  }, [cuantosRenglones]);
   const [cobrarALaVista, setCobrarALaVista] = useState(true);
   const hayRenglones = renglones.length > 0;
   useEffect(() => {
@@ -1626,7 +1638,17 @@ export default function Mostrador({
         Pasá el primer producto por el lector.
       </p>
     ) : (
-      <ul className="divide-y divide-linea/70 overflow-hidden rounded-superficie border border-linea/70 bg-tarjeta shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      /*
+       * La lista tiene su propio scroll (D, 16/12): con muchos productos, el
+       * total, el medio de pago y Cobrar quedaban abajo de todo y había que
+       * bajar la lista entera para llegar. En el celular mide como mucho un
+       * 40% de la pantalla; en la compu se lleva lo que sobra de la columna,
+       * que ya no pasa del alto de la pantalla, así Cobrar siempre se ve.
+       */
+      <ul
+        ref={listaCarrito}
+        className="max-h-[40vh] min-h-0 divide-y divide-linea/70 overflow-y-auto overscroll-contain rounded-superficie border border-linea/70 bg-tarjeta shadow-[0_1px_2px_rgba(0,0,0,0.04)] escritorio:max-h-none escritorio:flex-initial escritorio:shrink"
+      >
         {agrupado.combos.map(({ combo, veces, importeCentavos }) => (
           <li
             key={`combo-${combo.id}`}
@@ -1816,7 +1838,7 @@ export default function Mostrador({
         {PEDIR_CLIENTE && fichaCliente}
       </div>
 
-      <div className="min-w-0 space-y-3 escritorio:sticky escritorio:top-0 escritorio:self-start">
+      <div className="flex min-w-0 flex-col gap-3 escritorio:sticky escritorio:top-0 escritorio:max-h-[calc(100dvh-6rem)] escritorio:self-start">
         {carrito}
 
         {renglones.length > 0 && (
