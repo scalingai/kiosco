@@ -258,6 +258,9 @@ constante, no con `===`.
 
 **El middleware sólo deja pasar sin PIN lo que la PWA necesita** para poder
 instalarse: manifest, iconos, `sw.js` y `/sin-conexion`. Nada que muestre datos.
+La única excepción con datos es `/api/widget` (2026-12-16, pedido de Agus,
+sabiendo que queda público): los totales del día y de la semana para el widget
+del iPhone. Sólo agregados; no le agregues clientes, costos ni renglones.
 
 **Los nombres que se normalizan se eligen con `SelectorNombre`.** Proveedor,
 marca, producto y cliente comparten ese campo, y no es cosmético: filtra con

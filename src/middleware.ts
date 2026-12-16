@@ -63,6 +63,10 @@ export const config = {
      * `api/mp/conectar` NO está en la lista a propósito: esa la aprieta el
      * dueño desde adentro de la app y tiene que seguir detrás del PIN.
      *
+     * - api/widget, el widget de la pantalla del celu (2026-12-16, pedido de
+     *   Agus). Un widget no puede guardar el PIN, así que es público: devuelve
+     *   SÓLO totales del día y de la semana (facturación, cantidad de ventas,
+     *   ticket promedio). Nada de clientes, costos, proveedores ni renglones.
      * - /tienda, que es la vidriera: la mira un cliente desde la calle y por
      *   eso tiene que ser pública. Lo que la hace segura no es el PIN sino la
      *   consulta: `listarVidriera()` NO selecciona costos, proveedores ni
@@ -73,6 +77,6 @@ export const config = {
      *   es la foto de un paquete de galletitas, que es justo lo que la
      *   vidriera existe para mostrar.
      */
-    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|iconos/|_next/).*)",
+    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|api/widget|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|iconos/|_next/).*)",
   ],
 };
