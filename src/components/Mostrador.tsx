@@ -452,6 +452,30 @@ export default function Mostrador({
   const descuento = descuentoPedido > 0 && descuentoPedido < totalDeLista ? descuentoPedido : 0;
   const total = totalDeLista - descuento;
   const unidades = unidadesDelCarrito(renglones);
+
+  /*
+   * En el celular el mostrador es una sola columna: buscador, carrito y
+   * cobrar, uno abajo del otro. Con una venta larga el botón de Cobrar (y el
+   * medio de pago) quedaba abajo de todo y había que recorrer la lista entera
+   * para llegar (D, 16/12). Mientras esa zona no se ve, una barra pegada abajo
+   * dice el total y lleva hasta ahí de un toque; cuando la zona aparece, la
+   * barra se va, así nunca hay dos botones de cobrar a la vista.
+   */
+  const zonaCobrar = useRef<HTMLDivElement>(null);
+  const [cobrarALaVista, setCobrarALaVista] = useState(true);
+  const hayRenglones = renglones.length > 0;
+  useEffect(() => {
+    const zona = zonaCobrar.current;
+    if (!zona || !hayRenglones) return;
+    const observador = new IntersectionObserver(([entrada]) =>
+      setCobrarALaVista(entrada.isIntersecting),
+    );
+    observador.observe(zona);
+    return () => observador.disconnect();
+  }, [hayRenglones]);
+  function irACobrar() {
+    zonaCobrar.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }
   const gananciaDeLista = gananciaDelCarrito(renglones, combos);
   const ganancia = { ...gananciaDeLista, centavos: gananciaDeLista.centavos - descuento };
   const agrupado = agruparCarrito(renglones, combos);
@@ -1960,7 +1984,7 @@ export default function Mostrador({
         )}
 
         {esperando && renglones.length === 0 ? null : (
-          <>
+          <div ref={zonaCobrar} className="space-y-3">
             <Boton
               tamano="grande"
               ancho
@@ -2004,9 +2028,43 @@ export default function Mostrador({
                 </Boton>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
+
+      {hayRenglones && !cobrarALaVista && (
+        <div className="sticky bottom-0 z-10 -mx-1 lg:hidden">
+          <button
+            type="button"
+            onClick={irACobrar}
+            className="flex min-h-control-g w-full items-center justify-between gap-3 rounded-full bg-acento py-1.5 pl-5 pr-2 text-white shadow-lg"
+          >
+            <span className="text-sm">
+              {unidades === 1 ? "1 producto" : `${unidades} productos`}
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="cifra text-lg font-semibold">
+                {formatearCentavos(total)}
+              </span>
+              <span className="flex items-center gap-1 rounded-full bg-white/20 px-3 py-1.5 text-sm font-medium">
+                Cobrar
+                <svg
+                  viewBox="0 0 16 16"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" />
+                </svg>
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
