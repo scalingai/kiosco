@@ -12,7 +12,7 @@
  * Si no hay red, que la pantalla de error la ponga el navegador, que no se
  * equivoca.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE_ESTATICO = `osito-estatico-${VERSION}`;
 
 self.addEventListener("install", () => {
