@@ -371,7 +371,36 @@ async function separarPorLado(
   const cuenta = fila?.cuenta ? String(fila.cuenta) : null;
   // Sin saber cuál es la cuenta no se puede separar: todo cuenta como cobro.
   if (!cuenta) return entrantes ? crudos : [];
-  return crudos.filter((c) => esEntrante(c, cuenta) === entrantes);
+  return crudos.filter(
+    (c) => !esMovimientoInterno(c, cuenta) && esEntrante(c, cuenta) === entrantes,
+  );
+}
+
+/**
+ * Plata que la cuenta se pasa a sí misma: ir y volver de una reserva de
+ * Mercado Pago (Agus, 17/12: separa $25.000 por día para el alquiler). Llega
+ * como `partition_transfer` con la cuenta de pagador y de cobrador, y Mercado
+ * Pago lo pinta como un QR pagado: el vigía lo avisaba como cobro y la
+ * conciliación lo ponía para facturar. No entró ni salió nada del negocio, así
+ * que no va ni de un lado ni del otro.
+ * Sólo `partition_transfer`: la transferencia desde un banco al CVU
+ * (`account_fund`) también trae la cuenta como pagador, y ésa SÍ es un cobro.
+ */
+export function esMovimientoInterno(c: unknown, cuenta: string): boolean {
+  const p = c as {
+    operation_type?: unknown;
+    payer?: { id?: unknown } | null;
+    collector_id?: unknown;
+    collector?: { id?: unknown } | null;
+  };
+  if (p.operation_type !== "partition_transfer") return false;
+  const cobrador = p.collector_id ?? p.collector?.id;
+  return (
+    p.payer?.id != null &&
+    String(p.payer.id) === cuenta &&
+    cobrador != null &&
+    String(cobrador) === cuenta
+  );
 }
 
 function esEntrante(c: unknown, cuenta: string): boolean {
@@ -472,6 +501,13 @@ export async function obtenerPago(sucursalId: string, mpId: string): Promise<unk
   if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
   const pago = await pedir(token, `/v1/payments/${encodeURIComponent(mpId)}`, { metodo: "GET" });
   const [entrante] = await soloEntrantes(sucursalId, [pago]);
-  if (!entrante) throw new MercadoPagoError("Ese pago salió de la cuenta: no es un cobro.");
+  if (!entrante) {
+    const interno = (pago as { operation_type?: unknown }).operation_type === "partition_transfer";
+    throw new MercadoPagoError(
+      interno
+        ? "Ese movimiento es de la cuenta a su reserva (o al revés): no es un cobro."
+        : "Ese pago salió de la cuenta: no es un cobro.",
+    );
+  }
   return entrante;
 }
