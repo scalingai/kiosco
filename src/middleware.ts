@@ -77,6 +77,6 @@ export const config = {
      *   es la foto de un paquete de galletitas, que es justo lo que la
      *   vidriera existe para mostrar.
      */
-    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|api/widget|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|iconos/|_next/).*)",
+    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|api/widget|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|logo\\.png|iconos/|_next/).*)",
   ],
 };
