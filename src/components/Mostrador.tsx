@@ -551,7 +551,7 @@ export default function Mostrador({
   const filaSugerencia = (p: ProductoVendible) => (
     <button
       type="button"
-      onClick={() => meter(p)}
+      onClick={() => meter(p, true)}
       className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-papel-hondo"
     >
       <Miniatura producto={p} />
@@ -582,11 +582,11 @@ export default function Mostrador({
       .slice(0, 8);
   }, [combos, busqueda, porId]);
 
-  function meterCombo(combo: Combo) {
+  function meterCombo(combo: Combo, conservarBusqueda = false) {
     for (const item of combo.items) {
       const producto = porId.get(item.productoId);
       if (!producto) continue;
-      for (let i = 0; i < item.cantidad; i++) meter(producto);
+      for (let i = 0; i < item.cantidad; i++) meter(producto, conservarBusqueda);
     }
   }
 
@@ -629,7 +629,13 @@ export default function Mostrador({
       .slice(0, 8);
   }, [productos]);
 
-  function meter(producto: ProductoVendible) {
+  /**
+   * Suma un producto al carrito. Tocado desde la lista de resultados, la
+   * búsqueda QUEDA: muchas veces se quiere sumar otro de la misma lista (dos
+   * gustos, uno más). Con Enter o el lector se limpia, como siempre, porque
+   * ahí lo que sigue es escanear o tipear otra cosa.
+   */
+  function meter(producto: ProductoVendible, conservarBusqueda = false) {
     setRenglones((previo) =>
       agregar(previo, {
         productoId: producto.id,
@@ -660,7 +666,7 @@ export default function Mostrador({
         costoUnitarioCentavos: producto.costoRealCentavos,
       }),
     );
-    setBusqueda("");
+    if (!conservarBusqueda) setBusqueda("");
     setError(null);
     campo.current?.focus();
   }
@@ -1478,7 +1484,7 @@ export default function Mostrador({
             <li key={`combo-${c.id}`}>
               <button
                 type="button"
-                onClick={() => meterCombo(c)}
+                onClick={() => meterCombo(c, true)}
                 className="flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-papel-hondo"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-papel-hondo text-[10px] font-semibold uppercase text-tinta-suave">
