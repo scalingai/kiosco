@@ -15,6 +15,13 @@ import "server-only";
  * nada) y sólo cambia `costo_unitario_centavos`: ni precios, ni totales, ni
  * cobros. Donde la cuenta no sabe (nunca contado ni comprado), deja el costo
  * que estaba.
+ *
+ * Relleno (2026-12-19, pedido de Agus: «podés arreglarlo»): un renglón que se
+ * vendió SIN costo (null) antes de que el producto tuviera compra o costo a
+ * mano queda «—» para siempre, y Finanzas lo cuenta fuera de la cobertura. Si
+ * la cuenta por tanda no sabe y el renglón está en null, se le pone el costo
+ * que el producto tiene HOY: el de su última compra con costo, o si no el costo
+ * a mano. Sólo toca nulls: un costo ya congelado no se pisa con éste.
  */
 
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
@@ -52,6 +59,10 @@ export type Recalculo = {
   costoDespuesCentavos: number;
   /** lo que cambia la ganancia: positivo = se ganó más de lo que decía */
   diferenciaGananciaCentavos: number;
+  /** renglones que estaban sin costo y se rellenan con el costo de hoy */
+  renglonesRellenados: number;
+  /** venta de esos renglones (precio × cantidad), lo que pasa a tener costo */
+  ventaRellenadaCentavos: number;
   /** los que más cambian, para mirar */
   mayoresCambios: CambioDeCosto[];
 };
@@ -95,6 +106,7 @@ export async function recalcularCostosPorTanda(desde: string, aplicar: boolean):
         productoId: ventasItems.productoId,
         descripcion: ventasItems.descripcion,
         cantidad: ventasItems.cantidad,
+        precio: ventasItems.precioUnitarioCentavos,
         costo: ventasItems.costoUnitarioCentavos,
         en: ventas.creadoEn,
         fecha: ventas.fecha,
@@ -157,7 +169,22 @@ export async function recalcularCostosPorTanda(desde: string, aplicar: boolean):
     if (r) grupo(r.id).salidas.push({ productoId: s.productoId!, cantidad: s.cantidad, en: s.en, orden });
   });
 
+  // El costo de HOY de cada raíz, para el relleno: la última compra con costo
+  // (las entradas vienen ordenadas por fecha), si no el costo a mano.
+  const costoDeHoy = (id: string): number | null => {
+    const g = grupos.get(id);
+    if (g) {
+      for (let i = g.entradas.length - 1; i >= 0; i--) {
+        const c = g.entradas[i].costo;
+        if (c != null) return c;
+      }
+    }
+    return aMano.get(id) ?? null;
+  };
+
   const cambios: CambioDeCosto[] = [];
+  let rellenados = 0;
+  let ventaRellenada = 0;
   let revisados = 0;
   let costoAntes = 0;
   let costoDespues = 0;
@@ -166,8 +193,24 @@ export async function recalcularCostosPorTanda(desde: string, aplicar: boolean):
     if (s.fecha < desde) return;
     const r = raiz(s.productoId!);
     if (!r) return;
+    const rellenar = () => {
+      if (s.costo != null) return;
+      const hoy = costoDeHoy(r.id);
+      if (hoy == null) return;
+      const nuevo = Math.round(hoy / r.divisor);
+      rellenados++;
+      ventaRellenada += Number(s.precio ?? 0) * s.cantidad;
+      cambios.push({
+        itemId: s.itemId,
+        fecha: s.fecha,
+        producto: s.descripcion ?? "",
+        cantidad: s.cantidad,
+        antes: null,
+        despues: nuevo,
+      });
+    };
     const g = grupos.get(r.id);
-    if (!g) return;
+    if (!g) return rellenar();
     const momento = { en: s.en };
 
     const conteos = g.conteos.filter((c) => c.en.getTime() < s.en.getTime());
@@ -179,7 +222,7 @@ export async function recalcularCostosPorTanda(desde: string, aplicar: boolean):
       ajustes: g.ajustes.filter((a) => a.en.getTime() < s.en.getTime()),
       vinculos,
     }).get(r.id);
-    if (existencia?.hay == null) return;
+    if (existencia?.hay == null) return rellenar();
 
     let conteo: Conteo | null = null;
     for (const c of conteos) if (!conteo || c.en.getTime() > conteo.en.getTime()) conteo = c;
@@ -194,7 +237,7 @@ export async function recalcularCostosPorTanda(desde: string, aplicar: boolean):
       costoManual: aMano.get(r.id) ?? null,
     });
     const costoRaiz = costoDeLaSalida(tandas, existencia.hay, s.cantidad / r.divisor);
-    if (costoRaiz == null) return;
+    if (costoRaiz == null) return rellenar();
     const nuevo = Math.round(costoRaiz / r.divisor);
 
     revisados++;
@@ -230,6 +273,8 @@ export async function recalcularCostosPorTanda(desde: string, aplicar: boolean):
     aplicado: aplicar && cambios.length > 0,
     renglonesRevisados: revisados,
     renglonesQueCambian: cambios.length,
+    renglonesRellenados: rellenados,
+    ventaRellenadaCentavos: ventaRellenada,
     costoAntesCentavos: costoAntes,
     costoDespuesCentavos: costoDespues,
     diferenciaGananciaCentavos: costoAntes - costoDespues,
