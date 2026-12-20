@@ -40,7 +40,7 @@ export default function Pagar() {
       </p>
       <CopiarAlias alias={ALIAS_COBRO} />
       <p className="mt-8 max-w-xs text-center text-sm text-white/70">
-        Si pagás desde un banco, abrí su app, elegí «Transferir» y pegá el alias.
+        ¿Tu banco no está? Abrí su app, elegí «Transferir» y pegá el alias.
         Mostrá el comprobante en el mostrador.
       </p>
     </main>
