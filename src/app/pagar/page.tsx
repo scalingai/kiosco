@@ -32,13 +32,12 @@ export default function Pagar() {
         <div className="absolute -bottom-32 -right-20 h-[26rem] w-[26rem] rounded-full bg-[#f59e0b] opacity-25 blur-[120px]" />
       </div>
 
-      <div className="relative mx-auto flex min-h-dvh max-w-sm flex-col px-6 pb-10 pt-14">
-        <div className="flex items-center gap-3">
-          <Image src="/logo.png" alt="" width={56} height={56} priority className="h-12 w-12 object-contain" />
-          <span className="text-[15px] font-medium tracking-tight text-white/70">El Osito · Maxikiosco</span>
-        </div>
+      <div className="relative mx-auto flex min-h-dvh max-w-sm flex-col px-6 pb-8 pt-10">
+        <header className="flex justify-center">
+          <Image src="/logo.png" alt="El Osito Maxikiosco" width={160} height={160} priority className="h-28 w-28 object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)]" />
+        </header>
 
-        <h1 className="mt-12 text-[40px] font-semibold leading-[1.05] tracking-[-0.03em]">
+        <h1 className="mt-8 text-center text-[40px] font-semibold leading-[1.05] tracking-[-0.03em]">
           Transferí
           <br />
           <span className="text-white/45">en dos toques.</span>
@@ -46,11 +45,27 @@ export default function Pagar() {
 
         <CopiarAlias alias={ALIAS_COBRO} />
 
-        <p className="mt-auto pt-10 text-center text-[13px] leading-relaxed text-white/40">
+        <p className="mt-6 text-center text-[13px] leading-relaxed text-white/45">
           ¿Tu banco no está? Abrí su app, elegí «Transferir» y pegá el alias.
-          <br />
-          Mostrá el comprobante en el mostrador.
         </p>
+
+        <footer className="mt-auto pt-12 text-center">
+          <div className="mx-auto mb-5 h-px w-16 bg-white/15" />
+          <p className="flex items-center justify-center gap-2 text-[13px] font-medium text-white/70">
+            <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            Transferencia directa a El Osito
+          </p>
+          <p className="mx-auto mt-2 max-w-[18rem] text-[12px] leading-relaxed text-white/40">
+            Esta página no te pide datos ni claves. Antes de confirmar, chequeá que el alias sea{" "}
+            <span className="font-semibold text-white/60">{ALIAS_COBRO}</span>.
+          </p>
+          <p className="mt-5 text-[11px] uppercase tracking-[0.2em] text-white/25">
+            El Osito Maxikiosco · Villa Ballester
+          </p>
+        </footer>
       </div>
     </main>
   );
