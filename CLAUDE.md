@@ -301,6 +301,15 @@ perfil con el nombre que manda MP. Un homónimo con otro documento lleva los
 asocia a nadie. Naranja X no tiene API pública para esto: el alias de la caja
 es el de Mercado Pago.
 
+**El asistente no mira la conciliación por reloj** (2026-12-20). El vigía
+(`vigia-cobros.ts`) lee la conciliación de la jornada cada ~5 min y, sólo si hay
+algo NUEVO sin resolver (cobro sin venta con más de 10 min, venta MP sin cobro con
+más de 30, cruzada que no se vinculó), le manda UN mensaje `[Conciliación] …` al
+asistente de P (`avisarAlAsistente`, sin nombres de pagadores). Qué es nuevo y el
+texto salen de `aviso-conciliacion.ts` (pura, con test: `node --experimental-strip-types
+--test src/lib/aviso-conciliacion.test.ts`). Lo avisado se recuerda en memoria: un
+reinicio puede repetirlo una vez. El server sólo avisa; lo que se haga lo decide el asistente.
+
 **Toda escritura pasa por `src/app/acciones.ts`.** No agregar route handlers que
 inserten. Un solo lugar por donde entra todo.
 
