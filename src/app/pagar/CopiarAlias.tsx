@@ -83,8 +83,7 @@ export default function CopiarAlias({ alias, titular }: { alias: string; titular
         onClick={soloCopiar}
         className={`w-full rounded-[32px] px-6 py-7 text-center transition active:scale-[0.98] ${vidrio}`}
       >
-        <span className="relative block text-[12px] font-medium uppercase tracking-[0.18em] text-white/50">Alias</span>
-        <span id="alias" className="relative mt-1 block select-all break-all text-[32px] font-semibold tracking-[-0.02em]">
+        <span id="alias" className="relative block select-all break-all text-[32px] font-semibold tracking-[-0.02em]">
           {alias}
         </span>
         <span className="relative mt-2 block text-[13px] text-white/55">
