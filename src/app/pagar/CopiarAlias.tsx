@@ -108,7 +108,7 @@ export default function CopiarAlias({ alias }: { alias: string }) {
               height={56}
               className="h-14 w-14 rounded-[16px] shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
             />
-            <span className="w-full truncate text-center text-[11.5px] font-medium text-white/80">{app.nombre}</span>
+            <span className="w-full text-center text-[11px] font-medium leading-tight text-white/80">{app.nombre}</span>
           </button>
         ))}
       </div>
