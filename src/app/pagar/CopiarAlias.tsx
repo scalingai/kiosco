@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 
 /**
@@ -11,12 +12,20 @@ import { useState } from "react";
  * Los ids se confirmaron en Google Play Argentina el 20/12/2026.
  */
 const APPS = [
-  { nombre: "Mercado Pago", paquete: "com.mercadopago.wallet", esquema: "mercadopago://" },
-  { nombre: "Naranja X", paquete: "com.tarjetanaranja.ncuenta" },
-  { nombre: "Santander", paquete: "ar.com.santander.rio.mbanking" },
-  { nombre: "Cuenta DNI", paquete: "ar.com.bancoprovincia.CuentaDNI" },
-  { nombre: "BNA+ (Nación)", paquete: "ar.com.bna.digital" },
-  { nombre: "MODO", paquete: "com.playdigital.modo" },
+  { nombre: "Mercado Pago", icono: "mercadopago", paquete: "com.mercadopago.wallet", esquema: "mercadopago://" },
+  { nombre: "Naranja X", icono: "naranjax", paquete: "com.tarjetanaranja.ncuenta" },
+  { nombre: "Ualá", icono: "uala", paquete: "ar.com.bancar.uala" },
+  { nombre: "Lemon", icono: "lemon", paquete: "com.applemoncash" },
+  { nombre: "Brubank", icono: "brubank", paquete: "com.brubank" },
+  { nombre: "Personal Pay", icono: "personalpay", paquete: "ar.com.personalpay" },
+  { nombre: "Prex", icono: "prex", paquete: "air.PrexArgentina" },
+  { nombre: "MODO", icono: "modo", paquete: "com.playdigital.modo" },
+  { nombre: "Cuenta DNI", icono: "cuentadni", paquete: "ar.com.bancoprovincia.CuentaDNI" },
+  { nombre: "BNA+", icono: "bna", paquete: "ar.com.bna.digital" },
+  { nombre: "Santander", icono: "santander", paquete: "ar.com.santander.rio.mbanking" },
+  { nombre: "Galicia", icono: "galicia", paquete: "com.mosync.app_Banco_Galicia" },
+  { nombre: "BBVA", icono: "bbva", paquete: "com.bbva.nxt_argentina" },
+  { nombre: "Macro", icono: "macro", paquete: "com.macro.banco.ar" },
 ] as const;
 
 type App = (typeof APPS)[number];
@@ -84,18 +93,22 @@ export default function CopiarAlias({ alias }: { alias: string }) {
       <p className="mt-6 px-1 text-[12px] font-medium uppercase tracking-[0.18em] text-white/40">
         O abrí tu app · copia el alias sola
       </p>
-      <div className={`overflow-hidden rounded-[28px] ${vidrio}`}>
-        {APPS.map((app, i) => (
+      <div className={`grid grid-cols-4 gap-x-2 gap-y-5 rounded-[28px] px-3 py-5 ${vidrio}`}>
+        {APPS.map((app) => (
           <button
             key={app.paquete}
             type="button"
             onClick={() => abrir(app)}
-            className={`flex h-14 w-full items-center justify-between px-5 text-[16px] font-medium transition active:bg-white/10 ${
-              i > 0 ? "border-t border-white/10" : ""
-            }`}
+            className="flex flex-col items-center gap-1.5 transition active:scale-95"
           >
-            {app.nombre}
-            <span aria-hidden className="text-[20px] text-white/35">›</span>
+            <Image
+              src={`/pagar/apps/${app.icono}.webp`}
+              alt=""
+              width={56}
+              height={56}
+              className="h-14 w-14 rounded-[16px] shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
+            />
+            <span className="w-full truncate text-center text-[11.5px] font-medium text-white/80">{app.nombre}</span>
           </button>
         ))}
       </div>
