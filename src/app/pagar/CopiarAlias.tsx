@@ -62,40 +62,40 @@ export default function CopiarAlias({ alias }: { alias: string }) {
     if (url) window.location.assign(url);
   }
 
+  const vidrio =
+    "border border-white/15 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_32px_rgba(0,0,0,0.35)] backdrop-blur-2xl";
+
   return (
-    <div className="mt-8 flex w-full max-w-sm flex-col items-center gap-4">
-      <div className="w-full rounded-superficie bg-white px-5 py-5 text-center text-tinta">
-        <span className="block text-xs font-semibold uppercase tracking-wider text-tinta-suave">
-          Alias
-        </span>
-        <span id="alias" className="mt-1 block select-all break-all text-3xl font-bold tracking-tight">
-          {alias}
-        </span>
-      </div>
+    <div className="mt-10 flex w-full flex-col gap-4">
       <button
         type="button"
         onClick={soloCopiar}
-        className="h-14 w-full rounded-full bg-amber-300 text-lg font-bold text-[#5a0b0b] active:scale-[0.98]"
+        className={`group w-full rounded-[28px] px-6 py-6 text-left transition active:scale-[0.98] ${vidrio}`}
       >
-        Copiar alias
+        <span className="block text-[12px] font-medium uppercase tracking-[0.18em] text-white/45">Alias</span>
+        <span id="alias" className="mt-1 block select-all break-all text-[30px] font-semibold tracking-[-0.02em]">
+          {alias}
+        </span>
+        <span className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-white px-4 py-3 text-center leading-snug text-[16px] font-semibold text-[#160303]">
+          {aviso ?? "Copiar alias"}
+        </span>
       </button>
-      {aviso && (
-        <p role="status" className="text-center text-base font-semibold text-amber-200">
-          {aviso}
-        </p>
-      )}
-      <p className="mt-2 text-sm font-semibold uppercase tracking-wider text-white/70">
-        O abrí tu app (copia el alias sola)
+
+      <p className="mt-6 px-1 text-[12px] font-medium uppercase tracking-[0.18em] text-white/40">
+        O abrí tu app · copia el alias sola
       </p>
-      <div className="grid w-full grid-cols-2 gap-3">
-        {APPS.map((app) => (
+      <div className={`overflow-hidden rounded-[28px] ${vidrio}`}>
+        {APPS.map((app, i) => (
           <button
             key={app.paquete}
             type="button"
             onClick={() => abrir(app)}
-            className="flex h-14 items-center justify-center rounded-full border-2 border-white px-3 text-base font-semibold active:scale-[0.98]"
+            className={`flex h-14 w-full items-center justify-between px-5 text-[16px] font-medium transition active:bg-white/10 ${
+              i > 0 ? "border-t border-white/10" : ""
+            }`}
           >
             {app.nombre}
+            <span aria-hidden className="text-[20px] text-white/35">›</span>
           </button>
         ))}
       </div>
