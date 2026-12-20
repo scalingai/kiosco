@@ -76,7 +76,10 @@ export const config = {
      *   /entrar y el cliente ve una góndola de íconos rotos. Lo que se expone
      *   es la foto de un paquete de galletitas, que es justo lo que la
      *   vidriera existe para mostrar.
+     * - /pagar, la página del QR del mostrador (2026-12-20, pedido de Agus):
+     *   muestra SÓLO el alias de cobro, que ya está impreso en el cartel. No
+     *   lee la base.
      */
-    "/((?!entrar|sin-conexion|tienda|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|api/widget|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|logo\\.png|iconos/|_next/).*)",
+    "/((?!entrar|sin-conexion|tienda|pagar|productos/|rubros/|api/mp/volver|api/mp/aviso|api/carga|api/widget|sw\\.js|manifest\\.webmanifest|icon\\.png|apple-icon\\.png|oso\\.png|logo\\.png|iconos/|_next/).*)",
   ],
 };
