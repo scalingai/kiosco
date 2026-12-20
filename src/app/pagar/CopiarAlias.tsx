@@ -40,7 +40,7 @@ function urlParaAbrir(app: App): string | null {
 }
 
 /** El alias en grande, el botón de copiar y el salto a la app con la que paga. */
-export default function CopiarAlias({ alias }: { alias: string }) {
+export default function CopiarAlias({ alias, titular }: { alias: string; titular: string }) {
   const [aviso, setAviso] = useState<string | null>(null);
 
   async function copiar(): Promise<boolean> {
@@ -71,44 +71,49 @@ export default function CopiarAlias({ alias }: { alias: string }) {
     if (url) window.location.assign(url);
   }
 
+  // «Liquid glass»: vidrio translúcido con desenfoque fuerte, borde de luz
+  // arriba y un brillo en diagonal. Todo CSS, sin imágenes.
   const vidrio =
-    "border border-white/15 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_32px_rgba(0,0,0,0.35)] backdrop-blur-2xl";
+    "relative overflow-hidden border border-white/20 bg-white/[0.08] backdrop-blur-2xl backdrop-saturate-150 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),inset_0_-1px_0_rgba(255,255,255,0.06),0_10px_40px_rgba(0,0,0,0.4)] before:pointer-events-none before:absolute before:inset-0 before:bg-[linear-gradient(135deg,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0.03)_40%,transparent_60%)]";
 
   return (
     <div className="mt-10 flex w-full flex-col gap-4">
       <button
         type="button"
         onClick={soloCopiar}
-        className={`group w-full rounded-[28px] px-6 py-6 text-left transition active:scale-[0.98] ${vidrio}`}
+        className={`w-full rounded-[32px] px-6 py-7 text-center transition active:scale-[0.98] ${vidrio}`}
       >
-        <span className="block text-[12px] font-medium uppercase tracking-[0.18em] text-white/45">Alias</span>
-        <span id="alias" className="mt-1 block select-all break-all text-[30px] font-semibold tracking-[-0.02em]">
+        <span className="relative block text-[12px] font-medium uppercase tracking-[0.18em] text-white/50">Alias</span>
+        <span id="alias" className="relative mt-1 block select-all break-all text-[32px] font-semibold tracking-[-0.02em]">
           {alias}
         </span>
-        <span className="mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-white px-4 py-3 text-center leading-snug text-[16px] font-semibold text-[#160303]">
+        <span className="relative mt-2 block text-[13px] text-white/55">
+          A nombre de <span className="font-semibold text-white/85">{titular}</span>
+        </span>
+        <span className="relative mt-5 flex min-h-12 w-full items-center justify-center rounded-full bg-white px-4 py-3 text-center text-[16px] font-semibold leading-snug text-[#160303]">
           {aviso ?? "Copiar alias"}
         </span>
       </button>
 
-      <p className="mt-6 px-1 text-[12px] font-medium uppercase tracking-[0.18em] text-white/40">
+      <p className="mt-6 text-center text-[12px] font-medium uppercase tracking-[0.18em] text-white/40">
         O abrí tu app · copia el alias sola
       </p>
-      <div className={`grid grid-cols-4 gap-x-2 gap-y-5 rounded-[28px] px-3 py-5 ${vidrio}`}>
+      <div className="grid grid-cols-2 gap-3">
         {APPS.map((app) => (
           <button
             key={app.paquete}
             type="button"
             onClick={() => abrir(app)}
-            className="flex flex-col items-center gap-1.5 transition active:scale-95"
+            className={`flex aspect-square flex-col items-center justify-center gap-3 rounded-[28px] p-3 transition active:scale-95 ${vidrio}`}
           >
             <Image
               src={`/pagar/apps/${app.icono}.webp`}
               alt=""
-              width={56}
-              height={56}
-              className="h-14 w-14 rounded-[16px] shadow-[0_4px_14px_rgba(0,0,0,0.35)]"
+              width={64}
+              height={64}
+              className="relative h-16 w-16 rounded-[18px] shadow-[0_6px_18px_rgba(0,0,0,0.4)]"
             />
-            <span className="w-full text-center text-[11px] font-medium leading-tight text-white/80">{app.nombre}</span>
+            <span className="relative text-center text-[15px] font-medium leading-tight">{app.nombre}</span>
           </button>
         ))}
       </div>
