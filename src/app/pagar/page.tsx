@@ -22,6 +22,8 @@ export const viewport: Viewport = { themeColor: "#2a0606" };
  * desenfoque. El color fuerte queda para una sola cosa: el botón de copiar.
  */
 const ALIAS_COBRO = "elosito.kiosco";
+/** A nombre de quién está la cuenta: lo que el cliente ve al confirmar la transferencia (pedido de Agus, 20/12). */
+const TITULAR = "Agustín Ignacio Pugliese";
 
 export default function Pagar() {
   return (
@@ -37,13 +39,7 @@ export default function Pagar() {
           <Image src="/logo.png" alt="El Osito Maxikiosco" width={160} height={160} priority className="h-28 w-28 object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.45)]" />
         </header>
 
-        <h1 className="mt-8 text-center text-[40px] font-semibold leading-[1.05] tracking-[-0.03em]">
-          Transferí
-          <br />
-          <span className="text-white/45">en dos toques.</span>
-        </h1>
-
-        <CopiarAlias alias={ALIAS_COBRO} />
+        <CopiarAlias alias={ALIAS_COBRO} titular={TITULAR} />
 
         <p className="mt-6 text-center text-[13px] leading-relaxed text-white/45">
           ¿Tu banco no está? Abrí su app, elegí «Transferir» y pegá el alias.
@@ -60,7 +56,8 @@ export default function Pagar() {
           </p>
           <p className="mx-auto mt-2 max-w-[18rem] text-[12px] leading-relaxed text-white/40">
             Esta página no te pide datos ni claves. Antes de confirmar, chequeá que el alias sea{" "}
-            <span className="font-semibold text-white/60">{ALIAS_COBRO}</span>.
+            <span className="font-semibold text-white/60">{ALIAS_COBRO}</span> y la cuenta, de{" "}
+            <span className="font-semibold text-white/60">{TITULAR}</span>.
           </p>
           <p className="mt-5 text-[11px] uppercase tracking-[0.2em] text-white/25">
             El Osito Maxikiosco · Villa Ballester
