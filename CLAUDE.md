@@ -258,6 +258,7 @@ constante, no con `===`.
 
 **El middleware sólo deja pasar sin PIN lo que la PWA necesita** para poder
 instalarse: manifest, iconos, `sw.js` y `/sin-conexion`. Nada que muestre datos.
+`/pagar` (2026-12-20) es la página del QR del mostrador: sólo el alias de cobro, sin tocar la base.
 La única excepción con datos es `/api/widget` (2026-12-16, pedido de Agus,
 sabiendo que queda público): los totales del día y de la semana para el widget
 del iPhone. Sólo agregados; no le agregues clientes, costos ni renglones.
