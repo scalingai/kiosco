@@ -540,6 +540,10 @@ export async function reporteDeLiberaciones(
   // Un reporte sirve si cubre el rango y se generó después de lo que buscamos
   // (con 15 min de margen para lo de hoy).
   const corte = Math.min(hasta.getTime(), Date.now() - 15 * 60_000);
+  // Mercado Pago no genera reportes hacia el futuro: para el día de hoy, el
+  // rango termina AHORA. Comparar contra la medianoche haría que ningún reporte
+  // de hoy «cubra» el rango y se pediría uno nuevo en cada consulta.
+  const finReal = new Date(Math.min(hasta.getTime(), Date.now()));
   const lista = await pedirLista(token, "/v1/account/release_report/list");
   const candidatos = lista
     .map((r) => r as Record<string, unknown>)
@@ -547,7 +551,7 @@ export async function reporteDeLiberaciones(
       const b = Date.parse(String(r.begin_date));
       const e = Date.parse(String(r.end_date));
       const g = Date.parse(String(r.generation_date ?? r.last_modified));
-      return b <= desde.getTime() && e >= hasta.getTime() && g >= corte;
+      return b <= desde.getTime() && e >= Math.min(finReal.getTime(), corte) && g >= corte;
     });
   const listo = candidatos.find((r) => typeof r.file_name === "string" && r.file_name);
   if (listo) {
@@ -564,7 +568,7 @@ export async function reporteDeLiberaciones(
     return { estado: "generando", aviso: "El reporte de transferencias a bancos se está generando: probá de nuevo en unos minutos." };
   }
   await pedir(token, "/v1/account/release_report", {
-    cuerpo: { begin_date: desde.toISOString(), end_date: hasta.toISOString() },
+    cuerpo: { begin_date: desde.toISOString(), end_date: finReal.toISOString() },
   });
   return { estado: "pedido", aviso: "Pedí el reporte de transferencias a bancos a Mercado Pago: tarda unos minutos, probá de nuevo." };
 }
