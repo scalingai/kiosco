@@ -15,14 +15,22 @@ import { hoyLocal } from "@/lib/fechas";
  * `ticket` sale sólo de las ventas de carrito (total_declarado = false): una
  * carga a mano tipo "vendí $40.000 en la mañana" no es UNA venta y rompería
  * el promedio.
+ *
+ * `?dias=N` (2026-12-21, pedido de Agus: el gráfico del mes no mostraba los
+ * días de antes de instalar el widget) agrega `historial`: el total de cada
+ * día de los últimos N días, hasta 400. Sigue siendo sólo un agregado diario.
  */
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(pedido: Request) {
   const db = await getDb();
   const hoy = hoyLocal();
+  const pedidos = Number(new URL(pedido.url).searchParams.get("dias"));
+  const dias = Number.isInteger(pedidos) && pedidos > 7 ? Math.min(pedidos, 400) : 7;
   const desde = new Date(`${hoy}T12:00:00Z`);
-  desde.setUTCDate(desde.getUTCDate() - 6);
+  desde.setUTCDate(desde.getUTCDate() - (dias - 1));
+  const inicioSemana = new Date(`${hoy}T12:00:00Z`);
+  inicioSemana.setUTCDate(inicioSemana.getUTCDate() - 6);
   const desdeIso = desde.toISOString().slice(0, 10);
 
   const filas = await db
@@ -38,12 +46,14 @@ export async function GET() {
     .groupBy(ventas.fecha);
 
   const porFecha = new Map(filas.map((f) => [String(f.fecha), f]));
-  const semana = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(desde);
+  const serie = (inicio: Date, n: number) => Array.from({ length: n }, (_, i) => {
+    const d = new Date(inicio);
     d.setUTCDate(d.getUTCDate() + i);
     const fecha = d.toISOString().slice(0, 10);
     return { fecha, totalCentavos: Number(porFecha.get(fecha)?.total ?? 0) };
   });
+  const semana = serie(inicioSemana, 7);
+  const historial = dias > 7 ? serie(desde, dias) : undefined;
 
   const h = porFecha.get(hoy);
   const cantCarrito = Number(h?.cantidadCarrito ?? 0);
@@ -56,6 +66,7 @@ export async function GET() {
       // null y no cero: sin ventas de carrito el promedio no existe todavía
       ticketCentavos: cantCarrito ? Math.round(Number(h?.totalCarrito ?? 0) / cantCarrito) : null,
       semana,
+      historial,
       at: new Date().toISOString(),
     },
     { headers: { "cache-control": "no-store" } },
