@@ -22,7 +22,13 @@ import {
   TOLERANCIA_ANTES_MS,
   type CobroLeido,
 } from "@/lib/conciliacion";
-import { buscarPagosRecientes, buscarSalidasEntre, obtenerPago } from "@/lib/mercadopago";
+import {
+  buscarPagosRecientes,
+  buscarSalidasEntre,
+  obtenerPago,
+  reporteDeLiberaciones,
+} from "@/lib/mercadopago";
+import { salidasDelReporte } from "@/lib/reporte-liberaciones";
 import { normalizarNombre } from "@/lib/nombres";
 import { jornadaDe } from "@/lib/periodo";
 
@@ -594,16 +600,25 @@ export type PagoHecho = {
   destinatario: string | null;
   tipo: string | null;
   medio: string | null;
+  /**
+   * «pagos» = `/v1/payments/search`; «movimientos» = reporte de liberaciones
+   * (transferencias a bancos); «aviso» = fila sin plata que explica por qué
+   * faltan los movimientos (reporte pedido, generándose o con error).
+   */
+  origen: "pagos" | "movimientos" | "aviso";
 };
 
-/**
- * Lo que la cuenta de Mercado Pago del kiosco PAGÓ entre dos días (hora
- * Argentina, `hasta` incluido): transferencias a proveedores, a la familia,
- * etc. El reverso de los cobros. Sólo lee: no carga ninguna compra.
- */
-export async function pagosHechos(
-  entrada: { desde?: string; hasta?: string } = {},
-): Promise<PagoHecho[]> {
+export type MovimientoDeCuenta = {
+  id: string;
+  cuando: string;
+  montoCentavos: number | null;
+  tipo: string;
+  descripcion: string | null;
+  destinatario: string | null;
+  estado: string | null;
+};
+
+function rangoDeDias(entrada: { desde?: string; hasta?: string }) {
   const dia = /^\d{4}-\d{2}-\d{2}$/;
   const hoy = new Date(Date.now() - 3 * 3_600_000).toISOString().slice(0, 10);
   const desde = entrada.desde ?? hoy;
@@ -614,6 +629,54 @@ export async function pagosHechos(
   if (fin.getTime() - inicio.getTime() > 31 * 86_400_000) {
     throw new Error("Como mucho 31 días por consulta");
   }
+  return { inicio, fin };
+}
+
+/**
+ * Salidas de plata de la cuenta que `/v1/payments/search` no muestra, sobre
+ * todo transferencias a una cuenta de BANCO (CBU), leídas del reporte de
+ * liberaciones de Mercado Pago (asíncrono: ver `reporteDeLiberaciones`).
+ * Si el reporte todavía no está o falla, no tira: devuelve `aviso`.
+ */
+export async function movimientosDeCuenta(
+  entrada: { desde?: string; hasta?: string } = {},
+): Promise<{ movimientos: MovimientoDeCuenta[]; aviso: string | null }> {
+  const { inicio, fin } = rangoDeDias(entrada);
+  const db = await getDb();
+  const conectadas = await db
+    .select({ id: sucursales.id })
+    .from(sucursales)
+    .where(isNotNull(sucursales.mpAccessToken));
+  const movimientos: MovimientoDeCuenta[] = [];
+  const avisos: string[] = [];
+  for (const s of conectadas) {
+    try {
+      const ya = new Set<string>();
+      for (const c of await buscarSalidasEntre(s.id, inicio, fin)) {
+        const id = (c as { id?: unknown }).id;
+        if (id !== undefined) ya.add(String(id));
+      }
+      const reporte = await reporteDeLiberaciones(s.id, inicio, fin);
+      if (reporte.estado === "listo") {
+        movimientos.push(...salidasDelReporte(reporte.csv, inicio, fin, ya));
+      } else avisos.push(reporte.aviso);
+    } catch (e) {
+      avisos.push(`No pude leer las transferencias a bancos: ${e instanceof Error ? e.message : "error"}`);
+    }
+  }
+  movimientos.sort((a, b) => b.cuando.localeCompare(a.cuando));
+  return { movimientos, aviso: avisos.length ? avisos.join(" · ") : null };
+}
+
+/**
+ * Lo que la cuenta de Mercado Pago del kiosco PAGÓ entre dos días (hora
+ * Argentina, `hasta` incluido): transferencias a proveedores, a la familia,
+ * etc. El reverso de los cobros. Sólo lee: no carga ninguna compra.
+ */
+export async function pagosHechos(
+  entrada: { desde?: string; hasta?: string } = {},
+): Promise<PagoHecho[]> {
+  const { inicio, fin } = rangoDeDias(entrada);
   const db = await getDb();
   const conectadas = await db
     .select({ id: sucursales.id })
@@ -638,8 +701,44 @@ export async function pagosHechos(
         destinatario: texto(destino.account_holder_name),
         tipo: texto(p.operation_type),
         medio: texto(p.payment_method_id),
+        origen: "pagos",
       });
     }
   }
+  // Transferencias a bancos (no están en /v1/payments). Si falla, lo de
+  // siempre más una fila `aviso` que dice por qué faltan.
+  try {
+    const extra = await movimientosDeCuenta(entrada);
+    for (const m of extra.movimientos) {
+      salida.push({
+        mpId: m.id,
+        cuando: m.cuando,
+        montoCentavos: m.montoCentavos,
+        estado: m.estado,
+        descripcion: m.descripcion,
+        destinatario: m.destinatario,
+        tipo: m.tipo,
+        medio: null,
+        origen: "movimientos",
+      });
+    }
+    if (extra.aviso) salida.push(filaDeAviso(extra.aviso, inicio));
+  } catch (e) {
+    salida.push(filaDeAviso(e instanceof Error ? e.message : "error", inicio));
+  }
   return salida.sort((a, b) => b.cuando.localeCompare(a.cuando));
+}
+
+function filaDeAviso(texto: string, inicio: Date): PagoHecho {
+  return {
+    mpId: "aviso",
+    cuando: inicio.toISOString(),
+    montoCentavos: null,
+    estado: null,
+    descripcion: texto,
+    destinatario: null,
+    tipo: null,
+    medio: null,
+    origen: "aviso",
+  };
 }
