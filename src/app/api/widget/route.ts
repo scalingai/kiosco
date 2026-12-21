@@ -22,11 +22,11 @@ import { hoyLocal } from "@/lib/fechas";
  *
  * Cada día del historial trae además `turnos` (2026-12-21, pedido de Agus:
  * «para saber de qué turno vino más guita»): lo facturado por franja horaria,
- * en hora argentina. La jornada arranca a las 6 (`CORTE_JORNADA_HORAS`), así
- * que la madrugada (0 a 6) es el final de la jornada anterior, no el principio
- * de la siguiente.
+ * en hora argentina: mañana de 6 a 14, tarde de 14 a 20 y noche de 20 al
+ * cierre (hasta las 6). La jornada arranca a las 6 (`CORTE_JORNADA_HORAS`), así
+ * que lo de la madrugada es el final de la noche de la jornada anterior.
  */
-const TURNOS = ["manana", "tarde", "noche", "madrugada"] as const;
+const TURNOS = ["manana", "tarde", "noche"] as const;
 type Turnos = Record<(typeof TURNOS)[number], number>;
 export const dynamic = "force-dynamic";
 
@@ -60,7 +60,7 @@ export async function GET(pedido: Request) {
     ? await db
         .select({
           fecha: ventas.fecha,
-          turno: sql<number>`(case when ${hora} >= 6 and ${hora} < 12 then 0 when ${hora} >= 12 and ${hora} < 18 then 1 when ${hora} >= 18 then 2 else 3 end)::int`,
+          turno: sql<number>`(case when ${hora} >= 6 and ${hora} < 14 then 0 when ${hora} >= 14 and ${hora} < 20 then 1 else 2 end)::int`,
           total: sql<string>`coalesce(sum(${ventas.montoCentavos}), 0)`,
         })
         .from(ventas)
@@ -70,7 +70,7 @@ export async function GET(pedido: Request) {
   const turnosPorFecha = new Map<string, Turnos>();
   for (const f of filasTurno) {
     const fecha = String(f.fecha);
-    const t = turnosPorFecha.get(fecha) ?? { manana: 0, tarde: 0, noche: 0, madrugada: 0 };
+    const t = turnosPorFecha.get(fecha) ?? { manana: 0, tarde: 0, noche: 0 };
     t[TURNOS[Number(f.turno)]] += Number(f.total);
     turnosPorFecha.set(fecha, t);
   }
@@ -84,7 +84,7 @@ export async function GET(pedido: Request) {
   const historial = dias > 7
     ? serie(desde, dias).map((d) => ({
         ...d,
-        turnos: turnosPorFecha.get(d.fecha) ?? { manana: 0, tarde: 0, noche: 0, madrugada: 0 },
+        turnos: turnosPorFecha.get(d.fecha) ?? { manana: 0, tarde: 0, noche: 0 },
       }))
     : undefined;
 
