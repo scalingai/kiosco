@@ -568,7 +568,9 @@ export async function reporteDeLiberaciones(
     return { estado: "generando", aviso: "El reporte de transferencias a bancos se está generando: probá de nuevo en unos minutos." };
   }
   await pedir(token, "/v1/account/release_report", {
-    cuerpo: { begin_date: desde.toISOString(), end_date: finReal.toISOString() },
+    // Sin milisegundos: con «.000Z» Mercado Pago contesta «Must specify
+    // begin_date parameter».
+    cuerpo: { begin_date: sinMilisegundos(desde), end_date: sinMilisegundos(finReal) },
   });
   return { estado: "pedido", aviso: "Pedí el reporte de transferencias a bancos a Mercado Pago: tarda unos minutos, probá de nuevo." };
 }
@@ -583,4 +585,8 @@ async function pedirLista(token: string, ruta: string): Promise<unknown[]> {
   }
   const datos = await respuesta.json();
   return Array.isArray(datos) ? datos : Array.isArray(datos?.results) ? datos.results : [];
+}
+
+function sinMilisegundos(fecha: Date): string {
+  return fecha.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
