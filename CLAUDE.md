@@ -103,6 +103,14 @@ la compra (`guardarCompra`), no el costo a mano: la compra además suma las
 unidades al stock y le pone la deuda al proveedor. El costo a mano es para
 cuando no hay papel: «la Coca me sale $1.500».
 
+**El precio lo manda el medio de pago** (2026-12-22, pedido de Agus). En el
+mostrador se elige Efectivo, Mercado Pago o Posnet y el carrito se acomoda
+solo: no hay selector de precio aparte. Posnet (débito o crédito) es precio de
+transferencia + 5% sobre el total (`recargoPosnet()` en `carrito.ts`), y se
+guarda como un ítem «Recargo posnet 5%» con costo 0. No es un medio nuevo en la
+base: la plata cae en Mercado Pago. Se cierra en el momento (el aparato ya dijo
+si pasó) y el cobro se vincula cuando aparece.
+
 **El cigarrillo tiene dos precios de lista** (2026-12-01). `productos.
 precio_otro_medio_centavos` es el precio FIJO cobrando por transferencia,
 Mercado Pago o tarjeta, y le gana a `recargo_milesimas` (un porcentaje

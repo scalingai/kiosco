@@ -37,7 +37,9 @@ import {
   agruparCarrito,
   cambiarCombo,
   sumarUnidad,
+  conRecargoPosnet,
   descontar,
+  recargoPosnet,
   type Combo,
   totalDelCarrito,
   unidadesDelCarrito,
@@ -46,7 +48,7 @@ import {
 import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
 import { normalizarNombre } from "@/lib/nombres";
 import { repartirPago, type MedioPago } from "@/lib/negocio";
-import { formatearCentavos, parsearMonto } from "@/lib/plata";
+import { centavosAPesos, formatearCentavos, parsearMonto } from "@/lib/plata";
 import { normalizarCodigo, pareceCodigoDeBarras } from "@/lib/codigos";
 import type { ProductoVendible } from "@/lib/stock";
 import NombreProducto from "@/components/NombreProducto";
@@ -416,15 +418,12 @@ export default function Mostrador({
   const [descuentoTexto, setDescuentoTexto] = useState("");
   const [conDescuento, setConDescuento] = useState(false);
   /*
-   * Si esta venta se cobra con algo que no es efectivo. Es UNA decisión para
-   * todo el carrito y no una por renglón, porque así se pregunta en el
-   * mostrador: "¿efectivo o tarjeta?" antes de cantar el total.
-   *
-   * No sale del reparto de medios de abajo: ese se completa DESPUÉS de decir
-   * el precio, y si el recargo dependiera de él, el total cambiaría mientras
-   * el cliente ya está pagando.
+   * Si el carrito está a precio de transferencia (el cigarrillo tiene dos).
+   * No se elige aparte: lo manda el medio de pago (Agus, 22/12).
    */
   const [conTarjeta, setConTarjeta] = useState(false);
+  /** se cobra con el posnet: precio de transferencia + 5%, sea lo que sea */
+  const [posnet, setPosnet] = useState(false);
   /** la venta que quedó esperando que el cliente escanee */
   const [esperando, setEsperando] = useState<Espera | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -450,7 +449,9 @@ export default function Mostrador({
   const totalDeLista = totalDelCarrito(renglones, combos);
   const descuentoPedido = descuentoTexto.trim() ? (parsearMonto(descuentoTexto) ?? 0) : 0;
   const descuento = descuentoPedido > 0 && descuentoPedido < totalDeLista ? descuentoPedido : 0;
-  const total = totalDeLista - descuento;
+  const sinRecargo = totalDeLista - descuento;
+  const recargo = posnet ? recargoPosnet(sinRecargo) : 0;
+  const total = sinRecargo + recargo;
   const unidades = unidadesDelCarrito(renglones);
 
   /*
@@ -899,6 +900,14 @@ export default function Mostrador({
     );
   }
 
+  /** Posnet: todo a precio de transferencia, y encima el 5%. */
+  function elegirPosnet() {
+    setError(null);
+    setMontos(montosVacios());
+    setPosnet(true);
+    cambiarFormaDePago(true);
+  }
+
   /**
    * Antes de cobrar por QR o transferencia: si hay productos con otro precio
    * para esos medios y la venta estaba en efectivo, pasa a ese precio y frena.
@@ -918,6 +927,8 @@ export default function Mostrador({
       0,
     );
     cambiarFormaDePago(true);
+    // El medio elegido acompaña al precio: si no, diría «Efectivo» con el otro.
+    setMontos({ ...montosVacios(), mercadopago: String(centavosAPesos(nuevo)) });
     setError(
       `Pasé a precio de transferencia/MP: el total ahora es ${formatearCentavos(nuevo)}. Cantáselo y tocá de nuevo para cobrar.`,
     );
@@ -991,7 +1002,9 @@ export default function Mostrador({
       return;
     }
 
-    let medio: MedioPago = usados[0] ?? "efectivo";
+    // Con posnet no se espera nada: el aparato ya dijo si pasó o no, y el débito
+    // recién aparece en Mercado Pago ~1 h después (ahí se vincula solo).
+    let medio: MedioPago = posnet ? "mercadopago" : (usados[0] ?? "efectivo");
     let reparto;
 
     if (usados.length) {
@@ -1031,7 +1044,7 @@ export default function Mostrador({
         // la pantalla y el servidor puedan discrepar sobre el mismo total.
         fecha,
         medio,
-        items: descontar(aItemsDeVenta(renglones, combos), descuento),
+        items: conRecargoPosnet(descontar(aItemsDeVenta(renglones, combos), descuento), recargo),
         pagos: reparto,
         clienteId,
         // Sólo si es alguien nuevo: con el id ya elegido, mandar el nombre
@@ -1058,6 +1071,7 @@ export default function Mostrador({
     setMontos(montosVacios());
     setBusqueda("");
     setConTarjeta(false);
+    setPosnet(false);
     setCliente("");
     setClienteId(null);
     setTelefono("");
@@ -1129,6 +1143,8 @@ export default function Mostrador({
     setConDescuento(false);
     setMontos(montosVacios());
     setBusqueda("");
+    setConTarjeta(false);
+    setPosnet(false);
     router.refresh();
   }
 
@@ -1195,6 +1211,7 @@ export default function Mostrador({
     setBusqueda("");
     // La venta siguiente arranca como cualquier otra: en efectivo y sin cliente.
     setConTarjeta(false);
+    setPosnet(false);
     setCliente("");
     setClienteId(null);
     setTelefono("");
@@ -1849,53 +1866,6 @@ export default function Mostrador({
 
         {renglones.length > 0 && (
           <>
-            {/* Sólo cuando hay algo que cambie de precio: un interruptor que
-                no mueve ningún número es una pregunta de más en cada venta. */}
-            {conRecargoEncima > 0 && (
-              <div>
-                <div
-                  role="radiogroup"
-                  aria-label="Precio de lista"
-                  className="grid grid-cols-2 gap-1 rounded-full bg-papel-hondo p-1"
-                >
-                  {[
-                    { tarjeta: false, texto: "Efectivo", sub: null },
-                    { tarjeta: true, texto: "Otro medio", sub: "MP · transf. · tarjeta" },
-                  ].map((opcion) => {
-                    const elegida = conTarjeta === opcion.tarjeta;
-                    return (
-                      <button
-                        key={opcion.texto}
-                        type="button"
-                        role="radio"
-                        aria-checked={elegida}
-                        onClick={() => cambiarFormaDePago(opcion.tarjeta)}
-                        className={
-                          "flex min-h-11 flex-col items-center justify-center rounded-full px-3 py-1.5 leading-tight transition-all " +
-                          (elegida
-                            ? "bg-tarjeta text-tinta shadow-[0_1px_3px_rgba(0,0,0,0.12)]"
-                            : "text-tinta-suave hover:text-tinta")
-                        }
-                      >
-                        <span className="text-sm font-medium">{opcion.texto}</span>
-                        {opcion.sub && (
-                          <span className="text-[0.6875rem] text-tinta-suave">
-                            {opcion.sub}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="mt-2 px-3 text-center text-xs text-tinta-suave">
-                  {conRecargoEncima === 1
-                    ? "1 producto cambia de precio"
-                    : `${conRecargoEncima} productos cambian de precio`}{" "}
-                  si no es efectivo.
-                </p>
-              </div>
-            )}
-
             {renglones.length > 0 && (
               <div className="flex items-center justify-end gap-2 px-1 text-sm">
                 {conDescuento ? (
@@ -1953,6 +1923,11 @@ export default function Mostrador({
                   {formatearCentavos(total)}
                 </span>
               </div>
+              {recargo > 0 && (
+                <p className="cifra text-right text-xs text-tinta-suave">
+                  {formatearCentavos(sinRecargo)} + {formatearCentavos(recargo)} de posnet
+                </p>
+              )}
               {ganancia.centavos > 0 && (
                 <p className="mt-1 text-right text-xs text-tinta-suave">
                   deja{" "}
@@ -1970,6 +1945,7 @@ export default function Mostrador({
               montos={montos}
               alCambiar={(nuevos) => {
                 setMontos(nuevos);
+                setPosnet(false);
                 // Un solo medio elegido abajo manda también el precio de arriba:
                 // Mercado Pago o Banco es precio de transferencia, efectivo es
                 // precio de efectivo. Con dos medios no se toca (es una mezcla).
@@ -1982,6 +1958,7 @@ export default function Mostrador({
               totalCentavos={total}
               conVuelto
               medios={MEDIOS_DEL_MOSTRADOR}
+              posnet={{ activo: posnet, detalle: "+5%", elegir: elegirPosnet }}
               conLogos
             />
           </>
@@ -2034,7 +2011,7 @@ export default function Mostrador({
               lado y por debajo del principal: son la otra forma de cobrar, no
               la primera.
             */}
-            {sucursalConQr && (
+            {sucursalConQr && !posnet && (
               <div className="grid grid-cols-2 gap-2">
                 <Boton
                   variante="secundario"
