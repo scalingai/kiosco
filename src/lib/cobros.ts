@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   and,
+  desc,
   eq,
   gte,
   inArray,
@@ -20,6 +21,7 @@ import {
   nombreParaCliente,
   pesosDeMpACentavos,
   TOLERANCIA_ANTES_MS,
+  comisionDelCobro,
   type CobroLeido,
 } from "@/lib/conciliacion";
 import {
@@ -30,7 +32,8 @@ import {
 } from "@/lib/mercadopago";
 import { salidasDelReporte } from "@/lib/reporte-liberaciones";
 import { normalizarNombre } from "@/lib/nombres";
-import { jornadaDe } from "@/lib/periodo";
+import { jornadaDe, limitesDeJornada } from "@/lib/periodo";
+import { viaDelCobro, type ViaMp } from "@/lib/ventas";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -588,6 +591,115 @@ export async function verPagoMp(mpId: string) {
     };
   }
   throw new Error("Mercado Pago no encuentra ese pago");
+}
+
+export type ComisionPorVia = {
+  via: ViaMp;
+  cantidad: number;
+  brutoCentavos: number;
+  comisionCentavos: number;
+  /** comisión sobre lo cobrado, en porcentaje; null si no hay ningún neto */
+  porcentaje: number | null;
+  /** cobros donde Mercado Pago no informó el neto: no entran en la cuenta */
+  sinNeto: number;
+};
+
+/**
+ * Cuánto se quedó Mercado Pago entre dos jornadas (`hasta` incluida), por vía:
+ * transferencia, QR, débito y crédito del posnet. Sólo mira los cobros ya
+ * guardados y aprobados que son ventas (los «no es venta» quedan afuera).
+ */
+export async function comisionesDelPeriodo(entrada: {
+  desde: string;
+  hasta?: string;
+}): Promise<{
+  porVia: ComisionPorVia[];
+  brutoCentavos: number;
+  comisionCentavos: number;
+  ultimos: {
+    mpId: string;
+    cuando: Date;
+    via: ViaMp;
+    medio: string | null;
+    montoCentavos: number;
+    comisionCentavos: number;
+    porcentaje: number;
+  }[];
+}> {
+  const dia = /^\d{4}-\d{2}-\d{2}$/;
+  const hasta = entrada.hasta ?? entrada.desde;
+  if (!dia.test(entrada.desde) || !dia.test(hasta)) {
+    throw new Error("Las fechas van AAAA-MM-DD");
+  }
+  const db = await getDb();
+  const filas = await db
+    .select({
+      mpId: cobrosMp.mpId,
+      cuando: cobrosMp.fechaEn,
+      tipo: cobrosMp.tipo,
+      medio: cobrosMp.medio,
+      referenciaExterna: cobrosMp.referenciaExterna,
+      montoCentavos: cobrosMp.montoCentavos,
+      netoCentavos: cobrosMp.netoCentavos,
+    })
+    .from(cobrosMp)
+    .where(
+      and(
+        gte(cobrosMp.fechaEn, limitesDeJornada(entrada.desde).desde),
+        lt(cobrosMp.fechaEn, limitesDeJornada(hasta).hasta),
+        eq(cobrosMp.estado, "approved"),
+        isNull(cobrosMp.ignoradoEn),
+      ),
+    )
+    .orderBy(desc(cobrosMp.fechaEn));
+
+  const porVia = new Map<ViaMp, ComisionPorVia & { conNetoCentavos: number }>();
+  const ultimos = [];
+  for (const f of filas) {
+    const via = viaDelCobro(f);
+    const comision = comisionDelCobro(f);
+    const v = porVia.get(via) ?? {
+      via,
+      cantidad: 0,
+      brutoCentavos: 0,
+      comisionCentavos: 0,
+      porcentaje: null,
+      sinNeto: 0,
+      conNetoCentavos: 0,
+    };
+    v.cantidad += 1;
+    v.brutoCentavos += f.montoCentavos;
+    if (comision === null) v.sinNeto += 1;
+    else {
+      v.comisionCentavos += comision;
+      v.conNetoCentavos += f.montoCentavos;
+    }
+    porVia.set(via, v);
+    if (comision && ultimos.length < 30) {
+      ultimos.push({
+        mpId: f.mpId,
+        cuando: f.cuando,
+        via,
+        medio: f.medio,
+        montoCentavos: f.montoCentavos,
+        comisionCentavos: comision,
+        porcentaje: Math.round((comision / f.montoCentavos) * 10000) / 100,
+      });
+    }
+  }
+  const vias = [...porVia.values()].map(({ conNetoCentavos, ...v }) => ({
+    ...v,
+    porcentaje:
+      conNetoCentavos > 0
+        ? Math.round((v.comisionCentavos / conNetoCentavos) * 10000) / 100
+        : null,
+  }));
+  return {
+    porVia: vias,
+    brutoCentavos: vias.reduce((t, v) => t + v.brutoCentavos, 0),
+    comisionCentavos: vias.reduce((t, v) => t + v.comisionCentavos, 0),
+    ultimos,
+  };
 }
 
 export type PagoHecho = {

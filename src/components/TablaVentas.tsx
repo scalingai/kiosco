@@ -181,6 +181,12 @@ export default function TablaVentas({
                   {ETIQUETA_VIA[f.viaMp]}
                 </span>
               )}
+              {/* Lo que se quedó Mercado Pago de esta venta (Agus, 22/12). */}
+              {medio === "mercadopago" && (f.comisionMpCentavos ?? 0) > 0 && !f.anulada && (
+                <span className="block text-[0.68rem] font-normal text-deuda">
+                  Comisión −{formatearCentavos(f.comisionMpCentavos ?? 0)}
+                </span>
+              )}
             </>
           );
         },
@@ -195,6 +201,10 @@ export default function TablaVentas({
               todas.filter((f) => f.viaMp === via),
               (f) => f.porMedio.mercadopago ?? 0,
             ),
+            comision: sumar(
+              todas.filter((f) => f.viaMp === via),
+              (f) => f.comisionMpCentavos ?? 0,
+            ),
           })).filter((p) => p.suma > 0);
           const sinVer = sumar(
             todas.filter((f) => !f.viaMp),
@@ -206,6 +216,11 @@ export default function TablaVentas({
               {partes.map((p) => (
                 <span key={p.via} className="block text-[0.68rem] font-normal text-tinta-suave">
                   {ETIQUETA_VIA[p.via]} {formatearCentavos(p.suma)}
+                  {p.comision > 0 && (
+                    <span className="block text-deuda">
+                      comisión −{formatearCentavos(p.comision)}
+                    </span>
+                  )}
                 </span>
               ))}
               {sinVer > 0 && (
@@ -307,6 +322,12 @@ export default function TablaVentas({
                             m === "mercadopago" && f.viaMp ? `MP · ${ETIQUETA_VIA[f.viaMp]}` : ETIQUETA_MEDIO[m],
                           )
                           .join(" + ")}
+                  {!f.anulada && (f.comisionMpCentavos ?? 0) > 0 && (
+                    <span className="text-deuda">
+                      {" "}
+                      · comisión −{formatearCentavos(f.comisionMpCentavos ?? 0)}
+                    </span>
+                  )}
                   {f.cliente ? ` · ${f.cliente.nombre}` : ""}
                 </span>
                 {f.nota && (

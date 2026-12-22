@@ -217,3 +217,16 @@ export function conciliarDia<V extends VentaACruzar>(
     ventasSinCobro: ventasSinCobro.reverse(),
   };
 }
+
+/**
+ * Lo que se quedó Mercado Pago de un cobro (comisión y retenciones): lo que
+ * pagó el cliente menos lo que se acreditó. Se calcula, no se guarda. Sin neto
+ * es null —no se sabe—, nunca cero.
+ */
+export function comisionDelCobro(c: {
+  montoCentavos: number;
+  netoCentavos: number | null;
+}): number | null {
+  if (c.netoCentavos === null) return null;
+  return Math.max(0, c.montoCentavos - c.netoCentavos);
+}
