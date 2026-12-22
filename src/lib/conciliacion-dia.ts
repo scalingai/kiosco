@@ -94,10 +94,33 @@ export async function leerConciliacionDia(rango: Rango): Promise<ConciliacionDia
   const vinculos = new Map<string, string>();
   if (ventas.length) {
     const filas = await db
-      .select({ ventaId: cobrosMp.ventaId, mpId: cobrosMp.mpId })
+      .select()
       .from(cobrosMp)
       .where(inArray(cobrosMp.ventaId, ventas.map((v) => v.id)));
-    for (const f of filas) if (f.ventaId) vinculos.set(f.ventaId, f.mpId);
+    for (const f of filas) {
+      if (!f.ventaId) continue;
+      vinculos.set(f.ventaId, f.mpId);
+      // La búsqueda de Mercado Pago se come los del posnet de a ratos (22/12:
+      // un débito y una prepaga, aprobados y ya vinculados, salían «sin
+      // cobro»). Si ya lo vimos entrar y quedó guardado, cuenta. Si la búsqueda
+      // SÍ lo trae —por ejemplo devuelto—, manda lo que dice ahora.
+      if (porId.has(f.mpId) || f.ignoradoEn) continue;
+      const guardado: CobroLeido = {
+        mpId: f.mpId,
+        fechaEn: f.fechaEn,
+        montoCentavos: f.montoCentavos,
+        netoCentavos: f.netoCentavos,
+        tipo: f.tipo,
+        medio: f.medio,
+        estado: f.estado,
+        pagadorNombre: f.pagadorNombre,
+        pagadorDocumento: f.pagadorDocumento,
+        descripcion: f.descripcion,
+        referenciaExterna: f.referenciaExterna,
+      };
+      leidos.push(guardado);
+      cobros.push(guardado);
+    }
   }
 
   const resultado = conciliarDia(ventas, cobros, vinculos);
