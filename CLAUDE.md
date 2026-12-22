@@ -301,6 +301,14 @@ perfil con el nombre que manda MP. Un homónimo con otro documento lleva los
 asocia a nadie. Naranja X no tiene API pública para esto: el alias de la caja
 es el de Mercado Pago.
 
+**La comisión de Mercado Pago se calcula, no se carga** (2026-12-22, pedido de
+Agus: «los costos de cobrar con el posnet»). Es `monto − neto` del cobro
+vinculado (`comisionDelCobro()` en `conciliacion.ts`); sin neto es null, no cero.
+Se ve debajo del importe de MP en cada venta y sumada por vía en el pie.
+`cobros.comisionesDelPeriodo({desde, hasta})` da el resumen. **Todavía NO se
+resta de la ganancia** de Finanzas: eso cambia cómo se calcula la plata y lo
+decide Agus.
+
 **El asistente no mira la conciliación por reloj** (2026-12-20). El vigía
 (`vigia-cobros.ts`) lee la conciliación de la jornada cada ~5 min y, sólo si hay
 algo NUEVO sin resolver (cobro sin venta con más de 10 min, venta MP sin cobro con

@@ -12,6 +12,7 @@ import {
   ventasItems,
   ventasPagos,
 } from "@/db/schema";
+import { comisionDelCobro } from "@/lib/conciliacion";
 import type { MedioPago } from "@/lib/negocio";
 import type { Rango } from "@/lib/periodo";
 
@@ -62,6 +63,13 @@ export type FilaVenta = {
    * cobro vinculado, no se sabe.
    */
   viaMp: ViaMp | null;
+  /**
+   * Lo que se quedó Mercado Pago de ese cobro —comisión y retenciones—: lo que
+   * pagó el cliente menos lo que se acreditó (Agus, 22/12: «los costos de
+   * cobrar con el posnet»). null = no hay cobro vinculado o MP no informó el
+   * neto: no se sabe, no es cero.
+   */
+  comisionMpCentavos: number | null;
   /** cada ítem con su foto: la del producto o, si no tiene, la del rubro */
   items: ItemVenta[];
 };
@@ -213,12 +221,19 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
         tipo: cobrosMp.tipo,
         medio: cobrosMp.medio,
         referenciaExterna: cobrosMp.referenciaExterna,
+        montoCentavos: cobrosMp.montoCentavos,
+        netoCentavos: cobrosMp.netoCentavos,
       })
       .from(cobrosMp)
       .where(inArray(cobrosMp.ventaId, ids)),
   ]);
   const viaDe = new Map<string, ViaMp>();
-  for (const c of vinculados) if (c.ventaId) viaDe.set(c.ventaId, viaDelCobro(c));
+  const comisionDeVenta = new Map<string, number | null>();
+  for (const c of vinculados) {
+    if (!c.ventaId) continue;
+    viaDe.set(c.ventaId, viaDelCobro(c));
+    comisionDeVenta.set(c.ventaId, comisionDelCobro(c));
+  }
 
   const pagosDe = new Map<string, PorMedio>();
   for (const p of pagos) {
@@ -271,6 +286,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
       nota: v.nota?.trim() || null,
       cobroMpVinculado: viaDe.has(v.id),
       viaMp: viaDe.get(v.id) ?? null,
+      comisionMpCentavos: comisionDeVenta.get(v.id) ?? null,
       items: suyos.map((i) => ({
         productoId: i.productoId,
         costoCentavos: i.costoCentavos,
