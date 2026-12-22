@@ -183,3 +183,19 @@ export async function traerAdjunto(archivo: string): Promise<Response> {
     signal: AbortSignal.timeout(30_000),
   });
 }
+
+/**
+ * El server SOLO avisa: lo que se haga con el aviso lo decide el asistente (y
+ * nada del negocio se escribe sin confirmación). Sin KIOSCO_AGENTS_SECRETO
+ * (dev) no se manda nada y no pasa nada. Devuelve si el aviso llegó.
+ */
+export async function avisarAlAsistente(texto: string, etiqueta = "asistente"): Promise<boolean> {
+  if (!process.env.KIOSCO_AGENTS_SECRETO?.trim()) return false;
+  try {
+    await enviarAlAsistente("p", texto, []);
+    return true;
+  } catch (error) {
+    console.error(`[${etiqueta}] no llegó el aviso al asistente:`, error);
+    return false;
+  }
+}

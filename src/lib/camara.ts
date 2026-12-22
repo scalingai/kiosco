@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { enviarAlAsistente } from "@/lib/asistente";
+import { avisarAlAsistente } from "@/lib/asistente";
 import { limpiarAlucinaciones, transcribir, type SegmentoTranscripto } from "@/lib/transcriptor";
 
 /**
@@ -213,22 +213,6 @@ const INTERVALO_AVISO_VOZ_MS = 5 * 60_000;
 export const diceMaria = (texto: string) =>
   /(^|[^a-z0-9])maria($|[^a-z0-9])/.test(texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
 
-/**
- * El server SOLO avisa: lo que se haga con lo que se dijo lo decide el
- * asistente (y nada del negocio se escribe sin confirmación). Sin
- * KIOSCO_AGENTS_SECRETO (dev) no se manda nada y no pasa nada.
- */
-async function avisarAlAsistente(texto: string): Promise<boolean> {
-  if (!process.env.KIOSCO_AGENTS_SECRETO?.trim()) return false;
-  try {
-    await enviarAlAsistente("p", texto, []);
-    return true;
-  } catch (error) {
-    console.error("[camara] no llegó el aviso al asistente:", error);
-    return false;
-  }
-}
-
 /** La palabra clave: avisa ENSEGUIDA, con el tramo y el siguiente si ya está. */
 async function avisarMaria(dia: string, tramos: TramoListado[], i: number, guardado: TranscripcionGuardada, destino: string) {
   if (!diceMaria(guardado.texto ?? "") || guardado.mariaAvisadoEn) return;
@@ -238,7 +222,7 @@ async function avisarMaria(dia: string, tramos: TramoListado[], i: number, guard
   if (siguiente && typeof siguiente.texto === "string" && siguiente.texto.trim() !== "") {
     texto += ` Tramo siguiente (${tramos[i + 1].archivo.slice(0, 8)}): «${siguiente.texto}»`;
   }
-  if (await avisarAlAsistente(texto)) {
+  if (await avisarAlAsistente(texto, "camara")) {
     guardado.mariaAvisadoEn = new Date().toISOString();
     await writeFile(destino, JSON.stringify(guardado)).catch(() => {});
   }
@@ -253,7 +237,7 @@ async function avisarVozNueva() {
   const linea =
     `[Cámara] Voz nueva ${primero.dia} ${primero.hora.slice(0, 5)}–${ultimo.hora.slice(0, 5)} ` +
     `(${lista.length} tramo${lista.length === 1 ? "" : "s"}). leer.camara.transcripciones para analizar.`;
-  if (await avisarAlAsistente(linea)) {
+  if (await avisarAlAsistente(linea, "camara")) {
     gt.__vozNuevaCamara = [];
     gt.__vozNuevaAvisadaEn = Date.now();
   }

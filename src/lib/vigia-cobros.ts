@@ -3,7 +3,8 @@ import "server-only";
 import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { cobrosMp, sucursales, ventas } from "@/db/schema";
-import { QUIENES } from "@/lib/asistente";
+import { QUIENES, avisarAlAsistente } from "@/lib/asistente";
+import { itemsNuevosDeConciliacion, textoDeAviso } from "@/lib/aviso-conciliacion";
 import { avisarA, type AvisoAMandar } from "@/lib/avisos";
 import { anotarEnPantalla } from "@/lib/avisos-en-pantalla";
 import { intentarCobrarTransferencia, ventasEsperandoTransferencia } from "@/lib/cobros";
@@ -29,8 +30,7 @@ import { formatearCentavos } from "@/lib/plata";
  * primera vuelta sólo toma nota de lo que ya había, sin avisar. Lo peor que
  * pasa en un reinicio es que no se avise lo que entró en ese minuto; con una
  * tabla, lo peor sería una migración más para algo que no es un dato del
- * negocio. Lo que no cruzó solo lo revisa el asistente con la conciliación
- * del día.
+ * negocio. Lo que no cruzó solo se lo avisa al asistente (`avisarConciliacion`).
  */
 
 /** Cuánto para atrás se mira en cada vuelta. */
@@ -38,7 +38,14 @@ const VENTANA_MS = 2 * 60 * 60_000;
 /** Las transferencias que esperan, hasta cuándo se siguen buscando. */
 const ESPERA_MAXIMA_MS = 24 * 60 * 60_000;
 
+/** Cada cuánto, como mucho, se mira la conciliación del día para avisar al asistente. */
+const INTERVALO_CONCILIACION_MS = 5 * 60_000;
+
 type Estado = {
+  /** cuándo se miró por última vez la conciliación (ver `avisarConciliacion`) */
+  conciliadoEn: number;
+  /** claves ya avisadas al asistente (`cobro:`, `venta:`, `cruzada:`) */
+  avisadosAlAsistente: Set<string>;
   arrancado: boolean;
   corriendo: boolean;
   cobros: Map<string, number>;
@@ -47,7 +54,7 @@ type Estado = {
 
 function estado(): Estado {
   const g = globalThis as unknown as { __vigiaCobros?: Estado };
-  g.__vigiaCobros ??= { arrancado: false, corriendo: false, cobros: new Map(), ventas: new Map() };
+  g.__vigiaCobros ??= { conciliadoEn: 0, avisadosAlAsistente: new Set(), arrancado: false, corriendo: false, cobros: new Map(), ventas: new Map() };
   return g.__vigiaCobros;
 }
 
@@ -111,8 +118,38 @@ export async function vueltaDelVigia(): Promise<void> {
     await facturarPendientes();
   } catch (error) {
     console.error("[vigía] no pude facturar:", error);
+  }
+  try {
+    await avisarConciliacion(e);
+  } catch (error) {
+    console.error("[vigía] no pude avisar la conciliación:", error);
   } finally {
     e.corriendo = false;
+  }
+}
+
+/**
+ * Le avisa al asistente de P lo que la conciliación del día no pudo resolver
+ * sola (cobros sin venta, ventas MP sin cobro de más de 30 min, cruzadas que
+ * no se vincularon), así él no tiene que mirarla por reloj. Como mucho cada
+ * 5 minutos, porque leer la conciliación le pregunta a Mercado Pago. Un solo
+ * mensaje por tanda, y cada ítem se avisa una vez.
+ *
+ * Las claves avisadas viven EN MEMORIA del proceso (hay una sola réplica):
+ * si el server se reinicia se vuelve a avisar, como mucho una vez, lo que siga
+ * sin resolver. Está bien: mejor repetir una vez que guardar esto en una tabla.
+ * Sin KIOSCO_AGENTS_SECRETO no se hace ni la consulta.
+ */
+async function avisarConciliacion(e: Estado) {
+  if (!process.env.KIOSCO_AGENTS_SECRETO?.trim()) return;
+  const ahora = Date.now();
+  if (ahora - e.conciliadoEn < INTERVALO_CONCILIACION_MS) return;
+  e.conciliadoEn = ahora;
+  const { resumenConciliacion } = await import("@/lib/conciliacion-dia");
+  const nuevos = itemsNuevosDeConciliacion(await resumenConciliacion(), e.avisadosAlAsistente, new Date(ahora));
+  if (nuevos.length === 0) return;
+  if (await avisarAlAsistente(textoDeAviso(nuevos), "vigía")) {
+    for (const i of nuevos) e.avisadosAlAsistente.add(i.clave);
   }
 }
 
