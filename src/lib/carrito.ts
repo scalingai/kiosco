@@ -543,3 +543,31 @@ export function descontar(items: RenglonCarrito[], descuento: number): RenglonCa
     return partes;
   });
 }
+
+/** Lo que se suma cobrando con el posnet, débito o crédito: 5% (Agus, 22/12). */
+export const RECARGO_POSNET_MILESIMAS = 1050;
+
+/** El recargo del posnet sobre un total, redondeado a peso entero. */
+export function recargoPosnet(totalCentavos: number): number {
+  const extra = (totalCentavos * (RECARGO_POSNET_MILESIMAS - SIN_RECARGO)) / SIN_RECARGO;
+  return Math.max(0, Math.round(extra / 100) * 100);
+}
+
+/**
+ * El recargo va como un ítem aparte y no repartido entre los productos: la
+ * venta dice por qué salió más y el precio de cada producto queda como es.
+ * Cuesta 0 a propósito: es un recargo, no mercadería sin costo cargado.
+ */
+export function conRecargoPosnet(items: RenglonCarrito[], recargo: number): RenglonCarrito[] {
+  if (recargo <= 0) return items;
+  return [
+    ...items,
+    {
+      productoId: null,
+      descripcion: "Recargo posnet 5%",
+      cantidad: 1,
+      precioUnitarioCentavos: recargo,
+      costoUnitarioCentavos: 0,
+    },
+  ];
+}

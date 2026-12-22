@@ -42,3 +42,14 @@ export function IconoEfectivo({ className }: { className?: string }) {
     </svg>
   );
 }
+
+/** Una tarjeta: para el posnet. */
+export function IconoPosnet({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 36 24" className={className} aria-hidden>
+      <rect x="1" y="1" width="34" height="22" rx="3.5" fill="#5B4B8A" />
+      <rect x="1" y="6" width="34" height="4.5" fill="#2F2650" />
+      <rect x="5" y="14.5" width="9" height="4" rx="1" fill="#E9C46A" />
+    </svg>
+  );
+}

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Boton, { type TamanoControl } from "@/components/ui/Boton";
 import Segmentado from "@/components/ui/Segmentado";
-import { IconoEfectivo, LogoMercadoPago } from "@/components/LogosDePago";
+import { IconoEfectivo, IconoPosnet, LogoMercadoPago } from "@/components/LogosDePago";
 import { ETIQUETA_MEDIO, MEDIOS, type MedioPago } from "@/lib/negocio";
 import { centavosAPesos, formatearCentavos, parsearMonto } from "@/lib/plata";
 
@@ -77,6 +77,7 @@ export default function RepartoDePago({
   tamano = "grande",
   medios = MEDIOS,
   conLogos = false,
+  posnet,
 }: {
   montos: MontosPorMedio;
   alCambiar: (montos: MontosPorMedio) => void;
@@ -90,9 +91,15 @@ export default function RepartoDePago({
   medios?: readonly MedioPago[];
   /** botones grandes con logo en vez del segmentado (el mostrador) */
   conLogos?: boolean;
+  /**
+   * El tercer botón del mostrador. No es otro medio (la plata cae en Mercado
+   * Pago): es otra forma de cobrar todo, con su recargo. Lo maneja el padre.
+   */
+  posnet?: { activo: boolean; detalle: string; elegir: () => void };
 }) {
   const lineas = medios.filter((m) => montos[m] !== "");
-  const dividido = lineas.length >= 2;
+  const conPosnet = posnet?.activo ?? false;
+  const dividido = !conPosnet && lineas.length >= 2;
   // Un solo medio: el elegido, o efectivo si no se tocó nada.
   const elegido: MedioPago = lineas[0] ?? "efectivo";
   const repartido = sumarMontos(montos);
@@ -162,9 +169,9 @@ export default function RepartoDePago({
     return (
       <div className="space-y-2.5">
         {conLogos ? (
-          <div role="radiogroup" aria-label="Con qué paga" className="grid grid-cols-2 gap-2">
+          <div role="radiogroup" aria-label="Con qué paga" className={"grid gap-2 " + (posnet ? "grid-cols-3" : "grid-cols-2")}>
             {medios.map((m) => {
-              const activo = elegido === m;
+              const activo = !conPosnet && elegido === m;
               return (
                 <button
                   key={m}
@@ -173,7 +180,8 @@ export default function RepartoDePago({
                   aria-checked={activo}
                   onClick={() => elegirUno(m)}
                   className={
-                    "flex min-h-14 items-center justify-center gap-2.5 rounded-superficie border-2 px-3 text-base font-semibold transition " +
+                    "flex min-h-14 items-center justify-center rounded-superficie border-2 font-semibold transition " +
+                    (posnet ? "flex-col gap-1 px-1 py-2 text-sm leading-tight " : "gap-2.5 px-3 text-base ") +
                     (activo
                       ? m === "mercadopago"
                         ? "border-[#009EE3] bg-[#009EE3]/10 text-[#0A3D62]"
@@ -190,6 +198,25 @@ export default function RepartoDePago({
                 </button>
               );
             })}
+            {posnet && (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={conPosnet}
+                onClick={posnet.elegir}
+                className={
+                  "flex min-h-14 flex-col items-center justify-center gap-1 rounded-superficie border-2 px-1 py-2 text-sm font-semibold leading-tight transition " +
+                  (conPosnet
+                    ? "border-[#5B4B8A] bg-[#5B4B8A]/10 text-[#2F2650]"
+                    : "border-linea bg-tarjeta text-tinta-suave hover:border-tinta-suave/40")
+                }
+              >
+                <IconoPosnet className="h-6 w-auto" />
+                <span>
+                  Posnet <span className="font-normal">{posnet.detalle}</span>
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <Segmentado
@@ -201,7 +228,7 @@ export default function RepartoDePago({
           />
         )}
 
-        {conVuelto && elegido === "efectivo" && totalCentavos > 0 && (
+        {conVuelto && !conPosnet && elegido === "efectivo" && totalCentavos > 0 && (
           <div className="rounded-control bg-papel-hondo px-3 py-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="mr-1 text-xs text-tinta-suave">Paga con</span>
@@ -246,9 +273,11 @@ export default function RepartoDePago({
           </div>
         )}
 
-        <Boton variante="texto" tamano="chico" onClick={dividir} disabled={totalCentavos <= 0} className="-ml-3">
-          + Pagar con dos medios
-        </Boton>
+        {!conPosnet && (
+          <Boton variante="texto" tamano="chico" onClick={dividir} disabled={totalCentavos <= 0} className="-ml-3">
+            + Pagar con dos medios
+          </Boton>
+        )}
       </div>
     );
   }
