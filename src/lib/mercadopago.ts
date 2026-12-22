@@ -511,3 +511,76 @@ export async function obtenerPago(sucursalId: string, mpId: string): Promise<unk
   }
   return entrante;
 }
+
+/**
+ * Reporte de liberación de dinero (`release_report`), asíncrono.
+ *
+ * Por qué: `/v1/payments/search` NO lista las transferencias a una cuenta de
+ * banco (CBU). Esas salen en el reporte de liberaciones como filas `payout`.
+ * No encontré un endpoint síncrono de movimientos en la documentación pública
+ * (`/v1/account/movements` etc. no figuran), por eso se usa el reporte:
+ *   POST /v1/account/release_report         → pide generarlo (202)
+ *   GET  /v1/account/release_report/list    → reportes hechos (file_name, status)
+ *   GET  /v1/account/release_report/{file}  → baja el CSV
+ * Limitaciones: tarda minutos en generarse (la primera consulta de un rango
+ * sólo lo pide), el CSV sólo trae lo liberado hasta que se generó, y el nombre
+ * de las columnas no está del todo documentado (el parser es tolerante).
+ */
+export type ReporteDeLiberaciones =
+  | { estado: "listo"; csv: string }
+  | { estado: "pedido" | "generando"; aviso: string };
+
+export async function reporteDeLiberaciones(
+  sucursalId: string,
+  desde: Date,
+  hasta: Date,
+): Promise<ReporteDeLiberaciones> {
+  const token = await tokenDeSucursal(sucursalId);
+  if (!token) throw new MercadoPagoError("Esa sucursal no está conectada a Mercado Pago.");
+  // Un reporte sirve si cubre el rango y se generó después de lo que buscamos
+  // (con 15 min de margen para lo de hoy).
+  const corte = Math.min(hasta.getTime(), Date.now() - 15 * 60_000);
+  // Mercado Pago no genera reportes hacia el futuro: para el día de hoy, el
+  // rango termina AHORA. Comparar contra la medianoche haría que ningún reporte
+  // de hoy «cubra» el rango y se pediría uno nuevo en cada consulta.
+  const finReal = new Date(Math.min(hasta.getTime(), Date.now()));
+  const lista = await pedirLista(token, "/v1/account/release_report/list");
+  const candidatos = lista
+    .map((r) => r as Record<string, unknown>)
+    .filter((r) => {
+      const b = Date.parse(String(r.begin_date));
+      const e = Date.parse(String(r.end_date));
+      const g = Date.parse(String(r.generation_date ?? r.last_modified));
+      return b <= desde.getTime() && e >= Math.min(finReal.getTime(), corte) && g >= corte;
+    });
+  const listo = candidatos.find((r) => typeof r.file_name === "string" && r.file_name);
+  if (listo) {
+    const respuesta = await fetch(
+      `${MP}/v1/account/release_report/${encodeURIComponent(String(listo.file_name))}`,
+      { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) },
+    );
+    if (!respuesta.ok) {
+      throw new MercadoPagoError(`No pude bajar el reporte (Mercado Pago contestó ${respuesta.status}).`);
+    }
+    return { estado: "listo", csv: await respuesta.text() };
+  }
+  if (candidatos.length > 0) {
+    return { estado: "generando", aviso: "El reporte de transferencias a bancos se está generando: probá de nuevo en unos minutos." };
+  }
+  await pedir(token, "/v1/account/release_report", {
+    cuerpo: { begin_date: desde.toISOString(), end_date: finReal.toISOString() },
+  });
+  return { estado: "pedido", aviso: "Pedí el reporte de transferencias a bancos a Mercado Pago: tarda unos minutos, probá de nuevo." };
+}
+
+async function pedirLista(token: string, ruta: string): Promise<unknown[]> {
+  const respuesta = await fetch(`${MP}${ruta}`, {
+    headers: { authorization: `Bearer ${token}` },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!respuesta.ok) {
+    throw new MercadoPagoError(`Mercado Pago contestó ${respuesta.status} al listar reportes.`);
+  }
+  const datos = await respuesta.json();
+  return Array.isArray(datos) ? datos : Array.isArray(datos?.results) ? datos.results : [];
+}
