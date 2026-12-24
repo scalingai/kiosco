@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import Chat, { NOMBRE_DE } from "@/components/asistente/Chat";
 import type { Quien } from "@/lib/asistente";
@@ -54,6 +55,7 @@ export default function BurbujaAsistente({ configurado, quien = "p" }: { configu
   const [montado, setMontado] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [grande, setGrande] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const { anchor, style, handlers, consumeDragClick } = useDockPosition(LADO, abierto, 0, DOCK[quien]);
 
   // La posición sale de localStorage: recién en el cliente.
@@ -82,7 +84,12 @@ export default function BurbujaAsistente({ configurado, quien = "p" }: { configu
           {...handlers}
           onClick={() => {
             if (consumeDragClick()) return; // fue un arrastre, no un toque
-            setAbierto(true);
+            // Abrir y dejar el cursor en la caja para escribir sin otro toque (Agustín D, 24/12).
+            // Tiene que pasar DENTRO del toque: el iPhone sólo saca el teclado si el foco
+            // llega en el mismo gesto, por eso el flushSync (el panel deja de ser invisible
+            // antes de enfocar) y no un efecto después del render.
+            flushSync(() => setAbierto(true));
+            panelRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
           }}
           aria-label={`Abrir el asistente de ${NOMBRE_DE[quien]}`}
           title={`Asistente de ${NOMBRE_DE[quien]} (podés moverlo)`}
@@ -98,6 +105,7 @@ export default function BurbujaAsistente({ configurado, quien = "p" }: { configu
       )}
 
       <div
+        ref={panelRef}
         role="dialog"
         aria-label={`Asistente de ${NOMBRE_DE[quien]}`}
         aria-hidden={!abierto}
