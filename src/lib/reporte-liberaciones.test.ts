@@ -49,3 +49,18 @@ test("uno sin archivo ni fecha de generación está generándose; con error, no"
   assert.equal(elegirReporte([{ ...base, status: "error" }], ...RANGO).generando, false);
   assert.match(elegirReporte([], ...RANGO).resumen, /sin reportes/);
 });
+
+test("un reporte de un día cerrado termina 23:59 y sirve igual", () => {
+  const r = { begin_date: "2026-12-19T03:00:00Z", end_date: "2026-12-23T02:59:59Z", file_name: "a.csv", generation_date: "2026-12-23T05:00:00Z" };
+  assert.equal(elegirReporte([r], ...RANGO).listo, "a.csv");
+});
+
+test("la reserva previa no duplica la salida", () => {
+  const con = [
+    "DATE,SOURCE_ID,DESCRIPTION,NET_DEBIT_AMOUNT",
+    "2026-12-21T17:40:43Z,9,reserve_for_payout,100.00",
+    "2026-12-21T17:40:44Z,9,payout,100.00",
+  ].join("\n");
+  const r = salidasDelReporte(con, new Date("2026-12-21T03:00:00Z"), new Date("2026-12-22T03:00:00Z"));
+  assert.deepEqual(r.map((x) => x.tipo), ["payout"]);
+});

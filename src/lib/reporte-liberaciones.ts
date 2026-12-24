@@ -134,6 +134,9 @@ export function salidasDelReporte(
     const ms = cuando ? Date.parse(cuando) : NaN;
     if (!Number.isFinite(ms) || ms < inicio.getTime() || ms >= fin.getTime()) continue;
     const descripcion = leer(f, "descripcion") ?? "";
+    // Cada salida viene dos veces: la reserva de la plata y, un segundo
+    // después, la salida en sí con el mismo id. Cuenta sólo la segunda.
+    if (normalizar(descripcion).startsWith("reserve_for_")) continue;
     const esPayout = normalizar(descripcion).startsWith("payout");
     const debito = montoACentavos(leer(f, "debito"));
     const montoCentavos = debito !== null && debito !== 0 ? Math.abs(debito) : montoACentavos(leer(f, "bruto"));
@@ -180,7 +183,10 @@ export function elegirReporte(
       g: Date.parse(String(f.generation_date ?? f.date_created ?? f.last_modified)),
     };
   });
-  const cubren = filas.filter((f) => f.b <= desde && f.e >= hasta);
+  // Mercado Pago devuelve el fin a las 23:59, no a la medianoche que se le
+  // pidió: sin este margen ningún reporte de un día cerrado «cubre» el rango.
+  const MARGEN = 2 * 60_000;
+  const cubren = filas.filter((f) => f.b <= desde + MARGEN && f.e >= hasta - MARGEN);
   const listos = cubren.filter((f) => f.archivo && (Number.isNaN(f.g) || f.g >= corte));
   const generando = cubren.some(
     (f) => !f.archivo && !/error|fail|cancel|delet/i.test(f.estado),
