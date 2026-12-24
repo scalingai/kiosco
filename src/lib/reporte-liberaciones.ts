@@ -153,3 +153,45 @@ export function salidasDelReporte(
   }
   return salida.sort((a, b) => b.cuando.localeCompare(a.cuando));
 }
+
+/**
+ * De los reportes que lista Mercado Pago, cuál sirve para este rango.
+ *
+ * Sirve el que cubre [desde, hasta] y se generó después de `corte`. Uno que
+ * todavía no tiene archivo tampoco suele traer `generation_date`: si se le
+ * exigía, no contaba como «generándose» y cada consulta pedía otro nuevo.
+ * `resumen` dice qué hay en la lista, para que un reporte que nunca llega se
+ * pueda diagnosticar leyendo el aviso.
+ */
+export function elegirReporte(
+  lista: unknown[],
+  desde: number,
+  hasta: number,
+  corte: number,
+): { listo: string | null; generando: boolean; resumen: string } {
+  const filas = lista.map((r) => {
+    const f = (r ?? {}) as Record<string, unknown>;
+    const archivo = typeof f.file_name === "string" && f.file_name ? f.file_name : null;
+    return {
+      archivo,
+      estado: String(f.status ?? "sin estado"),
+      b: Date.parse(String(f.begin_date)),
+      e: Date.parse(String(f.end_date)),
+      g: Date.parse(String(f.generation_date ?? f.date_created ?? f.last_modified)),
+    };
+  });
+  const cubren = filas.filter((f) => f.b <= desde && f.e >= hasta);
+  const listos = cubren.filter((f) => f.archivo && (Number.isNaN(f.g) || f.g >= corte));
+  const generando = cubren.some(
+    (f) => !f.archivo && !/error|fail|cancel|delet/i.test(f.estado),
+  );
+  const dia = (t: number) => (Number.isNaN(t) ? "?" : new Date(t).toISOString().slice(0, 16));
+  const resumen = filas.length
+    ? `${filas.length} reportes; ` +
+      filas
+        .slice(0, 3)
+        .map((f) => `${dia(f.b)} a ${dia(f.e)}, ${f.estado}, hecho ${dia(f.g)}, ${f.archivo ? "con" : "sin"} archivo`)
+        .join(" · ")
+    : "sin reportes en la lista";
+  return { listo: listos[0]?.archivo ?? null, generando, resumen };
+}

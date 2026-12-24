@@ -1,6 +1,7 @@
 import "server-only";
 
 import { eq } from "drizzle-orm";
+import { elegirReporte } from "@/lib/reporte-liberaciones";
 import { getDb } from "@/db/client";
 import { sucursales, type Sucursal } from "@/db/schema";
 
@@ -545,18 +546,15 @@ export async function reporteDeLiberaciones(
   // de hoy «cubra» el rango y se pediría uno nuevo en cada consulta.
   const finReal = new Date(Math.min(hasta.getTime(), Date.now()));
   const lista = await pedirLista(token, "/v1/account/release_report/list");
-  const candidatos = lista
-    .map((r) => r as Record<string, unknown>)
-    .filter((r) => {
-      const b = Date.parse(String(r.begin_date));
-      const e = Date.parse(String(r.end_date));
-      const g = Date.parse(String(r.generation_date ?? r.last_modified));
-      return b <= desde.getTime() && e >= Math.min(finReal.getTime(), corte) && g >= corte;
-    });
-  const listo = candidatos.find((r) => typeof r.file_name === "string" && r.file_name);
+  const { listo, generando, resumen } = elegirReporte(
+    lista,
+    desde.getTime(),
+    Math.min(finReal.getTime(), corte),
+    corte,
+  );
   if (listo) {
     const respuesta = await fetch(
-      `${MP}/v1/account/release_report/${encodeURIComponent(String(listo.file_name))}`,
+      `${MP}/v1/account/release_report/${encodeURIComponent(listo)}`,
       { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) },
     );
     if (!respuesta.ok) {
@@ -564,15 +562,17 @@ export async function reporteDeLiberaciones(
     }
     return { estado: "listo", csv: await respuesta.text() };
   }
-  if (candidatos.length > 0) {
-    return { estado: "generando", aviso: "El reporte de transferencias a bancos se está generando: probá de nuevo en unos minutos." };
+  if (generando) {
+    return { estado: "generando", aviso: `El reporte de transferencias a bancos se está generando: probá de nuevo en unos minutos. (${resumen})` };
   }
   await pedir(token, "/v1/account/release_report", {
+    // Un día de más para atrás, por si Mercado Pago acomoda las fechas: lo que
+    // sobra lo descarta `salidasDelReporte`.
     // Sin milisegundos: con «.000Z» Mercado Pago contesta «Must specify
     // begin_date parameter».
-    cuerpo: { begin_date: sinMilisegundos(desde), end_date: sinMilisegundos(finReal) },
+    cuerpo: { begin_date: sinMilisegundos(new Date(desde.getTime() - 86_400_000)), end_date: sinMilisegundos(finReal) },
   });
-  return { estado: "pedido", aviso: "Pedí el reporte de transferencias a bancos a Mercado Pago: tarda unos minutos, probá de nuevo." };
+  return { estado: "pedido", aviso: `Pedí el reporte de transferencias a bancos a Mercado Pago: tarda unos minutos, probá de nuevo. (${resumen})` };
 }
 
 async function pedirLista(token: string, ruta: string): Promise<unknown[]> {
