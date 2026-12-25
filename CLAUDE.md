@@ -361,6 +361,15 @@ un celular sin avisos aparece sola la ventanita «¿De quién es este celular?»
 anda con la app instalada en la pantalla de inicio. Las tareas no se borran:
 se hacen o se anulan.
 
+**Vender se maneja entero con el teclado** (2026-12-24, pedido de Agus). El
+cursor no sale nunca del buscador: las flechas mueven una MARCA (`data-marcado`,
+`useFlechas`), Enter toca lo marcado, + − y Supr tocan el renglón del carrito y F9
+marca Cobrar. Tipear o escanear apaga la marca, y eso no es un detalle: el Enter
+del lector caería sobre lo marcado y podría cobrar la venta. F9 marca pero no
+cobra, y Enter sostenido no hace nada. A dónde va cada flecha se decide por
+posición en pantalla (`src/lib/flechas.ts`). Un botón nuevo adentro de un
+`[data-zona]` entra solo; un campo nuevo lleva `data-suelta`.
+
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas
 planas y el problema no era el largo: Fiado es una venta que todavía no se

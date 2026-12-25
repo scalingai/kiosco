@@ -250,6 +250,7 @@ export default function RepartoDePago({
                 value={pagaCon}
                 inputMode="decimal"
                 placeholder="otro"
+                data-suelta
                 aria-label="Con cuánto paga"
                 onChange={(e) => setPagaCon(e.target.value)}
                 className="cifra min-h-control-c w-20 min-w-0 flex-1 rounded-full border border-linea bg-white px-3 text-xs"
@@ -304,6 +305,7 @@ export default function RepartoDePago({
                 inputMode="decimal"
                 placeholder="0"
                 autoFocus={i === 0}
+                data-suelta
                 aria-label={"Cuánto por " + ETIQUETA_MEDIO[m]}
                 onChange={(e) => escribir(m, e.target.value)}
                 onFocus={(e) => e.currentTarget.select()}

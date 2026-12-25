@@ -192,3 +192,17 @@
    página marca su raíz con `.ancho-completo` y el <main> del panel suelta el
    tope de 7xl. */
 main:has(.ancho-completo) { max-width: none; }
+
+/* Lo que se está eligiendo con las flechas en Vender (ver `useFlechas`). Va
+   por adentro del borde: las listas recortan lo que se sale. */
+[data-marcado] {
+  outline: 3px solid var(--color-acento);
+  outline-offset: -3px;
+  background-color: var(--color-acento-tenue);
+  scroll-margin: 6rem 0;
+}
+[data-cobrar][data-marcado] {
+  background-color: var(--color-acento);
+  outline-color: var(--color-tinta);
+  outline-offset: 2px;
+}

@@ -19,6 +19,7 @@ import EsperaDeCobro, {
   type Espera,
 } from "@/components/EsperaDeCobro";
 import SelectorNombre from "@/components/SelectorNombre";
+import { useFlechas } from "@/components/useFlechas";
 import Boton from "@/components/ui/Boton";
 import RepartoDePago, {
   mediosUsados,
@@ -309,11 +310,11 @@ function Cantidad({
     "grid h-7 w-7 place-items-center rounded-full text-base leading-none text-tinta-suave transition-colors hover:bg-tarjeta hover:text-tinta active:scale-95";
   return (
     <span className="flex shrink-0 items-center rounded-full bg-papel-hondo p-0.5">
-      <button type="button" aria-label={"Uno menos de " + etiqueta} onClick={menos} className={boton}>
+      <button type="button" data-menos aria-label={"Uno menos de " + etiqueta} onClick={menos} className={boton}>
         −
       </button>
       <span className="cifra w-6 text-center text-sm font-medium">{cantidad}</span>
-      <button type="button" aria-label={"Uno más de " + etiqueta} onClick={mas} className={boton}>
+      <button type="button" data-mas aria-label={"Uno más de " + etiqueta} onClick={mas} className={boton}>
         +
       </button>
     </span>
@@ -445,6 +446,8 @@ export default function Mostrador({
   const [buscandoCodigo, setBuscandoCodigo] = useState(false);
   const [guardandoCodigo, setGuardandoCodigo] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
+  const raiz = useRef<HTMLDivElement>(null);
+  useFlechas(raiz, campo, () => setBusqueda(""));
 
   const totalDeLista = totalDelCarrito(renglones, combos);
   const descuentoPedido = descuentoTexto.trim() ? (parsearMonto(descuentoTexto) ?? 0) : 0;
@@ -707,7 +710,8 @@ export default function Mostrador({
   function alTeclear(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    procesar(busqueda.trim());
+    // Enter con el buscador vacío no busca nada: antes decía «No encontré ""».
+    if (busqueda.trim()) procesar(busqueda.trim());
   }
 
   function procesar(texto: string) {
@@ -1312,6 +1316,24 @@ export default function Mostrador({
         onKeyDown={alTeclear}
         className="w-full rounded-xl border border-linea bg-white px-4 py-3 text-base"
       />
+      {/* Sólo en la compu: en el celular no hay flechas. */}
+      <p className="mt-1.5 hidden flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-tinta-suave escritorio:flex">
+        {[
+          ["↑ ↓ ← →", "elegir"],
+          ["Enter", "agregar"],
+          ["+ −", "cantidad"],
+          ["Supr", "sacar"],
+          ["F9", "ir a Cobrar"],
+          ["Esc", "borrar"],
+        ].map(([tecla, que]) => (
+          <span key={tecla} className="whitespace-nowrap">
+            <kbd className="rounded border border-linea bg-tarjeta px-1.5 py-0.5 font-sans text-[11px] font-semibold text-tinta">
+              {tecla}
+            </kbd>{" "}
+            {que}
+          </span>
+        ))}
+      </p>
 
       {/*
         Un código que no es de nadie. En vez de un error y nada más, acá se le
@@ -1675,6 +1697,7 @@ export default function Mostrador({
         {agrupado.combos.map(({ combo, veces, importeCentavos }) => (
           <li
             key={`combo-${combo.id}`}
+            data-fila
             className="flex flex-wrap items-center gap-x-3 gap-y-1.5 bg-pago/5 px-3 py-2"
           >
             <span className="min-w-0 flex-1 basis-40">
@@ -1712,6 +1735,7 @@ export default function Mostrador({
               </span>
               <button
                 type="button"
+                data-sacar
                 aria-label={"Sacar " + combo.nombre}
                 onClick={() => setRenglones((p) => cambiarCombo(p, combo, -veces, () => null))}
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-base leading-none text-tinta-suave/60 transition-colors hover:bg-papel-hondo hover:text-tinta"
@@ -1726,6 +1750,7 @@ export default function Mostrador({
           return (
             <li
               key={llaveDe(renglon)}
+              data-fila
               className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2"
             >
               <span className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
@@ -1779,6 +1804,7 @@ export default function Mostrador({
                       inputMode="decimal"
                       autoFocus
                       placeholder="precio"
+                      data-suelta
                       aria-label={"Precio de " + renglon.descripcion}
                       onChange={(e) => ponerPrecio(renglon, e.target.value)}
                       className="cifra mt-0.5 w-24 rounded-lg border border-deuda bg-white px-2 py-0.5 text-xs"
@@ -1801,6 +1827,7 @@ export default function Mostrador({
                 </span>
                 <button
                   type="button"
+                  data-sacar
                   aria-label={"Sacar " + renglon.descripcion}
                   onClick={() =>
                     setRenglones((p) => cambiarCantidad(p, i, renglon.cantidad - cantidad))
@@ -1834,7 +1861,10 @@ export default function Mostrador({
      * más vendido) se lleva lo que sobra y el carrito queda a la derecha con
      * ancho fijo y pegado arriba, siempre a la vista mientras se toca.
      */
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 escritorio:grid-cols-[minmax(0,1fr)_32rem] escritorio:gap-8">
+    <div
+      ref={raiz}
+      className="grid grid-cols-1 gap-4 lg:grid-cols-2 escritorio:grid-cols-[minmax(0,1fr)_32rem] escritorio:gap-8"
+    >
       {/*
         Una venta esperando un cobro y nada más en curso: eso es lo único que
         hay que mirar, así que va arriba de todo y a lo ancho, no abajo de un
@@ -1856,12 +1886,12 @@ export default function Mostrador({
         </div>
       )}
 
-      <div className="min-w-0 space-y-3">
+      <div data-zona="buscar" className="min-w-0 space-y-3">
         {buscador}
         {PEDIR_CLIENTE && fichaCliente}
       </div>
 
-      <div className="flex min-w-0 flex-col gap-3 escritorio:sticky escritorio:top-0 escritorio:max-h-[calc(100dvh-6rem)] escritorio:self-start">
+      <div data-zona="cobro" className="flex min-w-0 flex-col gap-3 escritorio:sticky escritorio:top-0 escritorio:max-h-[calc(100dvh-6rem)] escritorio:self-start">
         {carrito}
 
         {renglones.length > 0 && (
@@ -1876,6 +1906,7 @@ export default function Mostrador({
                       inputMode="decimal"
                       autoFocus
                       placeholder="0"
+                      data-suelta
                       aria-label="Descuento a toda la venta"
                       onChange={(e) => setDescuentoTexto(e.target.value)}
                       className="cifra w-24 rounded-lg border border-linea bg-white px-2 py-1 text-right"
@@ -1989,8 +2020,9 @@ export default function Mostrador({
         )}
 
         {esperando && renglones.length === 0 ? null : (
-          <div ref={zonaCobrar} className="space-y-3">
+          <div ref={zonaCobrar} data-cobrar-zona className="space-y-3">
             <Boton
+              data-cobrar
               tamano="grande"
               ancho
               onClick={cobrar}
