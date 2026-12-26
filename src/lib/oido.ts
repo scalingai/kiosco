@@ -170,6 +170,11 @@ export class Oido {
     this.tope = setTimeout(() => this.cerrarTurno(), TOPE_TURNO);
   }
 
+  /** ¿está escuchando hasta que lo nombren? */
+  get prendido(): boolean {
+    return this.encendido;
+  }
+
   /** ¿está en medio de un turno o hablando? */
   get ocupado(): boolean {
     return this.modo === "turno" || this.hablando || this.cortarGrabacion !== null;
