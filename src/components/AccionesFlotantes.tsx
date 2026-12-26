@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import Claudio from "@/components/Claudio";
 import FormCompra from "@/components/FormCompra";
 import Menu from "@/components/Menu";
 import Mostrador from "@/components/Mostrador";
@@ -330,13 +329,6 @@ export default function AccionesFlotantes({
         El micrófono flotante del fiado se sacó (Agus, 01/12: «al pedo»). La
         voz ahora vive en el asistente, que dicta con el mismo Whisper.
       */}
-
-      <Claudio
-        productos={productos}
-        combos={combos}
-        sucursalConQr={sucursalConQr}
-        ventaAbierta={ventaAbierta}
-      />
 
       <Hoja
         abierta={ventaAbierta}
