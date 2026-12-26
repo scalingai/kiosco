@@ -300,7 +300,8 @@ export default function Claudio({
       for (let i = 0; i < 120 && (charla.fase !== "nada" || guardando || oido.ocupado); i++) {
         await new Promise((ok) => setTimeout(ok, 500));
       }
-      if (motor.current?.oido !== oido) return;
+      // Si mientras tanto lo apagaron, la respuesta queda en el chat y no se dice.
+      if (motor.current?.oido !== oido || (puedeEsperarLlamado() && !oido.prendido)) return;
       setEnCharla(true);
       await decirYTerminar(respuesta);
     }
@@ -354,6 +355,12 @@ export default function Claudio({
             return decirYTerminar(r.ok ? "Anulada." : "No la pude anular. Fijate en Ventas.");
           });
         }
+        case "apagar":
+          return decir("Me apago. Para prenderme, tocá el botón.").then(() => {
+            localStorage.removeItem(GUARDADO);
+            poner(charlaVacia());
+            oido.apagar();
+          });
         case "agente":
           return preguntar(loDicho);
         case "ayuda":

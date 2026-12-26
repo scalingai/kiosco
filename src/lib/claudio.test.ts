@@ -77,6 +77,7 @@ test("preguntas", () => {
   assert.equal(turno(charlaVacia<VendiblePorVoz>(), "borrá la última venta", buscar).paso.que, "pedirAnular");
   const que = (t: string) => turno(charlaVacia<VendiblePorVoz>(), t, buscar).paso.que;
   for (const t of ["qué hay que pedir para mañana", "anotá que Edgardo trae salchichas", "recordame llamar al del hielo", "cuánto queda de hielo", "poné música"]) assert.equal(que(t), "agente", t);
+  for (const t of ["apagate", "dale, apagate", "apagá el modo voz", "dejá de escuchar"]) assert.equal(que(t), "apagar", t);
   assert.equal(que("un hielo en efectivo"), "confirmar");
   assert.equal(nombreHablado("Speed chico 250 ml"), "Speed chico de 250");
 });
