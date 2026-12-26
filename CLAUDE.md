@@ -370,16 +370,6 @@ cobra, y Enter sostenido no hace nada. A dónde va cada flecha se decide por
 posición en pantalla (`src/lib/flechas.ts`). Un botón nuevo adentro de un
 `[data-zona]` entra solo; un campo nuevo lleva `data-suelta`.
 
-**Claudio: vender hablando** (2026-12-26, pedido de Agus). `Claudio.tsx` vive en el
-layout; `oido.ts` escucha y habla; `claudio.ts` entiende (pura, con test). En la compu
-espera a que lo nombren (reconocimiento del navegador: el audio lo procesa Google, por eso
-arranca apagado); donde no hay, se toca el botón y transcribe nuestro servidor. Reglas:
-nunca anota sin un «dale» o el medio de pago dicho en esa misma pregunta; si algo coincide
-con varios productos pregunta cuál; mientras habla no escucha (se oiría a sí mismo); y arma
-su propia venta, aparte del carrito del mostrador. Guarda por las mismas acciones de siempre.
-Lo que no es venta ni precio lo contesta el asistente de P (`preguntar-asistente.ts`): le llega
-como «[Claudio · voz · marca] …» y se lee en voz alta la línea que él marca con 🔊.
-
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas
 planas y el problema no era el largo: Fiado es una venta que todavía no se
