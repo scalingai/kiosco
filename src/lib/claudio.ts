@@ -275,8 +275,16 @@ export type Paso<T> =
   | { que: "pedirAnular" }
   | { que: "anular" }
   | { que: "ayuda" }
+  /** no es una venta ni un precio: que lo conteste el asistente */
+  | { que: "agente" }
   | { que: "noEncontre"; dicho: string }
   | { que: "noEntendi" };
+
+/** «¿qué hay que pedir?», «anotá que mañana viene Edgardo», «recordame…» */
+const PARA_EL_AGENTE =
+  /^(?:(?:che|bueno|por favor|dale|a ver|eh|y)\s+)*(?:que|quien|quienes|como|cuando|donde|cual|cuales|cuant[oa]s?|decime|contame|avisa|avisame|avisale|recorda|recordame|acordate|preguntale|preguntame|manda|mandale|mandame|fijate|busca|buscame|explicame|ayudame|hay|tenemos|tengo que|podes|podrias|necesito que|quiero que|quiero saber|(?:anota|anotame|carga|pone|poneme) que|hola|gracias)\b/;
+/** Arranca pidiendo una venta: si el producto no aparece se dice, no se manda a pensar. */
+const ES_VENTA = /^(?:(?:che|bueno|por favor|dale|a ver|eh|y)\s+)*(?:anota|anotame|anotar|carga|cargame|agrega|suma|vendi|vendimos|vende|cobra|cobrame|la venta|una venta)\b/;
 
 type Vuelta<T> = { charla: Charla<T>; paso: Paso<T> };
 
@@ -313,7 +321,9 @@ export function turno<T extends VendiblePorVoz>(charla: Charla<T>, dicho: string
         ? { charla: nada, paso: { que: "precio", productos } }
         : { charla: nada, paso: { que: "noEncontre", dicho: precio[1].trim() } };
     }
+    if (PARA_EL_AGENTE.test(texto)) return { charla: nada, paso: { que: "agente" } };
     const r = entenderPedido(texto, buscar);
+    if (!r.lineas.length && !r.dudas.length && !ES_VENTA.test(texto)) return { charla: nada, paso: { que: "agente" } };
     if (!r.lineas.length && !r.dudas.length) {
       return { charla: nada, paso: r.sinEntender.length ? { que: "noEncontre", dicho: r.sinEntender.join(" ") } : { que: "noEntendi" } };
     }

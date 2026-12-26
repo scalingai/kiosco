@@ -377,6 +377,8 @@ arranca apagado); donde no hay, se toca el botón y transcribe nuestro servidor.
 nunca anota sin un «dale» o el medio de pago dicho en esa misma pregunta; si algo coincide
 con varios productos pregunta cuál; mientras habla no escucha (se oiría a sí mismo); y arma
 su propia venta, aparte del carrito del mostrador. Guarda por las mismas acciones de siempre.
+Lo que no es venta ni precio lo contesta el asistente de P (`preguntar-asistente.ts`): le llega
+como «[Claudio · voz · marca] …» y se lee en voz alta la línea que él marca con 🔊.
 
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas

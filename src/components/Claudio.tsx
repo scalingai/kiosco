@@ -35,6 +35,7 @@ import { AVISO_TARDANZA, conLimiteDeTiempo } from "@/lib/espera";
 import { hoyLocal } from "@/lib/fechas";
 import { hayMicrofono, Oido, puedeEsperarLlamado, type EstadoOido } from "@/lib/oido";
 import { formatearCentavos } from "@/lib/plata";
+import { preguntarAlAsistente } from "@/lib/preguntar-asistente";
 import type { ProductoVendible } from "@/lib/stock";
 
 /**
@@ -118,6 +119,8 @@ export default function Claudio({
   const [error, setError] = useState<string | null>(null);
   const [vista, setVista] = useState<Charla<Vendible>>(charlaVacia);
   const [enCharla, setEnCharla] = useState(false);
+  /** preguntas que está pensando el asistente */
+  const [pensando, setPensando] = useState(0);
 
   /*
    * La charla corre fuera de React (el micrófono y la voz tienen sus tiempos):
@@ -281,6 +284,28 @@ export default function Claudio({
       }
     }
 
+    /**
+     * Lo contesta el asistente. Puede tardar, así que no se lo espera con el
+     * micrófono tomado: mientras piensa se puede seguir vendiendo, y la
+     * respuesta se dice cuando nadie está hablando.
+     */
+    async function preguntar(pregunta: string) {
+      await decirYTerminar("Dejame ver.");
+      setPensando((n) => n + 1);
+      const respuesta = await preguntarAlAsistente(pregunta).then(
+        (t) => t ?? "Está tardando. Cuando termine, la respuesta queda en el chat.",
+        () => "No pude hablar con el asistente.",
+      );
+      setPensando((n) => n - 1);
+      for (let i = 0; i < 120 && (charla.fase !== "nada" || guardando || oido.ocupado); i++) {
+        await new Promise((ok) => setTimeout(ok, 500));
+      }
+      if (motor.current?.oido !== oido) return;
+      setEnCharla(true);
+      await decirYTerminar(respuesta);
+    }
+
+    let loDicho = "";
     function hacer(paso: Paso<Vendible>): unknown {
       if (paso.que !== "noEntendi") intentos = 0;
       switch (paso.que) {
@@ -329,6 +354,8 @@ export default function Claudio({
             return decirYTerminar(r.ok ? "Anulada." : "No la pude anular. Fijate en Ventas.");
           });
         }
+        case "agente":
+          return preguntar(loDicho);
         case "ayuda":
           return decirYEscuchar("Decime.");
         case "noEncontre":
@@ -364,7 +391,8 @@ export default function Claudio({
           if (++intentos > INTENTOS - 1) return void decirYTerminar("Bueno, no anoté nada.");
           return void hacer({ que: "noEntendi" });
         }
-        const v = turno(charla, texto ?? "", buscar);
+        loDicho = texto ?? "";
+        const v = turno(charla, loDicho, buscar);
         poner(v.charla);
         void hacer(v.paso);
       },
@@ -506,7 +534,7 @@ export default function Claudio({
                   : "bg-linea-fuerte")
             }
           />
-          {estado === "oyendo" ? "Escuchando" : prendido ? "Claudio te escucha" : esperaLlamado ? "Prender a Claudio" : "Claudio"}
+          {estado === "oyendo" ? "Escuchando" : pensando > 0 ? "Pensando la respuesta…" : prendido ? "Claudio te escucha" : esperaLlamado ? "Prender a Claudio" : "Claudio"}
         </button>
         {prendido && esperaLlamado && (
           <button
