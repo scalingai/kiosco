@@ -397,6 +397,13 @@ los colores del kiosco: el look de Mercado Libre NO se copia.
 el menú ya dicen dónde estás. `Solapas` lleva a su derecha el período y los botones,
 todo en un renglón, y guarda el título sólo para el lector de pantalla.
 
+**El Inicio es el tablero de análisis** (2026-12-26, pedido de Agus: «análisis profundo
+con mucha data»). Arriba HOY contra el mismo día de la semana pasada a la misma hora;
+abajo, el período elegido. Las cuentas son puras y con test (`tablero-cuentas.ts`), las
+consultas propias en `tablero.ts`. Un período en curso se compara con el anterior cortado
+a la misma altura, y una conclusión sin datos que la sostengan no se escribe. Con el ojito
+cerrado se borronean todas las cifras (`Discreto`): la compu la ve el cliente.
+
 **Las cuatro planillas comparten el mismo esqueleto**, en este orden:
 `Solapas` (con `BarraPeriodo` al lado) → `Tira` de KPIs → `Tabla`. El período sale siempre
 de `src/lib/periodo.ts`, que es una función pura: le entra lo que dice la URL y
