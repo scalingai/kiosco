@@ -90,7 +90,7 @@ export default function Tabla<T>({
     <div
       className={
         "-mx-4 sm:mx-0 " +
-        (cabeceraFija ? "max-h-[calc(100dvh-13rem)] overflow-auto" : "overflow-x-auto")
+        (cabeceraFija ? "max-h-[calc(100dvh-13rem)] overflow-auto escritorio:max-h-[calc(100dvh-16.5rem)]" : "overflow-x-auto")
       }
     >
       <table className="w-full border-collapse text-[0.78rem]">

@@ -38,11 +38,11 @@ export function colaDelPeriodo(rango: Rango): string {
 export type SolapaStock = "catalogo" | "compras" | "cargar";
 
 /**
- * La cabecera común de las tres solapas de Stock: el título, el período y las
- * solapas.
+ * La cabecera común de las tres solapas de Stock: las solapas y, a la derecha,
+ * las acciones y el período.
  *
  * Es una sola para las tres porque son una sección y se tienen que sentir una:
- * si cada página armara la suya, al cambiar de solapa se movería el título, el
+ * si cada página armara la suya, al cambiar de solapa se movería el
  * selector de período y hasta el ancho de la planilla.
  */
 export default function CabeceraStock({
@@ -78,29 +78,25 @@ export default function CabeceraStock({
   } as const;
 
   return (
-    <header className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="font-display text-3xl leading-none">Stock</h1>
-        <div className="flex flex-wrap items-center gap-3">
+    <Solapas
+      titulo="Stock"
+      activa={href[activa]}
+      solapas={[
+        { href: href.catalogo, etiqueta: "Catálogo" },
+        { href: href.compras, etiqueta: "Compras" },
+        {
+          href: href.cargar,
+          etiqueta: "Cargar compra",
+          cuenta: pedidosAbiertos,
+        },
+      ]}
+    >
+      {(children || !sinSelector) && (
+        <>
           {children}
-          {!sinSelector && (
-            <BarraPeriodo rango={rango} base={base} extra={extra} />
-          )}
-        </div>
-      </div>
-
-      <Solapas
-        activa={href[activa]}
-        solapas={[
-          { href: href.catalogo, etiqueta: "Catálogo" },
-          { href: href.compras, etiqueta: "Compras" },
-          {
-            href: href.cargar,
-            etiqueta: "Cargar compra",
-            cuenta: pedidosAbiertos,
-          },
-        ]}
-      />
-    </header>
+          {!sinSelector && <BarraPeriodo rango={rango} base={base} extra={extra} />}
+        </>
+      )}
+    </Solapas>
   );
 }

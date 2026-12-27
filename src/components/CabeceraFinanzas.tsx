@@ -11,8 +11,8 @@ const SOLAPAS = [
 ] as const;
 
 /**
- * La cabecera que comparten las tres solapas de Finanzas: título, período y
- * solapas, en ese orden.
+ * La cabecera que comparten las solapas de Finanzas: las solapas y, a la
+ * derecha, el período.
  *
  * El período sólo aparece en Balance. La inversión y el reparto son acumulados
  * —lo que se puso desde que se abrió, lo que se ganó y se retiró desde
@@ -27,19 +27,17 @@ export default function CabeceraFinanzas({
   activa: (typeof SOLAPAS)[number]["href"];
   /** si viene, se dibuja la barra de período; las solapas acumuladas no lo pasan */
   rango?: Rango;
-  /** botones de carga, a la derecha del título */
+  /** botones de carga, a la derecha de las solapas */
   acciones?: ReactNode;
 }) {
   return (
-    <header className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-          <h1 className="font-display text-3xl leading-none">Finanzas</h1>
+    <Solapas titulo="Finanzas" activa={activa} solapas={[...SOLAPAS]}>
+      {(rango || acciones) && (
+        <>
           {rango && <BarraPeriodo rango={rango} base={activa} />}
-        </div>
-        {acciones}
-      </div>
-      <Solapas activa={activa} solapas={[...SOLAPAS]} />
-    </header>
+          {acciones}
+        </>
+      )}
+    </Solapas>
   );
 }

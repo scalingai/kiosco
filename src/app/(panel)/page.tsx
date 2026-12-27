@@ -228,11 +228,9 @@ export default async function Inicio() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="font-display text-2xl leading-none">Inicio</h1>
+      <CabeceraInicio activa="/" pendientes={tareasPendientes}>
         <p className="text-sm text-tinta-suave">{fechaLarga(hoy)}</p>
-      </div>
-      <CabeceraInicio activa="/" pendientes={tareasPendientes} />
+      </CabeceraInicio>
 
       <Tira
         datos={[

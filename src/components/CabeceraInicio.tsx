@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Solapas from "@/components/Solapas";
 
 /**
@@ -8,18 +9,24 @@ import Solapas from "@/components/Solapas";
 export default function CabeceraInicio({
   activa,
   pendientes,
+  children,
 }: {
   activa: "/" | "/tareas" | "/camara";
   pendientes?: number;
+  /** a la derecha de las solapas */
+  children?: ReactNode;
 }) {
   return (
     <Solapas
+      titulo="Inicio"
       activa={activa}
       solapas={[
         { href: "/", etiqueta: "Hoy" },
         { href: "/tareas", etiqueta: "Tareas", cuenta: pendientes },
         { href: "/camara", etiqueta: "Cámara" },
       ]}
-    />
+    >
+      {children}
+    </Solapas>
   );
 }

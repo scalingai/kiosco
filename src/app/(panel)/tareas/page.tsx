@@ -32,9 +32,6 @@ export default async function PaginaTareas() {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h1 className="font-display text-2xl leading-none">Inicio</h1>
-      </div>
       <CabeceraInicio activa="/tareas" pendientes={pendientes.length} />
 
       <ActivarAvisos
