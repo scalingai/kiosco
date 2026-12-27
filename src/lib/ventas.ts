@@ -165,6 +165,25 @@ function resumirItems(
 }
 
 export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
+  return filasDeVentas(condicionVentas(rango));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Una sola venta, con sus renglones, aunque esté anulada. Es para el
+ * asistente: el listado de un día largo se recorta antes de llegar a las
+ * ventas de la madrugada, y para corregir una hay que ver qué llevó.
+ */
+export async function obtenerVenta(id: string): Promise<FilaVenta | null> {
+  if (!UUID.test(String(id))) return null;
+  const [fila] = await filasDeVentas(eq(ventas.id, String(id)));
+  return fila ?? null;
+}
+
+async function filasDeVentas(
+  condicion: ReturnType<typeof condicionVentas> | ReturnType<typeof eq>,
+): Promise<FilaVenta[]> {
   const db = await getDb();
 
   const base = await db
@@ -182,7 +201,7 @@ export async function listarVentas(rango: Rango): Promise<FilaVenta[]> {
     })
     .from(ventas)
     .leftJoin(clientes, eq(clientes.id, ventas.clienteId))
-    .where(condicionVentas(rango))
+    .where(condicion)
     .orderBy(desc(ventas.creadoEn))
     .limit(TOPE_FILAS);
 
