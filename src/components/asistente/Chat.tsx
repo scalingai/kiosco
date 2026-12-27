@@ -221,7 +221,7 @@ function Respuesta({ m, vivo }: { m: Extract<Mensaje, { rol: "asistente" }>; viv
       <div className="min-w-0 max-w-[min(42rem,100%)] flex-1 pt-0.5">
         <Pasos pasos={m.pasos} vivo={vivo && !m.terminado} />
         {contenido.length > 0 ? (
-          <div className="space-y-3 text-[0.95rem] text-tinta">
+          <div className="space-y-3 break-words text-[0.95rem] text-tinta">
             {contenido.map((b, i) =>
               b.tipo === "texto" ? <Markdown key={i} md={b.md} /> : b.tipo === "tarjeta" ? <Tarjeta key={i} bloque={b} /> : null,
             )}
@@ -252,7 +252,7 @@ function DeAgus({ texto, fotos, ts, enviando }: { texto: string; fotos: string[]
         </div>
       )}
       {texto && (
-        <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-acento px-4 py-2.5 text-[0.95rem] text-white shadow-sm">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-acento px-4 py-2.5 text-[0.95rem] text-white shadow-sm">
           {texto}
         </div>
       )}
@@ -502,13 +502,18 @@ export default function Chat({
     return () => obs.disconnect();
   }, []);
 
-  // La caja de texto crece con lo que escribís (hasta un tope).
+  const abierta = enfocado || Boolean(texto) || fotos.length > 0 || dictado.estado !== "quieto";
+  // La caja de texto crece con lo que escribís (hasta un tope). Se mide de nuevo al
+  // abrirse y al cerrarse —cambian el ancho y el relleno— y sólo scrollea pasado el
+  // tope: con la altura vieja aparecía una barrita con el texto entrando (Agus, 26/12).
   useEffect(() => {
     const c = cajaRef.current;
     if (!c) return;
+    const tope = 176;
     c.style.height = "auto";
-    c.style.height = Math.min(c.scrollHeight, 180) + "px";
-  }, [texto]);
+    c.style.overflowY = c.scrollHeight > tope ? "auto" : "hidden";
+    c.style.height = Math.min(c.scrollHeight, tope) + "px";
+  }, [texto, abierta, grande, abierto]);
 
   useEffect(() => () => fotos.forEach((f) => URL.revokeObjectURL(f.vista)), [fotos]);
 
@@ -623,7 +628,6 @@ export default function Chat({
 
   const nombreModelo = MODELOS.find((m) => m.id === ajustes.modelo)?.nombre ?? "Opus 5.5";
   const nombreEsfuerzo = ESFUERZOS.find((e) => e.id === ajustes.esfuerzo)?.nombre ?? "Medio";
-  const abierta = enfocado || Boolean(texto) || fotos.length > 0 || dictado.estado !== "quieto";
 
   const estadoTexto = !configurado
     ? "Sin conectar"
@@ -710,7 +714,7 @@ export default function Chat({
         )}
       </div>
 
-      <div ref={listaRef} onScroll={alScrollear} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div ref={listaRef} onScroll={alScrollear} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
       <div ref={contenidoRef} className="mx-auto w-full max-w-3xl px-4 pt-4">
       {!configurado && (
         <div className="rounded-2xl border border-linea bg-tarjeta p-6 text-sm text-tinta-suave">
@@ -835,7 +839,7 @@ export default function Chat({
             }
           >
             {fotos.length > 0 && (
-              <div className="flex gap-2 overflow-x-auto px-3 pt-3">
+              <div className="flex flex-wrap gap-2 px-3 pt-3">
                 {fotos.map((f) => (
                   <div key={f.id} className="relative shrink-0">
                     {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
