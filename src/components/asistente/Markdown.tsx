@@ -76,7 +76,7 @@ export default function Markdown({ md }: { md: string }) {
       bloques.push(
         <pre
           key={clave}
-          className="overflow-x-auto rounded-xl bg-papel-hondo px-3 py-2 font-mono text-[0.8rem] leading-relaxed"
+          className="whitespace-pre-wrap break-words rounded-xl bg-papel-hondo px-3 py-2 font-mono text-[0.8rem] leading-relaxed"
         >
           {cuerpo.join("\n")}
         </pre>,
@@ -99,12 +99,14 @@ export default function Markdown({ md }: { md: string }) {
       i += 2;
       while (i < lineas.length && /^\s*\|.*\|\s*$/.test(lineas[i])) filas.push(celdas(lineas[i++]));
       bloques.push(
-        <div key={clave} className="-mx-1 overflow-x-auto">
-          <table className="w-full border-collapse text-[0.85rem]">
+        // Entra siempre en el ancho: el texto baja de renglón y los números no se
+        // parten. Una tabla que scrollea de costado adentro del chat no se lee.
+        <div key={clave} className="-mx-1">
+          <table className="w-full border-collapse text-[0.82rem]">
             <thead>
               <tr>
                 {cabeza.map((c, j) => (
-                  <th key={j} className="border-b border-linea px-2 py-1 text-left font-medium text-tinta-suave">
+                  <th key={j} className="border-b border-linea px-1.5 py-1 text-left align-bottom font-medium text-tinta-suave">
                     {enLinea(c, `${clave}h${j}`)}
                   </th>
                 ))}
@@ -114,7 +116,7 @@ export default function Markdown({ md }: { md: string }) {
               {filas.map((f, r) => (
                 <tr key={r} className="border-b border-linea/60 last:border-0">
                   {f.map((c, j) => (
-                    <td key={j} className={"px-2 py-1 " + (/^[$\d.,\s%—-]+$/.test(c) ? "cifra text-right" : "")}>
+                    <td key={j} className={"px-1.5 py-1 align-top " + (/^[*$\d.,\s%—−+-]+$/.test(c) ? "cifra whitespace-nowrap text-right" : "[overflow-wrap:anywhere]")}>
                       {c ? enLinea(c, `${clave}${r}-${j}`) : "—"}
                     </td>
                   ))}
