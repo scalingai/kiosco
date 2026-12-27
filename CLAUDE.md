@@ -393,8 +393,12 @@ desprolijo aunque nadie sepa nombrar por qué. Una sola acción `principal` por
 pantalla. Es la disciplina de un sistema como el Andes de Mercado Libre, con
 los colores del kiosco: el look de Mercado Libre NO se copia.
 
+**Las pantallas no llevan título** (2026-12-26, pedido de Agus): la solapa marcada y
+el menú ya dicen dónde estás. `Solapas` lleva a su derecha el período y los botones,
+todo en un renglón, y guarda el título sólo para el lector de pantalla.
+
 **Las cuatro planillas comparten el mismo esqueleto**, en este orden:
-`BarraPeriodo` → `Solapas` → `Tira` de KPIs → `Tabla`. El período sale siempre
+`Solapas` (con `BarraPeriodo` al lado) → `Tira` de KPIs → `Tabla`. El período sale siempre
 de `src/lib/periodo.ts`, que es una función pura: le entra lo que dice la URL y
 sale el rango y el título. Antes cada pantalla resolvía su propio rango y "el
 mes" de una empezaba el día 1 mientras el de la otra hacía 30 días para atrás,

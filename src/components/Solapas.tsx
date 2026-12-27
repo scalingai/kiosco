@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 /**
@@ -13,45 +14,61 @@ import Link from "next/link";
  * guardar, compartir y recargar sin perder dónde estabas. Y como el `href`
  * conserva los parámetros, cambiar de solapa no te saca del período que estabas
  * mirando.
+ *
+ * Las pantallas no llevan título (Agus, 26/12): la solapa marcada y el menú ya
+ * dicen dónde estás, y ese renglón le sacaba lugar a la planilla. Lo que iba al
+ * lado del título —el período, los botones— va a la derecha de las solapas, en
+ * el mismo renglón; si no entra (celular), baja al siguiente. El título queda
+ * sólo para el lector de pantalla.
  */
 export default function Solapas({
   solapas,
   activa,
+  titulo,
+  children,
 }: {
   solapas: { href: string; etiqueta: string; cuenta?: number }[];
   /** el `href` de la que está abierta */
   activa: string;
+  /** la sección, para el lector de pantalla: no se dibuja */
+  titulo: string;
+  /** lo que va a la derecha: el período, los botones de carga */
+  children?: ReactNode;
 }) {
   return (
-    <nav className="-mb-px flex gap-1 overflow-x-auto border-b border-linea">
-      {solapas.map(({ href, etiqueta, cuenta }) => {
-        const esta = href.split("?")[0] === activa.split("?")[0];
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-current={esta ? "page" : undefined}
-            className={
-              "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors " +
-              (esta
-                ? "border-acento font-medium text-tinta"
-                : "border-transparent text-tinta-suave hover:border-linea-fuerte hover:text-tinta")
-            }
-          >
-            {etiqueta}
-            {cuenta !== undefined && cuenta > 0 && (
-              <span
-                className={
-                  "cifra rounded px-1 py-px text-[0.65rem] " +
-                  (esta ? "bg-acento-tenue text-acento" : "bg-papel-hondo")
-                }
-              >
-                {cuenta}
-              </span>
-            )}
-          </Link>
-        );
-      })}
-    </nav>
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea">
+      <h1 className="sr-only">{titulo}</h1>
+      <nav className="-mb-px flex max-w-full gap-1 self-end overflow-x-auto">
+        {solapas.map(({ href, etiqueta, cuenta }) => {
+          const esta = href.split("?")[0] === activa.split("?")[0];
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={esta ? "page" : undefined}
+              className={
+                "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors " +
+                (esta
+                  ? "border-acento font-medium text-tinta"
+                  : "border-transparent text-tinta-suave hover:border-linea-fuerte hover:text-tinta")
+              }
+            >
+              {etiqueta}
+              {cuenta !== undefined && cuenta > 0 && (
+                <span
+                  className={
+                    "cifra rounded px-1 py-px text-[0.65rem] " +
+                    (esta ? "bg-acento-tenue text-acento" : "bg-papel-hondo")
+                  }
+                >
+                  {cuenta}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </nav>
+      {children && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1.5">{children}</div>}
+    </header>
   );
 }

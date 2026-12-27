@@ -209,13 +209,11 @@ export default async function Pedidos({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="flex flex-wrap items-baseline gap-x-4">
-          <h1 className="font-display text-2xl leading-none">Pedidos</h1>
-          <p className="text-sm text-tinta-suave">
-            Los de la tienda. Un pedido no es una venta: se cobra cuando lo
-            retiran.
-          </p>
-        </div>
+        <h1 className="sr-only">Pedidos</h1>
+        <p className="text-sm text-tinta-suave">
+          Los de la tienda. Un pedido no es una venta: se cobra cuando lo
+          retiran.
+        </p>
         <BarraPeriodo rango={rango} base="/pedidos" />
       </div>
 

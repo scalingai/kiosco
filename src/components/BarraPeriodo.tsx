@@ -9,7 +9,7 @@ import {
 /**
  * El control principal de las planillas: qué pedazo de tiempo se está mirando.
  *
- * Va arriba de todo, al lado del título, porque TODO lo de abajo depende de él
+ * Va arriba de todo, al lado de las solapas, porque TODO lo de abajo depende de él
  * —los KPIs, los totales, las filas—. Cuando el selector vivía al costado o
  * abajo, lo primero que hacía cualquiera era leer un número y recién después
  * descubrir de qué período era.
@@ -43,7 +43,7 @@ export default function BarraPeriodo({
   const siguiente = correrPeriodo(rango.periodo, rango.fecha, 1);
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-1 sm:gap-2">
       {/*
         Las flechas abrazan al título y no viven aparte: así el conjunto se lee
         como una sola cosa —"estoy en noviembre y puedo moverme"— en vez de
@@ -51,7 +51,7 @@ export default function BarraPeriodo({
       */}
       <div className="flex items-center gap-0.5">
         <Flecha href={anterior ? url(rango.periodo, anterior) : null} atras />
-        <span className="min-w-28 px-1 text-center text-sm font-medium">
+        <span className="min-w-20 px-1 sm:min-w-28 text-center text-sm font-medium">
           {rango.titulo}
         </span>
         <Flecha href={siguiente ? url(rango.periodo, siguiente) : null} />
@@ -66,7 +66,7 @@ export default function BarraPeriodo({
               href={url(p, rango.fecha)}
               aria-current={activo ? "page" : undefined}
               className={
-                "rounded-md px-3 py-1 text-sm transition-colors " +
+                "rounded-md px-2 py-1 sm:px-3 text-sm transition-colors " +
                 (activo
                   ? "bg-tarjeta font-medium text-tinta shadow-sm"
                   : "text-tinta-suave hover:text-tinta")

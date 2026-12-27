@@ -12,8 +12,8 @@ const SOLAPAS = [
 ] as const;
 
 /**
- * La cabecera que comparten las tres solapas de Ventas: título, período y
- * solapas, en ese orden.
+ * La cabecera que comparten las solapas de Ventas: las solapas y, a la
+ * derecha, el período.
  *
  * Es una sola para las tres porque el período tiene que sobrevivir al cambio
  * de solapa: los links de las solapas llevan los mismos parámetros, así que
@@ -34,20 +34,17 @@ export default function CabeceraVentas({
   if (rango.periodo !== "todo") parametros.set("fecha", rango.fecha);
 
   return (
-    <header className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <h1 className="font-display text-3xl leading-none">Ventas</h1>
-        {/* La barra navega a la solapa en la que estás, no siempre a /ventas. */}
-        <BarraPeriodo rango={rango} base={activa} />
-      </div>
-      <Solapas
-        activa={activa}
-        solapas={SOLAPAS.map((s) => ({
-          href: `${s.ruta}?${parametros}`,
-          etiqueta: s.etiqueta,
-          cuenta: s.ruta === "/fiado" ? deben : undefined,
-        }))}
-      />
-    </header>
+    <Solapas
+      titulo="Ventas"
+      activa={activa}
+      solapas={SOLAPAS.map((s) => ({
+        href: `${s.ruta}?${parametros}`,
+        etiqueta: s.etiqueta,
+        cuenta: s.ruta === "/fiado" ? deben : undefined,
+      }))}
+    >
+      {/* La barra navega a la solapa en la que estás, no siempre a /ventas. */}
+      <BarraPeriodo rango={rango} base={activa} />
+    </Solapas>
   );
 }

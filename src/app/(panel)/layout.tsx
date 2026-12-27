@@ -114,21 +114,23 @@ export default async function PanelLayout({
           viene de main). Con `lg` acá y `escritorio` allá, una tablet acostada
           mostraba la columna encima del contenido: el menú aparecía a los
           768px y el contenido recién se corría a los 1024. */}
-      <div className="relative z-10 escritorio:pl-24">
+      {/* El aire de arriba y abajo es relleno de acá y no margen de la hoja: el
+          margen se sale del contenedor y la página scrolleaba 8 px de más. */}
+      <div className="relative z-10 pt-14 escritorio:py-2 escritorio:pl-24">
         {/*
           La hoja de trabajo. Arranca debajo de la barra en el celular y al
           costado del menú en escritorio, con el filete verde alrededor: ese
           respiro es lo único que hace leer el contenido como una tarjeta
           apoyada sobre la marca y no como una página pintada de verde.
         */}
-        <div className="mt-14 min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl escritorio:mb-2 escritorio:mr-2 escritorio:mt-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
+        <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
           {/*
             Antes esto estaba capado en 5xl (1024px) y las planillas no
             entraban: con el menú al costado sobraba pantalla y la tabla igual
             scrolleaba. 7xl usa lo que hay sin volver ilegibles las pantallas
             de lectura.
           */}
-          <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-6 sm:px-6 lg:px-8">
+          <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-3 sm:px-6 escritorio:pb-4 lg:px-8">
             {children}
           </main>
         </div>

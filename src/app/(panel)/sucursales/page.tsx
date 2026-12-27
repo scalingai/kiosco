@@ -38,8 +38,8 @@ export default async function Sucursales({
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-3xl leading-none">Sucursales</h1>
-        <p className="mt-1 text-sm text-tinta-suave">
+        <h1 className="sr-only">Sucursales</h1>
+        <p className="text-sm text-tinta-suave">
           Cada local cobra con su propia cuenta de Mercado Pago. El QR que sale
           acá es el que se imprime y se pega en el mostrador.
         </p>
