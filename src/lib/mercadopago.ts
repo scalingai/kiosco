@@ -467,7 +467,30 @@ export async function buscarSalidasEntre(
   desde: Date,
   hasta: Date,
 ): Promise<unknown[]> {
-  return soloSalientes(sucursalId, await traerPagosEntre(sucursalId, desde, hasta));
+  // Por tandas de 2 días: la búsqueda pagina hasta 1000 pagos (los más nuevos
+  // primero) y un mes de cobros pasa de eso, así que de un solo saque las
+  // salidas de los primeros días del mes no aparecían.
+  const TANDA_MS = 2 * 86_400_000;
+  const tandas: [Date, Date][] = [];
+  for (let t = desde.getTime(); t < hasta.getTime(); t += TANDA_MS) {
+    tandas.push([new Date(t), new Date(Math.min(t + TANDA_MS, hasta.getTime()))]);
+  }
+  const todos: unknown[] = [];
+  const vistos = new Set<string>();
+  // De a 4 en paralelo: no es plata ni escritura, pero tampoco hay que pegarle
+  // 30 pedidos juntos a Mercado Pago.
+  for (let i = 0; i < tandas.length; i += 4) {
+    const lote = await Promise.all(tandas.slice(i, i + 4).map(([d, h]) => traerPagosEntre(sucursalId, d, h)));
+    for (const pagos of lote) {
+      for (const p of pagos) {
+        const id = String((p as { id?: unknown }).id ?? "");
+        if (id && vistos.has(id)) continue;
+        if (id) vistos.add(id);
+        todos.push(p);
+      }
+    }
+  }
+  return soloSalientes(sucursalId, todos);
 }
 
 async function traerPagosEntre(
