@@ -56,9 +56,9 @@ const mercaderia = (f: FilaVenta) => f.items.filter((i) => !esRecargoPosnet(i));
  */
 type Via = "efectivo" | "mercadopago" | "posnet";
 const COBROS: { via: Via; titulo: string; icono: React.ReactNode }[] = [
-  { via: "efectivo", titulo: "Efectivo", icono: <IconoEfectivo className="h-3.5 w-auto" /> },
-  { via: "mercadopago", titulo: "Mercado Pago", icono: <LogoMercadoPago className="h-4 w-auto" /> },
-  { via: "posnet", titulo: "Posnet", icono: <IconoPosnet className="h-4 w-auto" /> },
+  { via: "efectivo", titulo: "Efectivo", icono: <IconoEfectivo className="h-5 w-auto" /> },
+  { via: "mercadopago", titulo: "Mercado Pago", icono: <LogoMercadoPago className="h-6 w-auto" /> },
+  { via: "posnet", titulo: "Posnet", icono: <IconoPosnet className="h-6 w-auto" /> },
 ];
 
 /** Cuánto de la venta entró por esa columna. */
@@ -248,7 +248,8 @@ export default function TablaVentas({
           return (
             <>
               <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
-              {via !== "efectivo" && f.viaMp && (
+              {/* La transferencia es lo normal: sólo se aclara cuando fue otra cosa (Agus, 28/12). */}
+              {via !== "efectivo" && f.viaMp && f.viaMp !== "transferencia" && (
                 <span className="block text-[0.68rem] font-normal text-tinta-suave">
                   {ETIQUETA_VIA[f.viaMp]}
                 </span>
@@ -274,7 +275,7 @@ export default function TablaVentas({
               suma: sumar(suyas, (f) => importePor(f, via)),
               comision: sumar(suyas, (f) => f.comisionMpCentavos ?? 0),
             };
-          }).filter((p) => p.suma > 0);
+          }).filter((p) => p.suma > 0 && (p.camino !== "transferencia" || p.comision > 0));
           const sinVer = sumar(
             todas.filter((f) => !f.viaMp),
             (f) => importePor(f, via),

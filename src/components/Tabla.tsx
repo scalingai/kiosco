@@ -145,9 +145,13 @@ export default function Tabla<T>({
                   </button>
                 ) : (
                   columna.icono ? (
-                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-bottom">
+                    // Con ícono alcanza: el nombre queda para el lector de pantalla y al pasar el mouse.
+                    <span
+                      title={columna.titulo}
+                      className="inline-flex items-center whitespace-nowrap align-bottom"
+                    >
                       {columna.icono}
-                      {columna.titulo}
+                      <span className="sr-only">{columna.titulo}</span>
                     </span>
                   ) : (
                     columna.titulo
