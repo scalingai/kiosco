@@ -393,6 +393,13 @@ desprolijo aunque nadie sepa nombrar por qué. Una sola acción `principal` por
 pantalla. Es la disciplina de un sistema como el Andes de Mercado Libre, con
 los colores del kiosco: el look de Mercado Libre NO se copia.
 
+**Una pantalla que es una sola tabla llega a los bordes** (2026-12-28, pedido de
+Agus: «no me gusta que esté flotando»). Se arma con `PantallaPlanilla`: la hoja
+blanca ES la planilla, sin tarjeta adentro; en la compu la tabla llena el alto y el
+pie de totales queda pegado abajo. El aspecto lo dan las variantes `in-[.al-borde]:`
+de `Solapas`, `Tira` y `Tabla`. Las tarjetas (`Planilla`) quedan para las pantallas
+con varios bloques, como el Inicio.
+
 **Las pantallas no llevan título** (2026-12-26, pedido de Agus): la solapa marcada y
 el menú ya dicen dónde estás. `Solapas` lleva a su derecha el período y los botones,
 todo en un renglón, y guarda el título sólo para el lector de pantalla.

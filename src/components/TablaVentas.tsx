@@ -24,6 +24,7 @@ const ETIQUETA_VIA: Record<ViaMp, string> = {
 const HORA = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
 });
 
 const DIA_Y_HORA = new Intl.DateTimeFormat("es-AR", {
@@ -31,6 +32,7 @@ const DIA_Y_HORA = new Intl.DateTimeFormat("es-AR", {
   month: "short",
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
 });
 
 /** Una venta anulada se sigue viendo, pero apagada y tachada: ya no suma. */
@@ -94,7 +96,11 @@ export default function TablaVentas({
       )
     : filas;
 
-  const columnas: Columna<FilaVenta>[] = [
+  // La columna de descuentos aparece sólo si hubo alguno: casi siempre era una
+  // fila de guiones que le sacaba lugar al detalle.
+  const hayDescuentos = vistas.some((f) => f.descuentoCentavos > 0);
+
+  const definidas: Columna<FilaVenta>[] = [
     {
       clave: "cuando",
       titulo: "Hora",
@@ -141,7 +147,9 @@ export default function TablaVentas({
       titulo: "Total",
       numerica: true,
       celda: (f) => (
-        <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
+        <span className="font-semibold">
+          <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
+        </span>
       ),
       total: (todas) => formatearCentavos(sumar(todas, (f) => f.totalCentavos)),
     },
@@ -268,16 +276,21 @@ export default function TablaVentas({
         f.anulada ? (
           <Nada />
         ) : (
-          <span onClick={(e) => e.stopPropagation()}>
+          // Con mouse, «Anular» aparece al pararse en la fila; en táctil está siempre.
+          <span
+            onClick={(e) => e.stopPropagation()}
+            className="transition-opacity focus-within:opacity-100 has-[.bg-deuda]:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/fila:opacity-100"
+          >
             <BotonAnularFila que="venta" id={f.id} />
           </span>
         ),
     },
   ];
+  const columnas = hayDescuentos ? definidas : definidas.filter((c) => c.clave !== "descuento");
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 py-2">
+      <div className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
         <input
           type="search"
           value={busqueda}
@@ -295,7 +308,7 @@ export default function TablaVentas({
       </div>
 
       {/* En el celular, una tarjeta por venta: nueve columnas no entran. */}
-      <ul className="divide-y divide-linea/70 sm:hidden">
+      <ul className="divide-y divide-linea/70 border-t border-linea px-4 sm:hidden">
         {vistas.length === 0 && (
           <li className="py-3 text-sm text-tinta-suave">No hay ventas para mostrar.</li>
         )}
@@ -342,14 +355,13 @@ export default function TablaVentas({
         ))}
       </ul>
 
-      <div className="hidden sm:block">
+      <div className="hidden sm:contents">
       <Tabla
         columnas={columnas}
         filas={vistas}
         claveDe={(f) => f.id}
         vacio="No hay ventas en este período."
         alClickearFila={setAbierta}
-        cabeceraFija
       />
       </div>
       <DetalleVenta venta={abierta} productos={productos} onCerrar={() => setAbierta(null)} />

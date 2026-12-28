@@ -193,6 +193,16 @@
    tope de 7xl. */
 main:has(.ancho-completo) { max-width: none; }
 
+/* Las pantallas que son una sola planilla llegan a los bordes de la hoja (ver
+   `PantallaPlanilla`): el <main> suelta el ancho y el aire. En el celular queda
+   el lugar de abajo para el botón de Venta. */
+main:has(.al-borde) {
+  max-width: none;
+  padding-inline: 0;
+  padding-top: 0;
+  @variant escritorio { padding-bottom: 0; }
+}
+
 /* Lo que se está eligiendo con las flechas en Vender (ver `useFlechas`). Va
    por adentro del borde: las listas recortan lo que se sale. */
 [data-marcado] {

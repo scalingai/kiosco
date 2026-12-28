@@ -75,7 +75,7 @@ export default function Tabla<T>({
 }) {
   if (filas.length === 0) {
     return (
-      <p className="px-1 py-3 text-sm text-tinta-suave">
+      <p className="px-1 py-3 text-sm text-tinta-suave in-[.al-borde]:px-4 in-[.al-borde]:py-10 in-[.al-borde]:text-center">
         {vacio ?? "No hay nada para mostrar."}
       </p>
     );
@@ -86,15 +86,24 @@ export default function Tabla<T>({
   const todasMarcadas =
     !!seleccion && claves.length > 0 && claves.every((c) => seleccion.elegidos.has(c));
 
+  // La primera columna queda quieta al correr la tabla de costado. A lo ancho de la
+  // hoja no hace falta, y su fondo blanco tapaba el color de la fila marcada.
+  const quieta = "sticky left-0 z-10 bg-tarjeta escritorio:in-[.al-borde]:static escritorio:in-[.al-borde]:bg-transparent ";
+
   return (
     <div
       className={
-        "-mx-4 sm:mx-0 " +
+        "-mx-4 sm:mx-0 in-[.al-borde]:mx-0 escritorio:in-[.al-borde]:min-h-0 escritorio:in-[.al-borde]:max-h-none escritorio:in-[.al-borde]:flex-1 escritorio:in-[.al-borde]:overflow-auto " +
         (cabeceraFija ? "max-h-[calc(100dvh-13rem)] overflow-auto escritorio:max-h-[calc(100dvh-16.5rem)]" : "overflow-x-auto")
       }
     >
-      <table className="w-full border-collapse text-[0.78rem]">
-        <thead className={cabeceraFija ? "sticky top-0 z-20 bg-tarjeta shadow-[0_1px_0_var(--color-linea)]" : undefined}>
+      <table className="w-full border-collapse text-[0.78rem] in-[.al-borde]:text-[0.8125rem] escritorio:in-[.al-borde]:h-full">
+        <thead
+          className={
+            "escritorio:in-[.al-borde]:sticky escritorio:in-[.al-borde]:top-0 escritorio:in-[.al-borde]:z-20 in-[.al-borde]:bg-papel " +
+            (cabeceraFija ? "sticky top-0 z-20 bg-tarjeta shadow-[0_1px_0_var(--color-linea)]" : "")
+          }
+        >
           <tr className="border-b border-linea">
             {seleccion && (
               <th scope="col" className="sticky left-0 z-10 bg-tarjeta px-2 py-2">
@@ -113,11 +122,11 @@ export default function Tabla<T>({
                 key={columna.clave}
                 scope="col"
                 className={
-                  "px-2 py-2 align-bottom text-xs font-normal text-tinta-suave " +
+                  "px-2 py-2 align-bottom text-xs font-normal text-tinta-suave in-[.al-borde]:font-medium in-[.al-borde]:px-3 in-[.al-borde]:first:pl-4 in-[.al-borde]:last:pr-4 sm:in-[.al-borde]:first:pl-6 sm:in-[.al-borde]:last:pr-6 " +
                   (columna.numerica ? "text-right " : "text-left ") +
                   (columna.ancho ?? "") +
                   // La primera se queda quieta mientras el resto se corre.
-                  (i === 0 && !seleccion ? " sticky left-0 z-10 bg-tarjeta" : "")
+                  (i === 0 && !seleccion ? " " + quieta + "in-[.al-borde]:bg-papel" : "")
                 }
               >
                 {columna.ordenable && alOrdenar ? (
@@ -151,7 +160,7 @@ export default function Tabla<T>({
               key={claveDe(fila)}
               onClick={alClickearFila ? () => alClickearFila(fila) : undefined}
               className={
-                "border-b border-linea/70 last:border-0 " +
+                "group/fila border-b border-linea/70 last:border-0 in-[.al-borde]:hover:bg-papel " +
                 (alClickearFila ? "cursor-pointer hover:bg-papel-hondo/60" : "")
               }
             >
@@ -176,11 +185,11 @@ export default function Tabla<T>({
                 <td
                   key={columna.clave}
                   className={
-                    "px-2 py-2 align-top " +
+                    "px-2 py-2 align-top in-[.al-borde]:py-2.5 in-[.al-borde]:align-middle in-[.al-borde]:px-3 in-[.al-borde]:first:pl-4 in-[.al-borde]:last:pr-4 sm:in-[.al-borde]:first:pl-6 sm:in-[.al-borde]:last:pr-6 " +
                     // Un número partido en dos renglones deja de leerse como
                     // número, así que las columnas de plata no cortan.
                     (columna.numerica ? "cifra whitespace-nowrap text-right " : "") +
-                    (i === 0 && !seleccion ? "sticky left-0 z-10 bg-tarjeta" : "")
+                    (i === 0 && !seleccion ? quieta : "")
                   }
                 >
                   {columna.celda(fila)}
@@ -188,19 +197,28 @@ export default function Tabla<T>({
               ))}
             </tr>
           ))}
+          {/* Con pocas filas, este renglón se estira y deja los totales pegados abajo. */}
+          <tr aria-hidden className="hidden h-full escritorio:in-[.al-borde]:table-row">
+            <td className="p-0" colSpan={columnas.length + (seleccion ? 1 : 0)} />
+          </tr>
         </tbody>
 
         {hayTotales && (
-          <tfoot className={cabeceraFija ? "sticky bottom-0 z-20 bg-tarjeta shadow-[0_-1px_0_var(--color-linea)]" : undefined}>
+          <tfoot
+            className={
+              "escritorio:in-[.al-borde]:sticky escritorio:in-[.al-borde]:bottom-0 escritorio:in-[.al-borde]:z-20 in-[.al-borde]:bg-papel " +
+              (cabeceraFija ? "sticky bottom-0 z-20 bg-tarjeta shadow-[0_-1px_0_var(--color-linea)]" : "")
+            }
+          >
             <tr className="border-t border-linea">
               {seleccion && <td />}
               {columnas.map((columna, i) => (
                 <td
                   key={columna.clave}
                   className={
-                    "px-2 py-2 text-sm font-medium " +
+                    "whitespace-nowrap px-2 py-2 text-sm font-medium in-[.al-borde]:py-2.5 in-[.al-borde]:font-semibold in-[.al-borde]:px-3 in-[.al-borde]:first:pl-4 in-[.al-borde]:last:pr-4 sm:in-[.al-borde]:first:pl-6 sm:in-[.al-borde]:last:pr-6 " +
                     (columna.numerica ? "cifra whitespace-nowrap text-right " : "") +
-                    (i === 0 ? "sticky left-0 z-10 bg-tarjeta" : "")
+                    (i === 0 ? quieta + "in-[.al-borde]:bg-papel" : "")
                   }
                 >
                   {columna.total?.(filas)}

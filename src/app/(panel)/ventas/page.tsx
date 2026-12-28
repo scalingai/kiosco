@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
 import RefrescarSolo from "@/components/RefrescarSolo";
 import TablaVentas from "@/components/TablaVentas";
-import TarjetaPlanilla from "@/components/TarjetaPlanilla";
+import PantallaPlanilla from "@/components/PantallaPlanilla";
 import Tira from "@/components/Tira";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
@@ -40,17 +40,15 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   // El ticket promedio se saca sobre lo cobrado: una venta anulada o esperando
   // el QR no es plata que entró.
   const ticket = resumen.cobradas
-    ? Math.round(resumen.cobradoCentavos / resumen.cobradas)
+    ? Math.round(resumen.cobradoCentavos / resumen.cobradas / 100) * 100
     : 0;
 
   const recortada = resumen.cobradas + resumen.pendientes + resumen.anuladas > TOPE_FILAS;
 
   return (
-    <div className="ancho-completo space-y-3">
-      <CabeceraVentas rango={rango} activa="/ventas" deben={deben} />
-      {/* Mirando hoy, la planilla se pone al día sola: un cobro que entra a
-          Mercado Pago pasa a «Cobrada · MP ✓» sin recargar (Agus, 14/12). */}
-      {rango.esActual && <RefrescarSolo cadaMs={15_000} />}
+    <PantallaPlanilla
+      cabecera={<CabeceraVentas rango={rango} activa="/ventas" deben={deben} />}
+      tira={
 
       <Tira
         datos={[
@@ -74,18 +72,19 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
           pie: rango.titulo,
         }}
       />
-
-      <TarjetaPlanilla
-        pie={
+      }
+      pie={
           recortada
             ? `Se muestran las últimas ${TOPE_FILAS} ventas; los números de arriba cuentan el período entero.`
             : undefined
         }
       >
+      {/* Mirando hoy, la planilla se pone al día sola: un cobro que entra a
+          Mercado Pago pasa a «Cobrada · MP ✓» sin recargar (Agus, 14/12). */}
+      {rango.esActual && <RefrescarSolo cadaMs={15_000} />}
         <TablaVentas filas={filas} productos={productos} conFecha={rango.periodo !== "dia"}
           mostrarCierre={rango.periodo === "dia"}
         />
-      </TarjetaPlanilla>
-    </div>
+    </PantallaPlanilla>
   );
 }

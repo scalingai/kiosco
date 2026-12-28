@@ -1,3 +1,4 @@
+import PantallaPlanilla from "@/components/PantallaPlanilla";
 import Link from "next/link";
 import type { Metadata } from "next";
 import AvisoCobertura, { textoCobertura } from "@/components/AvisoCobertura";
@@ -53,7 +54,8 @@ export default async function Finanzas({ searchParams }: PageProps<"/finanzas">)
   const fechaDeCarga = rango.periodo === "dia" ? rango.fecha : hoyLocal();
 
   return (
-    <div className="space-y-3">
+    <PantallaPlanilla
+      cabecera={
       <CabeceraFinanzas
         activa="/finanzas"
         rango={rango}
@@ -68,7 +70,8 @@ export default async function Finanzas({ searchParams }: PageProps<"/finanzas">)
           </div>
         }
       />
-
+      }
+      tira={
       <Tira
         datos={[
           {
@@ -113,17 +116,17 @@ export default async function Finanzas({ searchParams }: PageProps<"/finanzas">)
             : "sin ventas en el período",
         }}
       />
-
-      <AvisoCobertura
+      }
+      avisos={
+        <AvisoCobertura
         porcentaje={totales.coberturaPorcentaje}
         completa={totales.coberturaCompleta}
         ventasCentavos={totales.ventasCentavos}
         ventasConCostoCentavos={totales.ventasConCostoCentavos}
       />
-
-      <section className="overflow-hidden rounded-xl border border-linea bg-tarjeta px-4 py-1">
-        <TablaBalance filas={planilla.filas} totales={totales} />
-        <div className="space-y-1 border-t border-linea py-2 text-xs text-tinta-suave">
+      }
+      pie={
+        <div className="space-y-1">
           {planilla.recortada && (
             <p>
               Se muestran los últimos {planilla.filas.length} movimientos de{" "}
@@ -136,13 +139,10 @@ export default async function Finanzas({ searchParams }: PageProps<"/finanzas">)
             mercadería. <sup>*</sup> Ganancia parcial: la venta tiene una parte
             sin costo conocido. Un guión es que no se sabe, no que sea cero.
           </p>
-        </div>
-      </section>
-
       {/* Lo que salió del bolsillo de los socios o fue hacia ellos no es el
           costo de tener abierto, pero tampoco desaparece: se dice dónde está. */}
       {(totales.retirosCentavos > 0 || totales.inversionCentavos > 0) && (
-        <p className="px-1 text-xs text-tinta-suave">
+        <p className="">
           Aparte del balance:{" "}
           {totales.inversionCentavos > 0 && (
             <>
@@ -175,6 +175,10 @@ export default async function Finanzas({ searchParams }: PageProps<"/finanzas">)
           . No restan de la ganancia.
         </p>
       )}
-    </div>
+        </div>
+      }
+    >
+      <TablaBalance filas={planilla.filas} totales={totales} />
+    </PantallaPlanilla>
   );
 }
