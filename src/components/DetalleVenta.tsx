@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { corregirVenta } from "@/app/acciones";
 import BotonAnularFila from "@/components/BotonAnularFila";
@@ -9,19 +9,35 @@ import Hoja from "@/components/Hoja";
 import ModificarVenta from "@/components/ModificarVenta";
 import Aviso from "@/components/ui/Aviso";
 import Boton from "@/components/ui/Boton";
-import Segmentado from "@/components/ui/Segmentado";
-import { ETIQUETA_MEDIO, MEDIOS, type MedioPago } from "@/lib/negocio";
+import { IconoEfectivo, IconoPosnet, LogoMercadoPago } from "@/components/LogosDePago";
+import { ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos } from "@/lib/plata";
 import type { ProductoVendible } from "@/lib/stock";
 import type { FilaVenta } from "@/lib/ventas";
 
-const CUANDO = new Intl.DateTimeFormat("es-AR", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
+const DIA = new Intl.DateTimeFormat("es-AR", {
+  weekday: "short",
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "America/Argentina/Buenos_Aires",
+});
+const HORA = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "America/Argentina/Buenos_Aires",
 });
+const VIA = { transferencia: "Transferencia", qr: "QR", debito: "Débito", credito: "Crédito" } as const;
+
+/** Cómo se ve cada medio: el mismo logo y color que en el mostrador. */
+const ESTILO_MEDIO: Record<MedioPago, { icono: ReactNode; activo: string }> = {
+  efectivo: { icono: <IconoEfectivo className="h-6 w-auto" />, activo: "border-pago bg-pago/10 text-pago" },
+  mercadopago: {
+    icono: <LogoMercadoPago className="h-7 w-auto" />,
+    activo: "border-[#009EE3] bg-[#009EE3]/10 text-[#0A3D62]",
+  },
+  banco: { icono: null, activo: "border-tinta bg-papel-hondo text-tinta" },
+};
 
 /**
  * La venta abierta: qué se llevó, con foto, a cuánto y cómo pagó.
@@ -92,7 +108,13 @@ function Contenido({
   return (
     <div className="space-y-5">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-sm capitalize text-tinta-suave">{CUANDO.format(venta.cuando)}</p>
+        <div>
+          <p className="text-sm text-tinta-suave">
+            <span className="capitalize">{DIA.format(venta.cuando).replace(",", "").replace("-", "/")}</span> ·{" "}
+            <span className="cifra">{HORA.format(venta.cuando)}</span>
+          </p>
+          <EstadoCobro venta={venta} />
+        </div>
         <p className="cifra text-2xl font-semibold">
           {formatearCentavos(venta.totalCentavos)}
         </p>
@@ -161,14 +183,39 @@ function Contenido({
 
       <section>
         <h3 className="mb-2 text-xs uppercase tracking-wide text-tinta-suave">Cómo pagó</h3>
-        {editable && unSoloMedio ? (
-          <Segmentado
-            etiqueta="Medio de pago"
-            tamano="medio"
-            valor={medio ?? unSoloMedio}
-            alCambiar={setMedio}
-            opciones={MEDIOS.map((m) => ({ valor: m, texto: ETIQUETA_MEDIO[m] }))}
-          />
+        {venta.conPosnet ? (
+          // El posnet es Mercado Pago con recargo: cambiarlo a efectivo dejaría el recargo cobrado.
+          <div className="flex min-h-14 items-center gap-2.5 rounded-superficie border-2 border-[#5B4B8A] bg-[#5B4B8A]/10 px-4 font-semibold text-[#2F2650]">
+            <IconoPosnet className="h-6 w-auto" />
+            Posnet{venta.viaMp ? ` · ${VIA[venta.viaMp]}` : ""}
+          </div>
+        ) : editable && unSoloMedio ? (
+          <div role="radiogroup" aria-label="Medio de pago" className="grid grid-cols-2 gap-2">
+            {(unSoloMedio === "banco"
+              ? (["efectivo", "mercadopago", "banco"] as MedioPago[])
+              : (["efectivo", "mercadopago"] as MedioPago[])
+            ).map((m) => {
+              const activo = (medio ?? unSoloMedio) === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={activo}
+                  onClick={() => setMedio(m)}
+                  className={
+                    "flex min-h-14 items-center justify-center gap-2.5 rounded-superficie border-2 px-3 font-semibold transition " +
+                    (activo
+                      ? ESTILO_MEDIO[m].activo
+                      : "border-linea bg-tarjeta text-tinta-suave hover:border-tinta-suave/40")
+                  }
+                >
+                  {ESTILO_MEDIO[m].icono}
+                  {ETIQUETA_MEDIO[m]}
+                </button>
+              );
+            })}
+          </div>
         ) : (
           <ul className="space-y-1 text-sm">
             {medios.map((m) => (
@@ -178,6 +225,12 @@ function Contenido({
               </li>
             ))}
           </ul>
+        )}
+        {(venta.comisionMpCentavos ?? 0) > 0 && !venta.anulada && (
+          <p className="cifra mt-2 flex justify-between text-sm text-deuda">
+            <span>Se quedó Mercado Pago</span>
+            <span>−{formatearCentavos(venta.comisionMpCentavos ?? 0)}</span>
+          </p>
         )}
         {venta.cliente && (
           <p className="mt-2 text-sm text-tinta-suave">Cliente: {venta.cliente.nombre}</p>
@@ -203,7 +256,7 @@ function Contenido({
 
       {editable && (
         <div className="flex items-center justify-between gap-3">
-          <BotonAnularFila que="venta" id={venta.id} />
+          <BotonAnularFila que="venta" id={venta.id} grande onListo={onCerrar} />
           <Boton onClick={guardar} disabled={!cambio || guardando}>
             {guardando ? "Guardando…" : "Guardar cambios"}
           </Boton>
@@ -218,5 +271,19 @@ function Contenido({
       </>
       )}
     </div>
+  );
+}
+
+/** Si la plata ya se vio en Mercado Pago, en una línea. */
+function EstadoCobro({ venta }: { venta: FilaVenta }) {
+  if (venta.anulada || venta.pendiente) return null;
+  const mp = (venta.porMedio.mercadopago ?? 0) > 0;
+  if (!mp) return null;
+  return venta.cobroMpVinculado ? (
+    <p className="mt-0.5 text-xs font-medium text-pago">
+      ✓ Acreditada en Mercado Pago{venta.viaMp ? ` · ${VIA[venta.viaMp]}` : ""}
+    </p>
+  ) : (
+    <p className="mt-0.5 text-xs font-medium text-amber-800">Falta verla en Mercado Pago</p>
   );
 }

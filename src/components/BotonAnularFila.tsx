@@ -20,7 +20,19 @@ const ANULAR = {
  * Igual que en el fiado: anular no borra la fila, le pone fecha de baja y deja
  * de sumar. Pide confirmación porque cambia el número del día.
  */
-export default function BotonAnularFila({ que, id }: { que: Que; id: string }) {
+export default function BotonAnularFila({
+  que,
+  id,
+  grande = false,
+  onListo,
+}: {
+  que: Que;
+  id: string;
+  /** botón con borde rojo, para adentro de una hoja (el detalle de la venta) */
+  grande?: boolean;
+  /** después de anular: cerrar la hoja, por ejemplo */
+  onListo?: () => void;
+}) {
   const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,15 +43,19 @@ export default function BotonAnularFila({ que, id }: { que: Que; id: string }) {
       <button
         type="button"
         onClick={() => setConfirmando(true)}
-        className="text-xs text-tinta-suave underline underline-offset-4"
+        className={
+          grande
+            ? "min-h-control-m rounded-full border border-deuda/40 px-4 text-sm font-medium text-deuda transition-colors hover:bg-deuda/10"
+            : "text-xs text-tinta-suave underline underline-offset-4"
+        }
       >
-        Anular
+        {grande ? `Anular ${que}` : "Anular"}
       </button>
     );
   }
 
   return (
-    <span className="flex items-center gap-2 text-xs">
+    <span className={"flex items-center gap-2 " + (grande ? "text-sm" : "text-xs")}>
       {error ? <span className="text-deuda">{error}</span> : <span>¿Seguro?</span>}
       <button
         type="button"
@@ -53,6 +69,7 @@ export default function BotonAnularFila({ que, id }: { que: Que; id: string }) {
             }
             setConfirmando(false);
             router.refresh();
+            onListo?.();
           })
         }
         className="rounded-full bg-deuda px-2.5 py-1 font-medium text-white disabled:opacity-45"
