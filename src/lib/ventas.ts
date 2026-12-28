@@ -1,3 +1,4 @@
+import { esRecargoPosnet } from "@/lib/carrito";
 import "server-only";
 
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -63,6 +64,11 @@ export type FilaVenta = {
    * cobro vinculado, no se sabe.
    */
   viaMp: ViaMp | null;
+  /**
+   * Se cobró con el aparato: tiene el recargo del 5% o el cobro fue con tarjeta.
+   * La plata igual está en `porMedio.mercadopago`, que es donde cae.
+   */
+  conPosnet: boolean;
   /**
    * Lo que se quedó Mercado Pago de ese cobro —comisión y retenciones—: lo que
    * pagó el cliente menos lo que se acreditó (Agus, 22/12: «los costos de
@@ -305,6 +311,7 @@ async function filasDeVentas(
       nota: v.nota?.trim() || null,
       cobroMpVinculado: viaDe.has(v.id),
       viaMp: viaDe.get(v.id) ?? null,
+      conPosnet: suyos.some(esRecargoPosnet) || ["debito", "credito"].includes(viaDe.get(v.id) ?? ""),
       comisionMpCentavos: comisionDeVenta.get(v.id) ?? null,
       items: suyos.map((i) => ({
         productoId: i.productoId,

@@ -317,6 +317,12 @@ Se ve debajo del importe de MP en cada venta y sumada por vía en el pie.
 resta de la ganancia** de Finanzas: eso cambia cómo se calcula la plata y lo
 decide Agus.
 
+**En Ventas el posnet tiene su columna** (2026-12-28, pedido de Agus). La plata sigue
+siendo `porMedio.mercadopago` (cae en esa cuenta): `conPosnet` en `FilaVenta` dice en
+qué columna se muestra, por el ítem de recargo (`esRecargoPosnet`) o porque el cobro
+vinculado fue con tarjeta. El QR del aparato sin recargo no se distingue: queda en
+Mercado Pago. El logo de MP es el SVG oficial (`public/iconos/mercado-pago.svg`).
+
 **El asistente no mira la conciliación por reloj** (2026-12-20). El vigía
 (`vigia-cobros.ts`) lee la conciliación de la jornada cada ~5 min y, sólo si hay
 algo NUEVO sin resolver (cobro sin venta con más de 10 min, venta MP sin cobro con

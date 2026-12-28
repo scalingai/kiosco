@@ -7,9 +7,11 @@ import CierreDeCaja from "@/components/CierreDeCaja";
 import FotosVenta from "@/components/FotosVenta";
 import { normalizarNombre } from "@/lib/nombres";
 import type { ProductoVendible } from "@/lib/stock";
-import Pastilla, { Tilde } from "@/components/Pastilla";
+import { Tilde } from "@/components/Pastilla";
+import { IconoEfectivo, IconoPosnet, LogoMercadoPago } from "@/components/LogosDePago";
+import { esRecargoPosnet } from "@/lib/carrito";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
-import { MEDIOS, ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
+import { ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos } from "@/lib/plata";
 import type { FilaVenta, ViaMp } from "@/lib/ventas";
 
@@ -17,8 +19,8 @@ const VIAS: ViaMp[] = ["transferencia", "qr", "debito", "credito"];
 const ETIQUETA_VIA: Record<ViaMp, string> = {
   transferencia: "Transferencia",
   qr: "QR",
-  debito: "Débito posnet",
-  credito: "Crédito posnet",
+  debito: "Débito",
+  credito: "Crédito",
 };
 
 const HORA = new Intl.DateTimeFormat("es-AR", {
@@ -44,10 +46,74 @@ function Apagable({ fila, children }: { fila: FilaVenta; children: React.ReactNo
   );
 }
 
+/** Lo que se llevó, sin el recargo del posnet: eso ya lo dice su columna. */
+const mercaderia = (f: FilaVenta) => f.items.filter((i) => !esRecargoPosnet(i));
+
+/**
+ * Las tres columnas de cobro. El posnet cae en la cuenta de Mercado Pago pero
+ * tiene la suya (Agus, 28/12): es la que cobra recargo y la que más comisión
+ * deja. Banco no se usa nunca (Agus, 14/12).
+ */
+type Via = "efectivo" | "mercadopago" | "posnet";
+const COBROS: { via: Via; titulo: string; icono: React.ReactNode }[] = [
+  { via: "efectivo", titulo: "Efectivo", icono: <IconoEfectivo className="h-3.5 w-auto" /> },
+  { via: "mercadopago", titulo: "Mercado Pago", icono: <LogoMercadoPago className="h-4 w-auto" /> },
+  { via: "posnet", titulo: "Posnet", icono: <IconoPosnet className="h-4 w-auto" /> },
+];
+
+/** Cuánto de la venta entró por esa columna. */
+function importePor(f: FilaVenta, via: Via): number {
+  if (via === "efectivo") return f.porMedio.efectivo ?? 0;
+  return f.conPosnet === (via === "posnet") ? (f.porMedio.mercadopago ?? 0) : 0;
+}
+
+/** En qué está el cobro: el color y el dibujo se leen de lejos, el texto de cerca. */
+function EstadoDeCobro({ fila: f }: { fila: FilaVenta }) {
+  const enMp = (f.porMedio.mercadopago ?? 0) > 0;
+  const [tono, titulo, detalle] = f.anulada
+    ? (["apagado", "Anulada", null] as const)
+    : f.pendiente
+      ? (["espera", "Esperando", f.esperaTransferencia ? "la transferencia" : "que escanee el QR"] as const)
+      : enMp && !f.cobroMpVinculado
+        ? (["espera", "Cobrada", "falta verla en MP"] as const)
+        : (["pago", "Cobrada", enMp ? "acreditada en MP" : null] as const);
+  const color = {
+    pago: "bg-pago-tenue text-pago",
+    espera: "bg-amber-100 text-amber-800",
+    apagado: "bg-papel-hondo text-tinta-suave",
+  }[tono];
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <span className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full " + color}>
+        {tono === "pago" ? (
+          <Tilde />
+        ) : tono === "espera" ? (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3.5 2" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" className="h-3 w-3" aria-hidden>
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        )}
+      </span>
+      <span className="leading-tight">
+        <span className={"block font-medium" + (f.anulada ? " text-tinta-suave" : "")}>{titulo}</span>
+        {detalle && (
+          <span className={"block text-[0.68rem] " + (tono === "espera" ? "text-amber-800" : "text-tinta-suave")}>
+            {detalle}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 /** Todos los productos de la venta: «2 × Coca 600, Pancho clásico, Sprite». */
 function detalleCompleto(f: FilaVenta): string {
   if (f.items.length === 0) return f.detalle ?? "";
-  return f.items
+  return mercaderia(f)
     .map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.descripcion}` : i.descripcion))
     .join(", ");
 }
@@ -120,7 +186,7 @@ export default function TablaVentas({
       ancho: "min-w-72 w-full",
       celda: (f) => (
         <span className={"flex items-center gap-2.5" + (f.anulada ? " opacity-50" : "")}>
-          <FotosVenta items={f.items} />
+          <FotosVenta items={mercaderia(f)} />
           <span className="min-w-0">
             {/* Todos los productos, no «+ 2 más» (Agus, 14/12): si no entran
                 en el ancho, la fila crece para abajo. */}
@@ -170,27 +236,25 @@ export default function TablaVentas({
         return suma > 0 ? `−${formatearCentavos(suma)}` : <Nada />;
       },
     },
-    // Banco no se usa nunca (Agus, 14/12): transferencia, QR y débito del
-    // posnet caen todos en Mercado Pago. La aclaración va adentro de esa
-    // columna, debajo del importe.
-    ...MEDIOS.filter((m) => m !== "banco").map(
-      (medio: MedioPago): Columna<FilaVenta> => ({
-        clave: `medio-${medio}`,
-        titulo: ETIQUETA_MEDIO[medio],
+    ...COBROS.map(
+      ({ via, titulo, icono }): Columna<FilaVenta> => ({
+        clave: `cobro-${via}`,
+        titulo,
+        icono,
         numerica: true,
         celda: (f) => {
-          const importe = f.porMedio[medio];
+          const importe = importePor(f, via);
           if (!importe) return <Nada />;
           return (
             <>
               <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
-              {medio === "mercadopago" && f.viaMp && (
+              {via !== "efectivo" && f.viaMp && (
                 <span className="block text-[0.68rem] font-normal text-tinta-suave">
                   {ETIQUETA_VIA[f.viaMp]}
                 </span>
               )}
               {/* Lo que se quedó Mercado Pago de esta venta (Agus, 22/12). */}
-              {medio === "mercadopago" && (f.comisionMpCentavos ?? 0) > 0 && !f.anulada && (
+              {via !== "efectivo" && (f.comisionMpCentavos ?? 0) > 0 && !f.anulada && (
                 <span className="block text-[0.68rem] font-normal text-deuda">
                   Comisión −{formatearCentavos(f.comisionMpCentavos ?? 0)}
                 </span>
@@ -199,31 +263,28 @@ export default function TablaVentas({
           );
         },
         total: (todas) => {
-          const suma = sumar(todas, (f) => f.porMedio[medio] ?? 0);
+          const suma = sumar(todas, (f) => importePor(f, via));
           if (suma <= 0) return <Nada />;
-          if (medio !== "mercadopago") return formatearCentavos(suma);
-          // Debajo del total de MP, cuánto fue por cada vía.
-          const partes = VIAS.map((via) => ({
-            via,
-            suma: sumar(
-              todas.filter((f) => f.viaMp === via),
-              (f) => f.porMedio.mercadopago ?? 0,
-            ),
-            comision: sumar(
-              todas.filter((f) => f.viaMp === via),
-              (f) => f.comisionMpCentavos ?? 0,
-            ),
-          })).filter((p) => p.suma > 0);
+          if (via === "efectivo") return formatearCentavos(suma);
+          // Debajo del total, cuánto fue por cada camino.
+          const partes = VIAS.map((camino) => {
+            const suyas = todas.filter((f) => f.viaMp === camino && importePor(f, via) > 0);
+            return {
+              camino,
+              suma: sumar(suyas, (f) => importePor(f, via)),
+              comision: sumar(suyas, (f) => f.comisionMpCentavos ?? 0),
+            };
+          }).filter((p) => p.suma > 0);
           const sinVer = sumar(
             todas.filter((f) => !f.viaMp),
-            (f) => f.porMedio.mercadopago ?? 0,
+            (f) => importePor(f, via),
           );
           return (
             <>
               {formatearCentavos(suma)}
               {partes.map((p) => (
-                <span key={p.via} className="block text-[0.68rem] font-normal text-tinta-suave">
-                  {ETIQUETA_VIA[p.via]} {formatearCentavos(p.suma)}
+                <span key={p.camino} className="block text-[0.68rem] font-normal text-tinta-suave">
+                  {ETIQUETA_VIA[p.camino]} {formatearCentavos(p.suma)}
                   {p.comision > 0 && (
                     <span className="block text-deuda">
                       comisión −{formatearCentavos(p.comision)}
@@ -244,28 +305,8 @@ export default function TablaVentas({
     {
       clave: "estado",
       titulo: "Estado",
-      ancho: "w-36",
-      celda: (f) =>
-        f.anulada ? (
-          <Pastilla tono="apagado">Anulada</Pastilla>
-        ) : f.pendiente ? (
-          <Pastilla tono="espera">
-            {f.esperaTransferencia ? "Esperando transferencia" : "Esperando QR"}
-          </Pastilla>
-        ) : (f.porMedio.mercadopago ?? 0) > 0 ? (
-          // Con Mercado Pago, «cobrada» es que el cobro se vio entrar.
-          f.cobroMpVinculado ? (
-            <Pastilla tono="pago" icono={<Tilde />}>
-              Cobrada · MP ✓
-            </Pastilla>
-          ) : (
-            <Pastilla tono="espera">Cobrada · sin ver en MP</Pastilla>
-          )
-        ) : (
-          <Pastilla tono="pago" icono={<Tilde />}>
-            Cobrada
-          </Pastilla>
-        ),
+      ancho: "w-40",
+      celda: (f) => <EstadoDeCobro fila={f} />,
     },
     {
       clave: "accion",
@@ -319,7 +360,7 @@ export default function TablaVentas({
               onClick={() => setAbierta(f)}
               className={"flex w-full items-center gap-3 py-2.5 text-left" + (f.anulada ? " opacity-50" : "")}
             >
-              <FotosVenta items={f.items} />
+              <FotosVenta items={mercaderia(f)} />
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-sm leading-snug">
                   <Apagable fila={f}>{detalleCompleto(f) || "Venta suelta"}</Apagable>
@@ -332,7 +373,9 @@ export default function TablaVentas({
                       ? "Esperando cobro"
                       : (Object.keys(f.porMedio) as MedioPago[])
                           .map((m) =>
-                            m === "mercadopago" && f.viaMp ? `MP · ${ETIQUETA_VIA[f.viaMp]}` : ETIQUETA_MEDIO[m],
+                            m === "mercadopago"
+                              ? (f.conPosnet ? "Posnet" : "Mercado Pago") + (f.viaMp ? ` · ${ETIQUETA_VIA[f.viaMp]}` : "")
+                              : ETIQUETA_MEDIO[m],
                           )
                           .join(" + ")}
                   {!f.anulada && (f.comisionMpCentavos ?? 0) > 0 && (
@@ -347,6 +390,8 @@ export default function TablaVentas({
                   <span className="block truncate text-xs text-acento">✎ {f.nota}</span>
                 )}
               </span>
+              {!f.anulada && importePor(f, "mercadopago") > 0 && <LogoMercadoPago className="h-4 w-auto shrink-0" />}
+              {!f.anulada && importePor(f, "posnet") > 0 && <IconoPosnet className="h-4 w-auto shrink-0" />}
               <span className="cifra text-sm font-medium">
                 <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
               </span>

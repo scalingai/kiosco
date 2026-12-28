@@ -4,6 +4,8 @@ export type Columna<T> = {
   /** identifica la columna; no se muestra */
   clave: string;
   titulo: string;
+  /** un dibujito al lado del título */
+  icono?: ReactNode;
   /** aclaración chica debajo del título, para no tener que explicarlo aparte */
   ayuda?: string;
   /** Los números van a la derecha: así se comparan de un vistazo en columna. */
@@ -142,7 +144,14 @@ export default function Tabla<T>({
                     </span>
                   </button>
                 ) : (
-                  columna.titulo
+                  columna.icono ? (
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-bottom">
+                      {columna.icono}
+                      {columna.titulo}
+                    </span>
+                  ) : (
+                    columna.titulo
+                  )
                 )}
                 {columna.ayuda && (
                   <span className="mt-0.5 block text-[0.65rem] leading-tight opacity-70">

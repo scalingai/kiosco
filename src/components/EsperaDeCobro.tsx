@@ -1,5 +1,6 @@
 "use client";
 
+import { LogoMercadoPago } from "@/components/LogosDePago";
 import { useEffect, useState } from "react";
 import Boton from "@/components/ui/Boton";
 import { formatearCentavos } from "@/lib/plata";
@@ -197,6 +198,7 @@ export default function EsperaDeCobro({
   return (
     <div role="status" className="overflow-hidden rounded-superficie border border-linea bg-tarjeta shadow-sm">
       <div className="px-5 pb-4 pt-5 text-center">
+        <LogoMercadoPago className="mx-auto mb-3 h-9 w-auto" />
         <p className="flex items-center justify-center gap-2 text-sm text-tinta-suave">
           {espera.cansada ? (
             <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-amber-500" />
