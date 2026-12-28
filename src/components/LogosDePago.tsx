@@ -1,32 +1,17 @@
 /**
  * Los dibujitos de los medios de pago del mostrador (Agus, 11/12: «agregá el
- * logo de MP y todo más lindo»). SVG en línea: sin imágenes que cargar ni
- * pedidos a otro sitio, y se ven nítidos en cualquier pantalla.
+ * logo de MP y todo más lindo»). Son SVG propios: sin pedidos a otro sitio, y se
+ * ven nítidos en cualquier pantalla.
  */
 
-/** La insignia de Mercado Pago: el óvalo celeste con el apretón de manos. */
+/**
+ * El logo oficial de Mercado Pago, el SVG de su propio sitio (Agus, 28/12: «usar
+ * el logo real»). Va como archivo y no en línea porque se repite en cada fila de
+ * Ventas; en `/iconos` lo guarda el service worker.
+ */
 export function LogoMercadoPago({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 48 32" className={className} aria-hidden>
-      <ellipse cx="24" cy="16" rx="23" ry="15" fill="#009EE3" />
-      <ellipse cx="24" cy="16" rx="20.5" ry="12.6" fill="none" stroke="#fff" strokeWidth="1.6" />
-      <path
-        d="M9.5 16.2c2.6-1.6 5-2.4 7.6-2.4 1.6 0 2.7.5 4 1.2l2.4 1.4c.8.5 1.8.4 2.4-.3l2.2-2.3c.9-.9 2.1-1.3 3.4-1.1 2.2.3 4.4 1.3 6.9 3.4"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M18.5 19.5l2 1.8m.7-3.8 2.6 2.3m.6-3.9 2.4 2.1"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/iconos/mercado-pago.svg" alt="" width={64} height={46} className={"max-w-none " + (className ?? "")} />;
 }
 
 /** Un billete: para efectivo. */

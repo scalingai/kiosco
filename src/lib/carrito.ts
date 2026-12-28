@@ -547,6 +547,14 @@ export function descontar(items: RenglonCarrito[], descuento: number): RenglonCa
 /** Lo que se suma cobrando con el posnet, débito o crédito: 5% (Agus, 22/12). */
 export const RECARGO_POSNET_MILESIMAS = 1050;
 
+/** Cómo queda anotado en la venta. Es lo que después dice que se cobró con posnet. */
+const RECARGO_POSNET_TEXTO = "Recargo posnet";
+
+/** ¿Este renglón es el recargo del posnet? (no es mercadería) */
+export function esRecargoPosnet(item: { productoId: string | null; descripcion: string }): boolean {
+  return item.productoId === null && item.descripcion.startsWith(RECARGO_POSNET_TEXTO);
+}
+
 /** El recargo del posnet sobre un total, redondeado a peso entero. */
 export function recargoPosnet(totalCentavos: number): number {
   const extra = (totalCentavos * (RECARGO_POSNET_MILESIMAS - SIN_RECARGO)) / SIN_RECARGO;
@@ -564,7 +572,7 @@ export function conRecargoPosnet(items: RenglonCarrito[], recargo: number): Reng
     ...items,
     {
       productoId: null,
-      descripcion: "Recargo posnet 5%",
+      descripcion: `${RECARGO_POSNET_TEXTO} 5%`,
       cantidad: 1,
       precioUnitarioCentavos: recargo,
       costoUnitarioCentavos: 0,
