@@ -53,8 +53,8 @@ export default function Tira({
      * lo mandaba abajo de cinco recuadros, o sea a la cifra más importante a un
      * scroll de distancia.
      */
-    <div className="flex flex-col items-stretch gap-2 sm:flex-row">
-      <div className="order-2 grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-linea bg-tarjeta p-2 sm:order-1 sm:flex sm:flex-wrap sm:gap-2">
+    <div className="flex flex-col items-stretch gap-2 sm:flex-row in-[.al-borde]:gap-0 in-[.al-borde]:border-b in-[.al-borde]:border-linea">
+      <div className="order-2 grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-linea bg-tarjeta p-2 sm:order-1 sm:flex sm:flex-wrap sm:gap-2 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:px-2 in-[.al-borde]:py-1.5 sm:in-[.al-borde]:px-4">
         {datos.map((d) => {
           const cuerpo = (
             <>
@@ -96,7 +96,7 @@ export default function Tira({
       </div>
 
       {destacado && (
-        <div className="order-1 flex flex-col justify-center rounded-xl border border-linea bg-tarjeta px-4 py-2.5 sm:order-2 sm:min-w-56">
+        <div className="order-1 flex flex-col justify-center rounded-xl border border-linea bg-tarjeta px-4 py-2.5 sm:order-2 sm:min-w-56 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:border-linea max-sm:in-[.al-borde]:border-b sm:in-[.al-borde]:border-l sm:in-[.al-borde]:px-6">
           <p className="text-[0.65rem] uppercase tracking-wider text-tinta-suave">
             {destacado.etiqueta}
           </p>

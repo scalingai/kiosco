@@ -111,7 +111,7 @@ export default function TablaFiado({ filas }: { filas: FilaDeudor[] }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 border-b border-linea py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-linea px-4 py-2 sm:px-6">
         <input
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}

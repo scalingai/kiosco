@@ -1,3 +1,4 @@
+import PantallaPlanilla from "@/components/PantallaPlanilla";
 import type { Metadata } from "next";
 import BarraPeriodo from "@/components/BarraPeriodo";
 import EstadoDePedido from "@/components/EstadoDePedido";
@@ -207,8 +208,9 @@ export default async function Pedidos({
   ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+    <PantallaPlanilla
+      cabecera={
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea px-4 py-2 sm:px-6">
         <h1 className="sr-only">Pedidos</h1>
         <p className="text-sm text-tinta-suave">
           Los de la tienda. Un pedido no es una venta: se cobra cuando lo
@@ -216,13 +218,10 @@ export default async function Pedidos({
         </p>
         <BarraPeriodo rango={rango} base="/pedidos" />
       </div>
-
-      {/*
-        Un pedido nuevo es lo único de toda la app que es urgente: hay una
-        persona esperando. Por eso tiene su propia franja y no queda como un
-        número más de la tira.
-      */}
-      {masViejo && (
+      }
+      // Un pedido nuevo es lo único urgente de toda la app: hay una persona
+      // esperando. Por eso tiene su propia franja y no es un número más.
+      avisos={masViejo && (
         <p
           role="status"
           className="flex items-center gap-2 rounded-xl bg-deuda-tenue px-4 py-2 text-sm font-medium text-deuda"
@@ -236,7 +235,7 @@ export default async function Pedidos({
           </span>
         </p>
       )}
-
+      tira={
       <Tira
         datos={[
           {
@@ -277,20 +276,15 @@ export default async function Pedidos({
           tono: "pago",
         }}
       />
-
-      <section className="overflow-hidden rounded-xl border border-linea bg-tarjeta px-4 py-1">
+      }
+      pie={filas.length > 0 ? "Lo que sigue abierto se muestra siempre, aunque sea de otro día." : undefined}
+    >
         <Tabla
           columnas={columnas}
           filas={filas}
           claveDe={(p) => p.id}
           vacio="No entró ningún pedido en este período."
         />
-        {filas.length > 0 && (
-          <p className="border-t border-linea py-2 text-xs text-tinta-suave">
-            Lo que sigue abierto se muestra siempre, aunque sea de otro día.
-          </p>
-        )}
-      </section>
-    </div>
+    </PantallaPlanilla>
   );
 }

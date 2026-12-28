@@ -9,6 +9,7 @@ import type { FilaMovimiento } from "@/lib/ventas";
 const HORA = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
 });
 
 const cuenta = (m: FilaMovimiento) => !m.anulado;

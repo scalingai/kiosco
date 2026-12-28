@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
 import TablaMovimientos from "@/components/TablaMovimientos";
-import TarjetaPlanilla from "@/components/TarjetaPlanilla";
+import PantallaPlanilla from "@/components/PantallaPlanilla";
 import Tira from "@/components/Tira";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
@@ -38,9 +38,9 @@ export default async function Historial({
   const neto = resumen.fiadoCentavos - resumen.pagadoCentavos;
 
   return (
-    <div className="space-y-3">
-      <CabeceraVentas rango={rango} activa="/historial" deben={deben} />
-
+    <PantallaPlanilla
+      cabecera={<CabeceraVentas rango={rango} activa="/historial" deben={deben} />}
+      tira={
       <Tira
         datos={[
           { etiqueta: "Movimientos", valor: resumen.movimientos },
@@ -62,16 +62,14 @@ export default async function Historial({
           pie: rango.titulo,
         }}
       />
-
-      <TarjetaPlanilla
-        pie={
+      }
+      pie={
           resumen.movimientos > TOPE_FILAS
             ? `Se muestran los últimos ${TOPE_FILAS} movimientos; los números de arriba cuentan el período entero.`
             : undefined
         }
       >
         <TablaMovimientos filas={filas} />
-      </TarjetaPlanilla>
-    </div>
+    </PantallaPlanilla>
   );
 }

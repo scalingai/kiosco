@@ -36,7 +36,7 @@ export default function Solapas({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea in-[.al-borde]:px-4 in-[.al-borde]:pt-2.5 sm:in-[.al-borde]:px-6">
       <h1 className="sr-only">{titulo}</h1>
       <nav className="-mb-px flex max-w-full gap-1 self-end overflow-x-auto">
         {solapas.map(({ href, etiqueta, cuenta }) => {

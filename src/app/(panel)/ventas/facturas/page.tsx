@@ -1,6 +1,6 @@
+import PantallaPlanilla from "@/components/PantallaPlanilla";
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
-import Planilla from "@/components/Planilla";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
 import Tira from "@/components/Tira";
 import Aviso from "@/components/ui/Aviso";
@@ -24,6 +24,7 @@ const HORA = new Intl.DateTimeFormat("es-AR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
+  hourCycle: "h23",
 });
 
 type Fila = Awaited<ReturnType<typeof facturasEntre>>[number];
@@ -35,7 +36,7 @@ const ESTADO: Record<string, { texto: string; clase: string }> = {
 };
 
 const columnas: Columna<Fila>[] = [
-  { clave: "cuando", titulo: "Cuándo", ancho: "w-28", celda: (f) => <span className="cifra">{HORA.format(f.hora)}</span> },
+  { clave: "cuando", titulo: "Cuándo", ancho: "w-28", celda: (f) => <span className="cifra whitespace-nowrap">{HORA.format(f.hora)}</span> },
   {
     clave: "numero",
     titulo: "Comprobante",
@@ -119,9 +120,10 @@ export default async function Facturas({ searchParams }: PageProps<"/ventas/fact
   const prendida = arca.configurada && arca.facturarDesde;
 
   return (
-    <div className="space-y-3">
-      <CabeceraVentas rango={rango} activa="/ventas/facturas" deben={deben} />
-
+    <PantallaPlanilla
+      cabecera={<CabeceraVentas rango={rango} activa="/ventas/facturas" deben={deben} />}
+      avisos={
+        <>
       {!arca.configurada ? (
         <Aviso>La factura electrónica todavía no está configurada. Pedíselo al asistente.</Aviso>
       ) : !prendida ? (
@@ -151,7 +153,9 @@ export default async function Facturas({ searchParams }: PageProps<"/ventas/fact
           recategorización.
         </Aviso>
       ) : null}
-
+        </>
+      }
+      tira={
       <Tira
         datos={[
           { etiqueta: "Facturas", valor: emitidas.length },
@@ -170,11 +174,11 @@ export default async function Facturas({ searchParams }: PageProps<"/ventas/fact
         ]}
         destacado={{ etiqueta: "Facturado", valor: formatearCentavos(total), pie: rango.titulo }}
       />
-
-      <Planilla
-        titulo={`Facturas C (${filas.length})`}
-        derecha={
-          emitidas.length > 0 ? (
+      }
+    >
+      {emitidas.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-linea px-4 py-1.5 text-xs text-tinta-suave sm:px-6">
+          Facturas C ({filas.length})
             <span className="flex gap-1">
               <a
                 className={clasesDeBoton({ variante: "secundario", tamano: "chico" })}
@@ -189,11 +193,9 @@ export default async function Facturas({ searchParams }: PageProps<"/ventas/fact
                 Todas en ticket
               </a>
             </span>
-          ) : undefined
-        }
-      >
+        </div>
+      )}
         <Tabla columnas={columnas} filas={filas} claveDe={(f) => f.id} vacio="No hay facturas en este período." />
-      </Planilla>
-    </div>
+    </PantallaPlanilla>
   );
 }

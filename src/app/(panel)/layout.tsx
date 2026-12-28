@@ -123,7 +123,7 @@ export default async function PanelLayout({
           respiro es lo único que hace leer el contenido como una tarjeta
           apoyada sobre la marca y no como una página pintada de verde.
         */}
-        <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
+        <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl has-[.al-borde]:overflow-hidden has-[.al-borde]:bg-tarjeta escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
           {/*
             Antes esto estaba capado en 5xl (1024px) y las planillas no
             entraban: con el menú al costado sobraba pantalla y la tabla igual

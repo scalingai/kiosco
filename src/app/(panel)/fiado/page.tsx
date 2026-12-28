@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import CabeceraVentas from "@/components/CabeceraVentas";
 import TablaFiado from "@/components/TablaFiado";
-import TarjetaPlanilla from "@/components/TarjetaPlanilla";
+import PantallaPlanilla from "@/components/PantallaPlanilla";
 import Tira from "@/components/Tira";
 import { listarClientes } from "@/lib/consultas";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
@@ -38,9 +38,9 @@ export default async function Fiado({ searchParams }: PageProps<"/fiado">) {
   const mayor = deudores[0];
 
   return (
-    <div className="space-y-3">
-      <CabeceraVentas rango={rango} activa="/fiado" deben={deudores.length} />
-
+    <PantallaPlanilla
+      cabecera={<CabeceraVentas rango={rango} activa="/fiado" deben={deudores.length} />}
+      tira={
       <Tira
         datos={[
           { etiqueta: "Deben", valor: deudores.length },
@@ -75,10 +75,9 @@ export default async function Fiado({ searchParams }: PageProps<"/fiado">) {
           pie: "lo que deben hoy, de todos los períodos",
         }}
       />
-
-      <TarjetaPlanilla>
+      }
+    >
         <TablaFiado filas={filas} />
-      </TarjetaPlanilla>
-    </div>
+    </PantallaPlanilla>
   );
 }
