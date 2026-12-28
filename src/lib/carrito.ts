@@ -548,7 +548,7 @@ export function descontar(items: RenglonCarrito[], descuento: number): RenglonCa
 export const RECARGO_POSNET_MILESIMAS = 1050;
 
 /** Cómo queda anotado en la venta. Es lo que después dice que se cobró con posnet. */
-const RECARGO_POSNET_TEXTO = "Recargo posnet";
+export const RECARGO_POSNET_TEXTO = "Recargo posnet";
 
 /** ¿Este renglón es el recargo del posnet? (no es mercadería) */
 export function esRecargoPosnet(item: { productoId: string | null; descripcion: string }): boolean {

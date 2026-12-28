@@ -2,7 +2,8 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { corregirVenta } from "@/app/acciones";
+import { corregirVenta, modificarVenta } from "@/app/acciones";
+import { esRecargoPosnet, recargoPosnet, RECARGO_POSNET_TEXTO } from "@/lib/carrito";
 import BotonAnularFila from "@/components/BotonAnularFila";
 import { Miniatura } from "@/components/FotosVenta";
 import Hoja from "@/components/Hoja";
@@ -30,7 +31,10 @@ const HORA = new Intl.DateTimeFormat("es-AR", {
 const VIA = { transferencia: "Transferencia", qr: "QR", debito: "Débito", credito: "Crédito" } as const;
 
 /** Cómo se ve cada medio: el mismo logo y color que en el mostrador. */
-const ESTILO_MEDIO: Record<MedioPago, { icono: ReactNode; activo: string }> = {
+type Opcion = MedioPago | "posnet";
+
+const ESTILO_MEDIO: Record<Opcion, { icono: ReactNode; activo: string }> = {
+  posnet: { icono: <IconoPosnet className="h-6 w-auto" />, activo: "border-[#5B4B8A] bg-[#5B4B8A]/10 text-[#2F2650]" },
   efectivo: { icono: <IconoEfectivo className="h-6 w-auto" />, activo: "border-pago bg-pago/10 text-pago" },
   mercadopago: {
     icono: <LogoMercadoPago className="h-7 w-auto" />,
@@ -81,7 +85,9 @@ function Contenido({
   const editable = !venta.anulada && !venta.pendiente;
 
   const [nota, setNota] = useState(venta.nota ?? "");
-  const [medio, setMedio] = useState<MedioPago | null>(unSoloMedio);
+  // El posnet no es un medio en la base: es Mercado Pago con el ítem de recargo.
+  const inicial: Opcion | null = venta.conPosnet ? "posnet" : unSoloMedio;
+  const [medio, setMedio] = useState<Opcion | null>(inicial);
   const [error, setError] = useState<string | null>(null);
   const [guardando, empezar] = useTransition();
   const [modificando, setModificando] = useState(false);
@@ -90,16 +96,63 @@ function Contenido({
   const modificable = editable && unSoloMedio !== null;
 
   const cambio =
-    (nota.trim() || null) !== venta.nota || (medio !== null && medio !== unSoloMedio);
+    (nota.trim() || null) !== venta.nota || (medio !== null && medio !== inicial);
 
   function guardar() {
     setError(null);
     empezar(async () => {
-      const r = await corregirVenta(venta.id, {
-        nota: nota.trim() || null,
-        medio: medio ?? undefined,
-      });
-      if (!r.ok) return setError(r.error);
+      const notaNueva = nota.trim() || null;
+      const tocaPosnet = medio !== inicial && (medio === "posnet" || inicial === "posnet");
+      if (!tocaPosnet) {
+        const r = await corregirVenta(venta.id, {
+          nota: notaNueva,
+          medio: medio && medio !== "posnet" ? medio : undefined,
+        });
+        if (!r.ok) return setError(r.error);
+      } else {
+        // Entrar o salir del posnet cambia lo que se cobró: se rehace la venta
+        // con (o sin) el recargo y, en el cigarrillo, con el precio de ese medio.
+        const enEfectivo = medio === "efectivo";
+        const base = venta.items
+          .filter((i) => !esRecargoPosnet({ productoId: i.productoId, descripcion: i.descripcion }))
+          .map((i) => {
+            const p = productos.find((x) => x.id === i.productoId);
+            let precio = i.precioCentavos ?? 0;
+            if (p?.precioOtroMedioCentavos && p.precioVentaCentavos) {
+              if (enEfectivo && precio === p.precioOtroMedioCentavos) precio = p.precioVentaCentavos;
+              if (!enEfectivo && precio === p.precioVentaCentavos) precio = p.precioOtroMedioCentavos;
+            }
+            return {
+              productoId: i.productoId,
+              descripcion: i.descripcion,
+              cantidad: i.cantidad,
+              precioUnitarioCentavos: precio,
+              costoUnitarioCentavos: i.costoCentavos,
+            };
+          });
+        const subtotal = base.reduce((t, i) => t + i.cantidad * i.precioUnitarioCentavos, 0);
+        const recargo = medio === "posnet" ? recargoPosnet(subtotal) : 0;
+        const items =
+          recargo > 0
+            ? [
+                ...base,
+                {
+                  productoId: null,
+                  descripcion: `${RECARGO_POSNET_TEXTO} 5%`,
+                  cantidad: 1,
+                  precioUnitarioCentavos: recargo,
+                  costoUnitarioCentavos: 0,
+                },
+              ]
+            : base;
+        const r = await modificarVenta(venta.id, { items, nota: notaNueva });
+        if (!r.ok) return setError(r.error);
+        const medioFinal: MedioPago = medio === "posnet" ? "mercadopago" : (medio ?? "mercadopago");
+        if (medioFinal !== unSoloMedio) {
+          const c = await corregirVenta(r.datos.id, { nota: notaNueva, medio: medioFinal });
+          if (!c.ok) return setError(c.error);
+        }
+      }
       router.refresh();
       onCerrar();
     });
@@ -183,19 +236,17 @@ function Contenido({
 
       <section>
         <h3 className="mb-2 text-xs uppercase tracking-wide text-tinta-suave">Cómo pagó</h3>
-        {venta.conPosnet ? (
-          // El posnet es Mercado Pago con recargo: cambiarlo a efectivo dejaría el recargo cobrado.
-          <div className="flex min-h-14 items-center gap-2.5 rounded-superficie border-2 border-[#5B4B8A] bg-[#5B4B8A]/10 px-4 font-semibold text-[#2F2650]">
-            <IconoPosnet className="h-6 w-auto" />
-            Posnet{venta.viaMp ? ` · ${VIA[venta.viaMp]}` : ""}
-          </div>
-        ) : editable && unSoloMedio ? (
-          <div role="radiogroup" aria-label="Medio de pago" className="grid grid-cols-2 gap-2">
-            {(unSoloMedio === "banco"
-              ? (["efectivo", "mercadopago", "banco"] as MedioPago[])
-              : (["efectivo", "mercadopago"] as MedioPago[])
+        {editable && unSoloMedio ? (
+          <div role="radiogroup" aria-label="Medio de pago" className="grid grid-cols-3 gap-2">
+            {(
+              [
+                "efectivo",
+                "mercadopago",
+                ...(venta.items.length > 0 ? ["posnet"] : []),
+                ...(unSoloMedio === "banco" ? ["banco"] : []),
+              ] as Opcion[]
             ).map((m) => {
-              const activo = (medio ?? unSoloMedio) === m;
+              const activo = medio === m;
               return (
                 <button
                   key={m}
@@ -204,14 +255,16 @@ function Contenido({
                   aria-checked={activo}
                   onClick={() => setMedio(m)}
                   className={
-                    "flex min-h-14 items-center justify-center gap-2.5 rounded-superficie border-2 px-3 font-semibold transition " +
+                    "flex min-h-14 items-center justify-center gap-2 rounded-superficie border-2 px-2 text-sm font-semibold leading-tight transition max-sm:flex-col max-sm:py-2 " +
                     (activo
                       ? ESTILO_MEDIO[m].activo
                       : "border-linea bg-tarjeta text-tinta-suave hover:border-tinta-suave/40")
                   }
                 >
                   {ESTILO_MEDIO[m].icono}
-                  {ETIQUETA_MEDIO[m]}
+                  {m === "posnet"
+                    ? `Posnet${venta.conPosnet && venta.viaMp && venta.viaMp !== "transferencia" && venta.viaMp !== "qr" ? ` · ${VIA[venta.viaMp]}` : " +5%"}`
+                    : ETIQUETA_MEDIO[m]}
                 </button>
               );
             })}
