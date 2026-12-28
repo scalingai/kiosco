@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import BotonAnularFila from "@/components/BotonAnularFila";
 import DetalleVenta from "@/components/DetalleVenta";
 import CierreDeCaja from "@/components/CierreDeCaja";
 import FotosVenta from "@/components/FotosVenta";
@@ -308,24 +307,6 @@ export default function TablaVentas({
       titulo: "Estado",
       ancho: "w-40",
       celda: (f) => <EstadoDeCobro fila={f} />,
-    },
-    {
-      clave: "accion",
-      titulo: "",
-      ancho: "w-20",
-      // El click de la fila abre el detalle; anular no tiene que abrir nada.
-      celda: (f) =>
-        f.anulada ? (
-          <Nada />
-        ) : (
-          // Con mouse, «Anular» aparece al pararse en la fila; en táctil está siempre.
-          <span
-            onClick={(e) => e.stopPropagation()}
-            className="transition-opacity focus-within:opacity-100 has-[.bg-deuda]:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/fila:opacity-100"
-          >
-            <BotonAnularFila que="venta" id={f.id} />
-          </span>
-        ),
     },
   ];
   const columnas = hayDescuentos ? definidas : definidas.filter((c) => c.clave !== "descuento");
