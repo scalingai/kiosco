@@ -54,16 +54,16 @@ export default function Tira({
      * scroll de distancia.
      */
     <div className="flex flex-col items-stretch gap-2 sm:flex-row in-[.al-borde]:gap-0 in-[.al-borde]:border-b in-[.al-borde]:border-linea">
-      <div className="order-2 grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-linea bg-tarjeta p-2 sm:order-1 sm:flex sm:flex-wrap sm:gap-2 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:px-2 in-[.al-borde]:py-1.5 sm:in-[.al-borde]:px-4">
+      <div className="order-2 grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-linea bg-tarjeta p-2 sm:order-1 sm:flex sm:flex-wrap sm:gap-2 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:p-0">
         {datos.map((d) => {
           const cuerpo = (
             <>
-              <p className="text-[0.65rem] uppercase tracking-wider text-tinta-suave">
+              <p className="text-[0.65rem] font-medium uppercase tracking-wider text-tinta-suave">
                 {d.etiqueta}
               </p>
               <p
                 className={
-                  "cifra mt-0.5 text-lg font-medium leading-none " +
+                  "cifra mt-1 text-lg font-semibold leading-none in-[.al-borde]:text-2xl " +
                   TONO[d.tono ?? "normal"]
                 }
               >
@@ -77,7 +77,9 @@ export default function Tira({
             </>
           );
 
-          const clases = "rounded-lg px-2.5 py-1.5 sm:min-w-24 sm:flex-1";
+          // En la planilla al borde: celdas separadas por una línea, como las columnas de la tabla.
+          const clases =
+            "rounded-lg px-2.5 py-1.5 sm:min-w-24 sm:flex-1 in-[.al-borde]:rounded-none in-[.al-borde]:px-4 in-[.al-borde]:py-3 sm:in-[.al-borde]:border-l sm:in-[.al-borde]:border-linea sm:in-[.al-borde]:first:border-l-0";
 
           return d.href ? (
             <Link

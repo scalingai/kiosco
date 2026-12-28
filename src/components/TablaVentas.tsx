@@ -56,9 +56,9 @@ const mercaderia = (f: FilaVenta) => f.items.filter((i) => !esRecargoPosnet(i));
  */
 type Via = "efectivo" | "mercadopago" | "posnet";
 const COBROS: { via: Via; titulo: string; icono: React.ReactNode }[] = [
-  { via: "efectivo", titulo: "Efectivo", icono: <IconoEfectivo className="h-5 w-auto" /> },
-  { via: "mercadopago", titulo: "Mercado Pago", icono: <LogoMercadoPago className="h-6 w-auto" /> },
-  { via: "posnet", titulo: "Posnet", icono: <IconoPosnet className="h-6 w-auto" /> },
+  { via: "efectivo", titulo: "Efectivo", icono: <IconoEfectivo className="h-3.5 w-auto" /> },
+  { via: "mercadopago", titulo: "Mercado Pago", icono: <LogoMercadoPago className="h-4 w-auto" /> },
+  { via: "posnet", titulo: "Posnet", icono: <IconoPosnet className="h-4 w-auto" /> },
 ];
 
 /** Cuánto de la venta entró por esa columna. */
