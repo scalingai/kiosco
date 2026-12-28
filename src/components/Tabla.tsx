@@ -99,7 +99,7 @@ export default function Tabla<T>({
         (cabeceraFija ? "max-h-[calc(100dvh-13rem)] overflow-auto escritorio:max-h-[calc(100dvh-16.5rem)]" : "overflow-x-auto")
       }
     >
-      <table className="w-full border-collapse text-[0.78rem] in-[.al-borde]:text-[0.8125rem] escritorio:in-[.al-borde]:h-full">
+      <table className="w-full border-collapse text-[0.78rem] in-[.al-borde]:text-[0.8125rem] escritorio:in-[.al-borde]:h-full [&_td+td]:border-l [&_td+td]:border-linea [&_th+th]:border-l [&_th+th]:border-linea">
         <thead
           className={
             "escritorio:in-[.al-borde]:sticky escritorio:in-[.al-borde]:top-0 escritorio:in-[.al-borde]:z-20 in-[.al-borde]:bg-papel " +
@@ -145,13 +145,9 @@ export default function Tabla<T>({
                   </button>
                 ) : (
                   columna.icono ? (
-                    // Con ícono alcanza: el nombre queda para el lector de pantalla y al pasar el mouse.
-                    <span
-                      title={columna.titulo}
-                      className="inline-flex items-center whitespace-nowrap align-bottom"
-                    >
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap align-bottom">
                       {columna.icono}
-                      <span className="sr-only">{columna.titulo}</span>
+                      {columna.titulo}
                     </span>
                   ) : (
                     columna.titulo
