@@ -25,6 +25,10 @@ export type Dato = {
   tono?: "normal" | "pago" | "deuda" | "suave";
   /** si se puede hacer click, a dónde va */
   href?: string;
+  /** algo que no es una cifra (un gráfico chico): va tal cual, en una celda más ancha */
+  contenido?: ReactNode;
+  /** en el celular no entra: sólo en pantalla ancha */
+  soloCompu?: boolean;
 };
 
 const TONO = {
@@ -56,7 +60,14 @@ export default function Tira({
     <div className="flex flex-col items-stretch gap-2 sm:flex-row in-[.al-borde]:gap-0 in-[.al-borde]:border-b in-[.al-borde]:border-linea">
       <div className="order-2 grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-linea bg-tarjeta p-2 sm:order-1 sm:flex sm:flex-wrap sm:gap-2 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:p-0">
         {datos.map((d) => {
-          const cuerpo = (
+          const cuerpo = d.contenido ? (
+            <>
+              <p className="text-[0.65rem] font-medium uppercase tracking-wider text-tinta-suave">
+                {d.etiqueta}
+              </p>
+              <div className="mt-1">{d.contenido}</div>
+            </>
+          ) : (
             <>
               <p className="text-[0.65rem] font-medium uppercase tracking-wider text-tinta-suave">
                 {d.etiqueta}
@@ -79,7 +90,9 @@ export default function Tira({
 
           // En la planilla al borde: celdas separadas por una línea, como las columnas de la tabla.
           const clases =
-            "rounded-lg px-2.5 py-1.5 sm:min-w-24 sm:flex-1 in-[.al-borde]:rounded-none in-[.al-borde]:px-4 in-[.al-borde]:py-3 sm:in-[.al-borde]:border-l sm:in-[.al-borde]:border-linea sm:in-[.al-borde]:first:border-l-0";
+            (d.soloCompu ? "max-sm:hidden " : "") +
+            (d.contenido ? "col-span-2 sm:min-w-64 sm:flex-[2] " : "sm:min-w-24 sm:flex-1 ") +
+            "rounded-lg px-2.5 py-1.5 in-[.al-borde]:rounded-none in-[.al-borde]:px-4 in-[.al-borde]:py-3 sm:in-[.al-borde]:border-l sm:in-[.al-borde]:border-linea sm:in-[.al-borde]:first:border-l-0";
 
           return d.href ? (
             <Link
