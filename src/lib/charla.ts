@@ -28,7 +28,20 @@ export type Evento = {
   salida?: string;
   error?: boolean;
   frenado?: boolean;
+  /** sólo en el `detalle` de AskUserQuestion: la pregunta con sus opciones (la arma Agents) */
+  pregunta?: { preguntas: Pregunta[] };
 };
+
+/** Una pregunta con botones (la herramienta AskUserQuestion de Claude Code). */
+export type Pregunta = {
+  pregunta: string;
+  encabezado: string;
+  opciones: { texto: string; detalle: string }[];
+  varias: boolean;
+};
+
+/** La pregunta que el asistente está esperando que le contesten. */
+export type PreguntaPendiente = { id: string; preguntas: Pregunta[] };
 
 export type Boton = { texto: string; principal: boolean };
 export type Fila = { etiqueta: string; valor: string };
@@ -55,6 +68,8 @@ export type Mensaje =
       terminado: boolean;
       frenado: boolean;
       ts: number;
+      /** la pregunta con botones que hizo en esta respuesta, mientras nadie la contestó */
+      pregunta?: PreguntaPendiente | null;
     }
   | { rol: "aviso"; clave: string; texto: string; ts: number };
 
@@ -223,6 +238,7 @@ export function etiquetaPaso(nombre: string, detalle: string): string {
   if (nombre === "WebFetch") return "Mirando una página";
   if (nombre === "Grep" || nombre === "Glob") return "Buscando en el código";
   if (nombre === "TodoWrite") return "Ordenando los pasos";
+  if (nombre === "AskUserQuestion") return "Preguntándote";
   return "Trabajando";
 }
 
@@ -279,11 +295,20 @@ export function armarCharla(eventos: Evento[]): Mensaje[] {
         };
         pasos.set(id, p);
         r.pasos.push(p);
+        const preguntas = e.pregunta?.preguntas?.filter((q) => q && q.pregunta && q.opciones?.length);
+        if (preguntas?.length) {
+          // La pregunta se lee en la charla como cualquier texto; las opciones van como botones abajo.
+          r.bloques.push({ tipo: "texto", md: preguntas.map((q) => `**${q.pregunta}**`).join("\n\n") });
+          r.pregunta = { id, preguntas };
+        }
         break;
       }
       case "resultado": {
         const p = e.id ? pasos.get(e.id) : undefined;
         if (p) p.estado = e.error ? "error" : "listo";
+        // Contestada (desde acá o desde la app de Claude): ya no hay botones que tocar.
+        const r = actual as Extract<Mensaje, { rol: "asistente" }> | null;
+        if (r?.pregunta && r.pregunta.id === e.id) r.pregunta = null;
         break;
       }
       case "fin": {
@@ -309,6 +334,13 @@ export function armarCharla(eventos: Evento[]): Mensaje[] {
     }
   }
   return out;
+}
+
+/** La pregunta con botones que está esperando respuesta, si la hay (va en la última respuesta). */
+export function preguntaPendiente(charla: Mensaje[]): PreguntaPendiente | null {
+  const ultimo = charla[charla.length - 1];
+  if (!ultimo || ultimo.rol !== "asistente" || ultimo.terminado) return null;
+  return ultimo.pregunta ?? null;
 }
 
 /** Los botones a mostrar: los de la última respuesta, si ya terminó. */

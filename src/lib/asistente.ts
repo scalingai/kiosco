@@ -134,6 +134,20 @@ export function enviarAlAsistente(quien: Quien, texto: string, adjuntos: Adjunto
   });
 }
 
+/**
+ * Contesta la pregunta con botones (AskUserQuestion) que el asistente dejó
+ * abierta: Agents aprieta las teclas en la sesión. `elegidas` = los índices
+ * elegidos por pregunta; `textos` = una respuesta escrita a mano (o null).
+ */
+export function responderAlAsistente(
+  quien: Quien,
+  id: string,
+  elegidas: number[][],
+  textos: (string | null)[],
+) {
+  return pedir<{ ok: true }>({ accion: "responder", quien, id, elegidas, textos });
+}
+
 export function estadoDelAsistente(quien: Quien) {
   return pedir<EstadoAsistente>({ accion: "estado", quien });
 }
