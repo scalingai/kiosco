@@ -108,6 +108,7 @@ import {
   enviarAlAsistente,
   estadoDelAsistente,
   frenarAlAsistente,
+  responderAlAsistente,
   quienValido,
   type EstadoAsistente,
   type Quien,
@@ -1224,6 +1225,33 @@ export async function frenarElAsistente(
   try {
     const r = await frenarAlAsistente(quienValido(quien));
     return { ok: true, datos: { frenado: r.frenado } };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
+/**
+ * Contestar desde el chat del kiosco la pregunta con botones que dejó abierta el
+ * asistente. No escribe nada del negocio: le pasa la respuesta a la sesión.
+ */
+export async function contestarAlAsistente(
+  quien: Quien,
+  id: string,
+  elegidas: number[][],
+  textos: (string | null)[],
+): Promise<Resultado<null>> {
+  try {
+    if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
+      return { ok: false, error: "Esa pregunta no existe" };
+    }
+    const limpias = (Array.isArray(elegidas) ? elegidas : []).slice(0, 4).map((l) =>
+      (Array.isArray(l) ? l : []).filter((i) => Number.isInteger(i) && i >= 0 && i < 10).slice(0, 10),
+    );
+    const escritas = (Array.isArray(textos) ? textos : []).slice(0, 4).map((t) =>
+      typeof t === "string" && t.trim() ? t.trim().slice(0, 2000) : null,
+    );
+    await responderAlAsistente(quienValido(quien), id, limpias, escritas);
+    return { ok: true, datos: null };
   } catch (error) {
     return { ok: false, error: mensaje(error) };
   }

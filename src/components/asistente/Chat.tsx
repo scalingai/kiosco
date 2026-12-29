@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ajustarElAsistente,
   comoEstaElAsistente,
+  contestarAlAsistente,
   escribirAlAsistente,
   frenarElAsistente,
 } from "@/app/acciones";
@@ -13,6 +14,7 @@ import { useDictado } from "@/components/asistente/useDictado";
 import {
   armarCharla,
   botonesFinales,
+  preguntaPendiente,
   ESFUERZOS,
   MODELOS,
   type Bloque,
@@ -20,6 +22,7 @@ import {
   type Evento,
   type Mensaje,
   type Paso,
+  type PreguntaPendiente,
 } from "@/lib/charla";
 import type { Quien } from "@/lib/asistente";
 
@@ -360,6 +363,8 @@ export default function Chat({
     Boolean(pendiente) || ultimo?.rol === "agus" || (ultimo?.rol === "asistente" && !ultimo.terminado);
   const trabajando = esperandoRespuesta && (trabajandoRemoto || conexion === "en-vivo" || Boolean(pendiente));
   const botones: Boton[] = trabajando ? [] : botonesFinales(charla);
+  // La pregunta con botones (AskUserQuestion) se contesta aunque el turno siga abierto: es lo que lo destraba.
+  const pregunta = preguntaPendiente(charla);
 
   /** Engancha el stream de la charla y lo sigue hasta que se corta (o el asistente se duerme). */
   const seguir = useCallback(async () => {
@@ -794,7 +799,20 @@ export default function Chat({
       {/* Abajo: los botones del siguiente paso y la caja para escribir */}
       {configurado && (
         <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
-          {botones.length > 0 && (
+          {pregunta && (
+            <PanelPregunta
+              key={pregunta.id}
+              pregunta={pregunta}
+              onContestar={async (elegidas, textos) => {
+                setError(null);
+                const r = await seguro(() => contestarAlAsistente(quien, pregunta.id, elegidas, textos));
+                if (!r.ok) setError(r.error);
+                return r.ok;
+              }}
+            />
+          )}
+
+          {!pregunta && botones.length > 0 && (
             <div className="mb-2.5 flex flex-wrap gap-2">
               {botones.map((b) => (
                 <button
@@ -1038,6 +1056,88 @@ export default function Chat({
             </div>
           </Hoja>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * La pregunta con botones del asistente (AskUserQuestion). Una sola pregunta de
+ * una opción se contesta con un toque; con varias preguntas o «marcá las que
+ * quieras» se eligen y se manda. Escribir en la caja también contesta: va como
+ * respuesta libre.
+ */
+function PanelPregunta({
+  pregunta,
+  onContestar,
+}: {
+  pregunta: PreguntaPendiente;
+  onContestar: (elegidas: number[][], textos: (string | null)[]) => Promise<boolean>;
+}) {
+  const [elegidas, setElegidas] = useState<number[][]>(() => pregunta.preguntas.map(() => []));
+  const [mandando, setMandando] = useState(false);
+  const directa = pregunta.preguntas.length === 1 && !pregunta.preguntas[0].varias;
+
+  async function mandar(lista: number[][]) {
+    setMandando(true);
+    const ok = await onContestar(lista, lista.map(() => null));
+    if (!ok) setMandando(false);
+  }
+
+  function tocar(q: number, i: number) {
+    if (mandando) return;
+    if (directa) return void mandar([[i]]);
+    setElegidas((prev) =>
+      prev.map((l, n) => {
+        if (n !== q) return l;
+        if (!pregunta.preguntas[q].varias) return [i];
+        return l.includes(i) ? l.filter((x) => x !== i) : [...l, i];
+      }),
+    );
+  }
+
+  const completa = elegidas.every((l) => l.length > 0);
+
+  return (
+    <div className="mb-2.5 space-y-2.5">
+      {pregunta.preguntas.map((q, n) => (
+        <div key={n}>
+          {pregunta.preguntas.length > 1 && (
+            <p className="mb-1 text-xs font-medium text-tinta-suave">{q.encabezado || q.pregunta}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {q.opciones.map((o, i) => {
+              const marcada = elegidas[n]?.includes(i);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  disabled={mandando}
+                  title={o.detalle || undefined}
+                  onClick={() => tocar(n, i)}
+                  className={
+                    "rounded-full px-3.5 py-2 text-sm shadow-sm transition-all active:scale-[0.97] disabled:opacity-50 " +
+                    ((directa && i === 0) || marcada
+                      ? "bg-acento font-medium text-white hover:bg-marca"
+                      : "border border-linea-fuerte bg-tarjeta text-tinta hover:border-acento hover:text-acento")
+                  }
+                >
+                  {o.texto}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {!directa && (
+        <button
+          type="button"
+          disabled={!completa || mandando}
+          onClick={() => void mandar(elegidas)}
+          className="rounded-full bg-tinta px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+        >
+          {mandando ? "Mandando…" : "Mandar"}
+        </button>
       )}
     </div>
   );
