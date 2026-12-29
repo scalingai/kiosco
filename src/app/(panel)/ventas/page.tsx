@@ -3,6 +3,7 @@ import CabeceraVentas from "@/components/CabeceraVentas";
 import RefrescarSolo from "@/components/RefrescarSolo";
 import TablaVentas from "@/components/TablaVentas";
 import PantallaPlanilla from "@/components/PantallaPlanilla";
+import { ProveedorBusqueda } from "@/components/BusquedaVentas";
 import Tira, { type Dato } from "@/components/Tira";
 import { BarrasPorHora, PorTurno } from "@/components/PulsoVentas";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
@@ -71,8 +72,9 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   const recortada = resumen.cobradas + resumen.pendientes + resumen.anuladas > TOPE_FILAS;
 
   return (
+    <ProveedorBusqueda>
     <PantallaPlanilla
-      cabecera={<CabeceraVentas rango={rango} activa="/ventas" deben={deben} />}
+      cabecera={<CabeceraVentas rango={rango} activa="/ventas" deben={deben} conLupa />}
       tira={
 
       <Tira
@@ -124,9 +126,8 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
       {/* Mirando hoy, la planilla se pone al día sola: un cobro que entra a
           Mercado Pago pasa a «Cobrada · MP ✓» sin recargar (Agus, 14/12). */}
       {rango.esActual && <RefrescarSolo cadaMs={15_000} />}
-        <TablaVentas filas={filas} productos={productos} conFecha={rango.periodo !== "dia"}
-          mostrarCierre={rango.periodo === "dia"}
-        />
+        <TablaVentas filas={filas} productos={productos} conFecha={rango.periodo !== "dia"} />
     </PantallaPlanilla>
+    </ProveedorBusqueda>
   );
 }

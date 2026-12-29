@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import DetalleVenta from "@/components/DetalleVenta";
-import CierreDeCaja from "@/components/CierreDeCaja";
+import { useBusquedaVentas } from "@/components/BusquedaVentas";
 import FotosVenta from "@/components/FotosVenta";
 import { normalizarNombre } from "@/lib/nombres";
 import type { ProductoVendible } from "@/lib/stock";
@@ -136,18 +136,16 @@ export default function TablaVentas({
   filas,
   productos,
   conFecha,
-  mostrarCierre = false,
 }: {
   filas: FilaVenta[];
   /** el catálogo, para agregar productos al modificar una venta */
   productos: ProductoVendible[];
   /** `true` cuando el período abarca más de un día: la hora sola no alcanza */
   conFecha: boolean;
-  /** el arqueo sólo tiene sentido mirando un día */
-  mostrarCierre?: boolean;
 }) {
   const [abierta, setAbierta] = useState<FilaVenta | null>(null);
-  const [busqueda, setBusqueda] = useState("");
+  // El texto lo escribe la lupa de la cabecera (`BusquedaVentas`).
+  const { busqueda } = useBusquedaVentas();
 
   // Busca en lo que ya está dibujado (el período, hasta el tope de filas):
   // producto, cliente o nota. Misma normalización que los nombres de la base,
@@ -313,22 +311,11 @@ export default function TablaVentas({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
-        <input
-          type="search"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="Buscar producto, cliente o nota…"
-          aria-label="Buscar en las ventas"
-          className="min-h-control-m w-full rounded-control border border-linea bg-tarjeta px-3 text-sm sm:max-w-80"
-        />
-        {q && (
-          <span className="text-xs text-tinta-suave">
-            {vistas.length} de {filas.length} ventas
-          </span>
-        )}
-        {mostrarCierre && <CierreDeCaja filas={filas} />}
-      </div>
+      {q && (
+        <p className="px-4 py-1 text-xs text-tinta-suave sm:px-6">
+          {vistas.length} de {filas.length} ventas
+        </p>
+      )}
 
       {/* En el celular, una tarjeta por venta: nueve columnas no entran. */}
       <ul className="divide-y divide-linea/70 border-t border-linea px-4 sm:hidden">
