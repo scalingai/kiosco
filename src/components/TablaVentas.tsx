@@ -3,7 +3,7 @@
 import { useState } from "react";
 import DetalleVenta from "@/components/DetalleVenta";
 import { useBusquedaVentas } from "@/components/BusquedaVentas";
-import FotosVenta from "@/components/FotosVenta";
+import FotosVenta, { Miniatura } from "@/components/FotosVenta";
 import { normalizarNombre } from "@/lib/nombres";
 import type { ProductoVendible } from "@/lib/stock";
 import { Tilde } from "@/components/Pastilla";
@@ -182,26 +182,43 @@ export default function TablaVentas({
       titulo: "Detalle",
       ancho: "min-w-72 w-full",
       celda: (f) => (
-        <span className={"flex items-center gap-2.5" + (f.anulada ? " opacity-50" : "")}>
-          <FotosVenta items={mercaderia(f)} />
-          <span className="min-w-0">
-            {/* Todos los productos, no «+ 2 más» (Agus, 14/12): si no entran
-                en el ancho, la fila crece para abajo. */}
-            {f.items.length > 0 || f.detalle ? (
-              <span className="block break-words leading-snug">
-                <Apagable fila={f}>{detalleCompleto(f)}</Apagable>
-              </span>
-            ) : (
-              <Nada />
-            )}
-            {/* La nota se ve sin abrir la venta (Agus, 12/12): es lo que explica
-                un total raro o un descuento. */}
-            {f.nota && (
-              <span className="block break-words text-xs text-acento">
-                ✎ {f.nota}
-              </span>
-            )}
-          </span>
+        <span className={"block" + (f.anulada ? " opacity-50" : "")}>
+          {/* Cada producto con su foto al lado (Agus, 29/12): antes eran las
+              fotos encimadas y una tira de nombres, y no se sabía cuál era cuál.
+              Todos, no «+ 2 más» (14/12): si no entran, la fila crece. */}
+          {mercaderia(f).length > 0 ? (
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              {mercaderia(f).map((i, n) => (
+                <span key={n} className="inline-flex min-w-0 items-center gap-2">
+                  <Miniatura item={i} tamano="h-8 w-8" />
+                  <span className="leading-snug">
+                    <Apagable fila={f}>
+                      {i.cantidad > 1 && <span className="cifra font-semibold">{i.cantidad} × </span>}
+                      {i.descripcion}
+                    </Apagable>
+                  </span>
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className="flex items-center gap-2.5">
+              <FotosVenta items={[]} />
+              {f.detalle ? (
+                <span className="break-words leading-snug">
+                  <Apagable fila={f}>{f.detalle}</Apagable>
+                </span>
+              ) : (
+                <Nada />
+              )}
+            </span>
+          )}
+          {/* La nota se ve sin abrir la venta (Agus, 12/12): es lo que explica
+              un total raro o un descuento. */}
+          {f.nota && (
+            <span className="mt-1 block break-words text-xs text-acento">
+              ✎ {f.nota}
+            </span>
+          )}
         </span>
       ),
     },
