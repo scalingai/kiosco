@@ -25,6 +25,7 @@ export default function Solapas({
   solapas,
   activa,
   titulo,
+  junto,
   children,
 }: {
   solapas: { href: string; etiqueta: string; cuenta?: number }[];
@@ -32,12 +33,15 @@ export default function Solapas({
   activa: string;
   /** la sección, para el lector de pantalla: no se dibuja */
   titulo: string;
+  /** lo que va pegado a las solapas, en el hueco del medio (la lupa de Ventas) */
+  junto?: ReactNode;
   /** lo que va a la derecha: el período, los botones de carga */
   children?: ReactNode;
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea in-[.al-borde]:px-4 in-[.al-borde]:pt-2.5 sm:in-[.al-borde]:px-6">
       <h1 className="sr-only">{titulo}</h1>
+      <div className="flex max-w-full min-w-0 items-center gap-2 self-end">
       <nav className="-mb-px flex max-w-full gap-1 self-end overflow-x-auto">
         {solapas.map(({ href, etiqueta, cuenta }) => {
           const esta = href.split("?")[0] === activa.split("?")[0];
@@ -68,6 +72,8 @@ export default function Solapas({
           );
         })}
       </nav>
+      {junto && <div className="shrink-0 pb-1">{junto}</div>}
+      </div>
       {children && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1.5">{children}</div>}
     </header>
   );

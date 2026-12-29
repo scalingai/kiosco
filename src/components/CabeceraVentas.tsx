@@ -1,5 +1,6 @@
 import BarraPeriodo from "@/components/BarraPeriodo";
 import Solapas from "@/components/Solapas";
+import { LupaVentas } from "@/components/BusquedaVentas";
 import type { Rango } from "@/lib/periodo";
 
 const SOLAPAS = [
@@ -23,12 +24,15 @@ export default function CabeceraVentas({
   rango,
   activa,
   deben,
+  conLupa = false,
 }: {
   rango: Rango;
   /** la ruta de la solapa abierta, ej `/fiado` */
   activa: (typeof SOLAPAS)[number]["ruta"];
   /** cuántos clientes deben: el aviso de la solapa Fiado sin entrar */
   deben?: number;
+  /** la lupa del buscador de la tabla (sólo la solapa Ventas) */
+  conLupa?: boolean;
 }) {
   const parametros = new URLSearchParams({ periodo: rango.periodo });
   if (rango.periodo !== "todo") parametros.set("fecha", rango.fecha);
@@ -42,6 +46,7 @@ export default function CabeceraVentas({
         etiqueta: s.etiqueta,
         cuenta: s.ruta === "/fiado" ? deben : undefined,
       }))}
+      junto={conLupa ? <LupaVentas /> : undefined}
     >
       {/* La barra navega a la solapa en la que estás, no siempre a /ventas. */}
       <BarraPeriodo rango={rango} base={activa} />
