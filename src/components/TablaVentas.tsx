@@ -136,12 +136,15 @@ export default function TablaVentas({
   filas,
   productos,
   conFecha,
+  soloMirar = false,
 }: {
   filas: FilaVenta[];
   /** el catálogo, para agregar productos al modificar una venta */
   productos: ProductoVendible[];
   /** `true` cuando el período abarca más de un día: la hora sola no alcanza */
   conFecha: boolean;
+  /** el empleado: sin totales al pie y sin modificar ni anular */
+  soloMirar?: boolean;
 }) {
   const [abierta, setAbierta] = useState<FilaVenta | null>(null);
   // El texto lo escribe la lupa de la cabecera (`BusquedaVentas`).
@@ -324,13 +327,15 @@ export default function TablaVentas({
       celda: (f) => <EstadoDeCobro fila={f} />,
     },
   ];
-  const columnas = hayDescuentos ? definidas : definidas.filter((c) => c.clave !== "descuento");
+  const columnas = definidas
+    .filter((c) => hayDescuentos || c.clave !== "descuento")
+    .map((c) => (soloMirar ? { ...c, total: undefined } : c));
 
   return (
     <>
       {q && (
         <p className="px-4 py-1 text-xs text-tinta-suave sm:px-6">
-          {vistas.length} de {filas.length} ventas
+          {soloMirar ? `${vistas.length} encontradas` : `${vistas.length} de ${filas.length} ventas`}
         </p>
       )}
 
@@ -395,7 +400,7 @@ export default function TablaVentas({
         alClickearFila={setAbierta}
       />
       </div>
-      <DetalleVenta venta={abierta} productos={productos} onCerrar={() => setAbierta(null)} />
+      <DetalleVenta venta={abierta} productos={productos} soloMirar={soloMirar} onCerrar={() => setAbierta(null)} />
     </>
   );
 }

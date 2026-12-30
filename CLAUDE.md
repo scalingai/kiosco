@@ -264,6 +264,18 @@ el PIN como clave (`src/lib/sesion.ts`). No guardes el PIN en una cookie, ni en
 `localStorage`, ni lo mandes en una respuesta. Y las comparaciones van en tiempo
 constante, no con `===`.
 
+**Hay dos usuarios: administrador y empleado** (2026-12-30, pedido de Agus). El
+admin entra con el PIN. El empleado no tiene PIN: ve las ventas de la jornada
+—sin números, totales, otros días, modificar ni anular—, vende, y habla sólo con
+el asistente de D. Se cambia desde el menú. «Sin PIN» vale sólo en un aparato
+donde alguna vez se puso el PIN (cookie `osito_aparato`): la app está en internet.
+Se cumple en el servidor, en tres lugares: `permisos-empleado.ts` (lista de lo que
+SÍ puede abrir; lo nuevo le queda cerrado), `vista-empleado.ts` (los costos no
+viajan) y cada función de `acciones.ts`, que arranca con `exigirAdmin()`,
+`exigirSesion()` o `exigirAsistente()` — una acción nueva sin eso no pasa el test
+`permisos-empleado.test.ts`. Lo que llama a una acción sin cookie desde el servidor
+(`/api/carga`, el aviso de MP) va adentro de `conPermisoInterno()`.
+
 **El middleware sólo deja pasar sin PIN lo que la PWA necesita** para poder
 instalarse: manifest, iconos, `sw.js` y `/sin-conexion`. Nada que muestre datos.
 `/pagar` (2026-12-20) es la página del QR del mostrador: sólo el alias de cobro, sin tocar la base.

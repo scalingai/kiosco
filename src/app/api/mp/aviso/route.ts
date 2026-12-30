@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { confirmarCobroQr } from "@/app/acciones";
+import { conPermisoInterno } from "@/lib/permisos";
 
 /**
  * El aviso de Mercado Pago cuando alguien pagó el QR.
@@ -114,7 +115,7 @@ export async function POST(pedido: Request) {
   }
 
   try {
-    await confirmarCobroQr(ordenId);
+    await conPermisoInterno(() => confirmarCobroQr(ordenId));
   } catch (error) {
     // Un 500 hace que Mercado Pago reintente, que es lo que se quiere si el
     // problema fue nuestro (la base no contestó).

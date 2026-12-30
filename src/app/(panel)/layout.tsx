@@ -11,7 +11,8 @@ import { listarProveedores } from "@/lib/caja";
 import type { Combo } from "@/lib/carrito";
 import { listarCombos } from "@/lib/combos";
 import { listarCandidatos } from "@/lib/consultas";
-import { haySesion, pinConfigurado } from "@/lib/sesion";
+import { pinConfigurado, rolActual } from "@/lib/sesion";
+import { productosSinCostos } from "@/lib/vista-empleado";
 import { listarParaVender, type ProductoVendible } from "@/lib/stock";
 import { listarSucursales } from "@/lib/sucursales";
 
@@ -49,17 +50,23 @@ export default async function PanelLayout({
    * está en internet. El middleware no alcanza para esto porque el layout corre
    * igual; el único lugar donde se puede preguntar es acá.
    */
-  const haySesionAbierta = await haySesion();
+  const rol = await rolActual();
+  const haySesionAbierta = rol !== null;
+  // El empleado recibe lo justo para vender: ni costos, ni proveedores, ni clientes.
+  const esAdmin = rol === "admin";
   if (haySesionAbierta) {
     try {
       [candidatos, productos, proveedores, combosVigentes] = await Promise.all([
-        listarCandidatos(),
+        esAdmin ? listarCandidatos() : [],
         // El catálogo va en el layout y no en la página de ventas porque la
         // venta se arranca desde donde sea que estés: el cliente llega al
         // mostrador sin fijarse qué pantalla tenías abierta.
         // Los insumos (pan, salchicha) se compran y se cuentan, pero no se venden solos.
-        listarParaVender().then((l) => l.filter((p) => !p.esInsumo)),
-        listarProveedores(),
+        listarParaVender().then((l) => {
+          const seVenden = l.filter((p) => !p.esInsumo);
+          return esAdmin ? seVenden : productosSinCostos(seVenden);
+        }),
+        esAdmin ? listarProveedores() : [],
         listarCombos(),
       ]);
 
@@ -69,7 +76,7 @@ export default async function PanelLayout({
       const locales = await listarSucursales();
       // La llave pública de los avisos (la genera la app la primera vez).
       // Si falla, la ventanita no aparece y nada más.
-      llaveAvisos = await llavePublica().catch(() => null);
+      if (esAdmin) llaveAvisos = await llavePublica().catch(() => null);
       const conQr = locales.find((l) => l.conectada && l.qrImagen);
       // El alias para transferencias es UNO para la caja y es de la cuenta de
       // Mercado Pago conectada: si fuera de otra cuenta, la app no vería las
@@ -139,16 +146,18 @@ export default async function PanelLayout({
       <AccionesFlotantes
         clientes={candidatos}
         conSalir={Boolean(pinConfigurado())}
+        esEmpleado={rol === "empleado"}
         productos={productos}
         combos={combosVigentes}
         proveedores={proveedores}
         sucursalConQr={sucursalConQr}
       />
-      {/* Un globito por socio (P y D, Agus 03/12): cada uno con su asistente. */}
-      {haySesionAbierta && <BurbujaAsistente quien="p" configurado={asistenteConfigurado()} />}
+      {/* Un globito por socio (P y D, Agus 03/12): cada uno con su asistente. El
+          empleado ve sólo el de D (Agus, 30/12). */}
+      {esAdmin && <BurbujaAsistente quien="p" configurado={asistenteConfigurado()} />}
       {haySesionAbierta && <BurbujaAsistente quien="d" configurado={asistenteConfigurado()} />}
-      {haySesionAbierta && <PedirAvisos llave={llaveAvisos} />}
-      {haySesionAbierta && <AvisosEnPantalla />}
+      {esAdmin && <PedirAvisos llave={llaveAvisos} />}
+      {esAdmin && <AvisosEnPantalla />}
       {haySesionAbierta && <TirarParaRecargar />}
       <RegistrarSW />
     </>

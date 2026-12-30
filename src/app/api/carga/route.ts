@@ -21,6 +21,7 @@ import * as cobros from "@/lib/cobros";
 import * as conciliacionDia from "@/lib/conciliacion-dia";
 import * as tienda from "@/lib/tienda";
 import * as ventas from "@/lib/ventas";
+import { conPermisoInterno } from "@/lib/permisos";
 import { cargaAutorizada, tokenDeCarga } from "@/lib/sesion";
 
 export const runtime = "nodejs";
@@ -212,7 +213,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const resultado = await funcion(...args);
+    const resultado = await conPermisoInterno(async () => funcion(...args));
     // Las acciones no tiran: devuelven { ok: false, error }. Acá eso sale como
     // error HTTP, no como un 200 que dice "falló" adentro.
     if (esResultado(resultado)) {

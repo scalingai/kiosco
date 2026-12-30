@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE_SESION, pinConfigurado, tokenValido } from "@/lib/sesion";
+import { puedeElEmpleado } from "@/lib/permisos-empleado";
+import { COOKIE_SESION, pinConfigurado, rolDelToken } from "@/lib/sesion";
 
 export async function middleware(request: NextRequest) {
   const pin = pinConfigurado();
@@ -17,8 +18,21 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(COOKIE_SESION)?.value;
-  if (await tokenValido(token, pin)) return NextResponse.next();
+  const rol = await rolDelToken(request.cookies.get(COOKIE_SESION)?.value, pin);
+  if (rol === "admin") return NextResponse.next();
+
+  // El empleado: sólo lo suyo. Lo demás no se le esconde, se le niega acá.
+  if (rol === "empleado") {
+    const { pathname, searchParams } = request.nextUrl;
+    if (puedeElEmpleado(request.method, pathname, searchParams)) return NextResponse.next();
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "Eso es sólo para el administrador." }, { status: 403 });
+    }
+    const ventas = request.nextUrl.clone();
+    ventas.pathname = "/ventas";
+    ventas.search = "";
+    return NextResponse.redirect(ventas);
+  }
 
   // La API contesta JSON, no un redirect a HTML: si la sesión vence en medio de
   // una grabación, el cliente tiene que poder mostrar un error que se entienda.

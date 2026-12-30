@@ -54,6 +54,7 @@ function totalEfectivo(b: Borrador): { centavos: number; declarado: boolean } {
 export default function AccionesFlotantes({
   clientes,
   conSalir,
+  esEmpleado,
   productos,
   combos = [],
   proveedores,
@@ -61,6 +62,8 @@ export default function AccionesFlotantes({
 }: {
   clientes: Candidato[];
   conSalir: boolean;
+  /** el usuario empleado: vende y nada más */
+  esEmpleado: boolean;
   /** el catálogo entero: lo usa el mostrador para escanear sin ir al servidor */
   productos: ProductoVendible[];
   /** los combos vigentes: el mostrador los arma solo (Fernet + Coca) */
@@ -174,7 +177,7 @@ export default function AccionesFlotantes({
    * se puede guardar.
    */
   const parametros = useSearchParams();
-  const compraAbierta = parametros.get("nueva") === "compra";
+  const compraAbierta = !esEmpleado && parametros.get("nueva") === "compra";
 
   function cerrarCompra() {
     const p = new URLSearchParams(parametros);
@@ -306,7 +309,7 @@ export default function AccionesFlotantes({
         )}
       </div>
 
-      <Menu conSalir={conSalir} onNuevaVenta={() => setVentaAbierta(true)} />
+      <Menu conSalir={conSalir} esEmpleado={esEmpleado} onNuevaVenta={() => setVentaAbierta(true)} />
 
       {/*
         En el celular el menú es un cajón: «Nueva venta» quedaba a dos toques.
@@ -347,6 +350,7 @@ export default function AccionesFlotantes({
           combos={combos}
           clientes={clientes}
           sucursalConQr={sucursalConQr}
+          esEmpleado={esEmpleado}
           escaneo={escaneo}
           tipeo={tipeo}
           alGuardar={() => {

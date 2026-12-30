@@ -11,6 +11,22 @@
 
 export const COOKIE_SESION = "osito_sesion";
 
+/**
+ * Quién está usando la app. El admin (los socios) entra con el PIN; el empleado
+ * no tiene PIN y ve sólo Vender y las ventas del día (Agus, 30/12).
+ */
+export type Rol = "admin" | "empleado";
+
+/**
+ * Este aparato ya se habilitó alguna vez con el PIN: desde acá se puede entrar
+ * como empleado sin PIN. Sin esto, «empleado sin PIN» sería cualquiera que
+ * abra la dirección desde internet.
+ */
+export const COOKIE_APARATO = "osito_aparato";
+
+/** Un año: el empleado no tiene PIN para renovar su sesión. */
+export const DURACION_EMPLEADO_MS = 365 * 24 * 60 * 60 * 1000;
+
 /** Un mes: en el mostrador nadie quiere tipear el PIN todos los días. */
 export const DURACION_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -64,8 +80,39 @@ export async function tokenValido(
   return igualesEnTiempoConstante(firma, await firmar(vence, pin));
 }
 
+type Marca = "empleado" | "aparato";
+
 /**
- * Si quien está mirando ya pasó el portón.
+ * Los otros dos tokens: `vence.marca.firma`, con la marca adentro de lo que se
+ * firma. Tres partes a propósito: `tokenValido` espera la firma en la segunda,
+ * así que un token de empleado nunca pasa por uno de admin.
+ */
+export async function crearTokenMarcado(marca: Marca, pin: string): Promise<string> {
+  const vence = String(Date.now() + DURACION_EMPLEADO_MS);
+  return `${vence}.${marca}.${await firmar(`${marca}:${vence}`, pin)}`;
+}
+
+export async function tokenMarcadoValido(
+  marca: Marca,
+  token: string | undefined,
+  pin: string,
+): Promise<boolean> {
+  if (!token) return false;
+  const [vence, cual, firma] = token.split(".");
+  if (!vence || cual !== marca || !firma || !/^\d+$/.test(vence)) return false;
+  if (Number(vence) < Date.now()) return false;
+  return igualesEnTiempoConstante(firma, await firmar(`${marca}:${vence}`, pin));
+}
+
+/** El rol que dice la cookie de sesión, o null si no hay sesión. */
+export async function rolDelToken(token: string | undefined, pin: string): Promise<Rol | null> {
+  if (await tokenValido(token, pin)) return "admin";
+  if (await tokenMarcadoValido("empleado", token, pin)) return "empleado";
+  return null;
+}
+
+/**
+ * Quién está mirando, o null si no pasó el portón.
  *
  * El middleware protege las páginas, pero NO el layout: `/entrar` está fuera de
  * su matcher —tiene que estarlo, es el portón— y aun así se dibuja adentro del
@@ -75,14 +122,21 @@ export async function tokenValido(
  * Por eso esto existe y se usa ahí: es el único lugar donde el layout puede
  * preguntar lo que el middleware ya sabe.
  */
-export async function haySesion(): Promise<boolean> {
+export async function rolActual(): Promise<Rol | null> {
   const pin = pinConfigurado();
   // Sin PIN configurado no hay portón que pasar: la app es abierta a propósito
   // (es la instalación de alguien que todavía no le puso clave).
-  if (!pin) return true;
+  if (!pin) return "admin";
   const { cookies } = await import("next/headers");
-  const token = (await cookies()).get(COOKIE_SESION)?.value;
-  return tokenValido(token, pin);
+  return rolDelToken((await cookies()).get(COOKIE_SESION)?.value, pin);
+}
+
+/** Si desde este aparato se puede entrar como empleado sin PIN. */
+export async function aparatoHabilitado(): Promise<boolean> {
+  const pin = pinConfigurado();
+  if (!pin) return false;
+  const { cookies } = await import("next/headers");
+  return tokenMarcadoValido("aparato", (await cookies()).get(COOKIE_APARATO)?.value, pin);
 }
 
 /**
