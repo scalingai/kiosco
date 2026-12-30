@@ -56,6 +56,7 @@ import {
   type MovimientoDeStock,
   type FichaProducto,
   type TipoAjuste,
+  listarParaVender,
 } from "@/lib/stock";
 import { codigoValido, normalizarCodigo } from "@/lib/codigos";
 import {
@@ -114,6 +115,8 @@ import {
   type Quien,
 } from "@/lib/asistente";
 import type { TareaACrear } from "@/lib/tareas";
+import { exigirAdmin, exigirAsistente, exigirSesion } from "@/lib/permisos";
+import { rolActual } from "@/lib/sesion";
 
 export type Resultado<T = null> =
   | { ok: true; datos: T }
@@ -126,6 +129,7 @@ function mensaje(error: unknown): string {
 export async function guardarMovimientos(
   items: MovimientoAGuardar[],
 ): Promise<Resultado<{ guardados: number }>> {
+  await exigirAdmin();
   try {
     if (!items.length) return { ok: false, error: "No hay nada para guardar" };
     const filas = await registrarMovimientos(items);
@@ -137,6 +141,7 @@ export async function guardarMovimientos(
 }
 
 export async function anular(id: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await anularMovimiento(id);
     if (!fila) return { ok: false, error: "Ese movimiento ya estaba anulado" };
@@ -150,6 +155,7 @@ export async function anular(id: string): Promise<Resultado> {
 export async function crearCliente(
   nombre: string,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const cliente = await buscarOCrearCliente(nombre);
     revalidatePath("/", "layout");
@@ -161,11 +167,28 @@ export async function crearCliente(
 
 /* ── El libro del negocio: ventas, compras y gastos ───────────────────────── */
 
+/**
+ * Al empleado el catálogo le llega sin costos, así que su carrito tampoco los
+ * trae: se completan acá. Sin esto, la venta de un producto sin tanda conocida
+ * quedaría sin costo y la ganancia no la contaría.
+ */
+async function conCostos<T extends VentaAGuardar>(entrada: T): Promise<T> {
+  if (!entrada.items?.length || (await rolActual()) !== "empleado") return entrada;
+  const costos = new Map((await listarParaVender()).map((p) => [p.id, p.costoRealCentavos]));
+  return {
+    ...entrada,
+    items: entrada.items.map((i) =>
+      i.productoId ? { ...i, costoUnitarioCentavos: costos.get(i.productoId) ?? null } : i,
+    ),
+  };
+}
+
 export async function guardarVenta(
   entrada: VentaAGuardar,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirSesion();
   try {
-    const fila = await registrarVenta(entrada);
+    const fila = await registrarVenta(await conCostos(entrada));
     revalidatePath("/", "layout");
     return { ok: true, datos: { id: fila.id } };
   } catch (error) {
@@ -176,6 +199,7 @@ export async function guardarVenta(
 export async function guardarGasto(
   entrada: GastoAGuardar,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const fila = await registrarGasto(entrada);
     revalidatePath("/", "layout");
@@ -188,6 +212,7 @@ export async function guardarGasto(
 export async function guardarCompra(
   entrada: CompraAGuardar,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const fila = await registrarCompra(entrada);
     revalidatePath("/", "layout");
@@ -204,6 +229,7 @@ export async function pagarCompra(
   medio: MedioPago,
   socioId?: string | null,
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await marcarCompraPagada(id, fecha, medio, undefined, socioId);
     if (!fila) return { ok: false, error: "Esa compra ya no está" };
@@ -228,6 +254,7 @@ export async function corregirCompra(
     enBlanco?: boolean;
   },
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await corregirCompra_(id, cambios);
     if (!fila) return { ok: false, error: "Esa compra ya no está" };
@@ -239,6 +266,7 @@ export async function corregirCompra(
 }
 
 export async function despagarCompra(id: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await marcarCompraImpaga(id);
     if (!fila) return { ok: false, error: "Esa compra ya no está" };
@@ -265,6 +293,7 @@ async function anularDelNegocio(
 }
 
 export async function anularVentaDelDia(id: string): Promise<Resultado> {
+  await exigirAdmin();
   return anularDelNegocio(anularVenta, id);
 }
 
@@ -273,6 +302,7 @@ export async function anularVentaDelDia(id: string): Promise<Resultado> {
  * la fecha del calendario. Sólo cambia la fecha; no toca plata ni ítems.
  */
 export async function acomodarVentasDeMadrugada(dia: string): Promise<Resultado<{ movidas: number }>> {
+  await exigirAdmin();
   try {
     const movidas = await acomodarVentasDeMadrugada_(dia);
     revalidatePath("/", "layout");
@@ -287,6 +317,7 @@ export async function corregirVenta(
   id: string,
   cambios: { nota: string | null; medio?: MedioPago },
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await corregirVenta_(id, cambios);
     if (!fila) return { ok: false, error: "Esa venta ya no se puede corregir" };
@@ -305,6 +336,7 @@ export async function modificarVenta(
   id: string,
   entrada: { items: RenglonModificado[]; nota?: string | null },
 ): Promise<Resultado<VentaModificada>> {
+  await exigirAdmin();
   try {
     const fila = await modificarVenta_(id, entrada);
     if (!fila) return { ok: false, error: "Esa venta ya no se puede modificar" };
@@ -316,6 +348,7 @@ export async function modificarVenta(
 }
 
 export async function anularGastoDelDia(id: string): Promise<Resultado> {
+  await exigirAdmin();
   return anularDelNegocio(anularGasto, id);
 }
 
@@ -327,6 +360,7 @@ export async function recalcularCostosPorTanda(
   desde: string,
   aplicar = false,
 ): Promise<Resultado<Recalculo>> {
+  await exigirAdmin();
   try {
     const datos = await recalcularCostosPorTanda_(desde, aplicar === true);
     if (datos.aplicado) revalidatePath("/", "layout");
@@ -337,12 +371,14 @@ export async function recalcularCostosPorTanda(
 }
 
 export async function anularCompraDelDia(id: string): Promise<Resultado> {
+  await exigirAdmin();
   return anularDelNegocio(anularCompra, id);
 }
 
 export async function crearProveedor(
   nombre: string,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const proveedor = await buscarOCrearProveedor(nombre);
     revalidatePath("/", "layout");
@@ -358,6 +394,7 @@ export async function marcarQueFalta(
   id: string,
   falta: boolean,
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await marcarFalta(id, falta);
     if (!fila) return { ok: false, error: "Ese producto ya no está" };
@@ -380,6 +417,7 @@ export async function altaDeProducto(
   nombre: string,
   ficha: Omit<FichaProducto, "nombre">,
 ): Promise<Resultado<{ id: string; nombre: string; desarchivado: boolean }>> {
+  await exigirAdmin();
   try {
     if (ficha.codigoBarras && !codigoValido(normalizarCodigo(ficha.codigoBarras))) {
       return {
@@ -460,6 +498,7 @@ export async function crearFraccionado(entrada: {
   imagenUrl?: string | null;
   codigoPropio?: boolean;
 }): Promise<Resultado<{ id: string; nombre: string; codigoBarras: string | null }>> {
+  await exigirAdmin();
   try {
     const codigoBarras = entrada.codigoPropio
       ? await siguienteCodigoPropio()
@@ -488,6 +527,7 @@ export async function crearFraccionado(entrada: {
  * vez, el índice único de la base frena al segundo al guardar.
  */
 export async function proponerCodigoPropio(): Promise<Resultado<{ codigo: string }>> {
+  await exigirAdmin();
   try {
     return { ok: true, datos: { codigo: await siguienteCodigoPropio() } };
   } catch (error) {
@@ -518,6 +558,7 @@ export async function identificarCodigo(
     yaLoTiene: { id: string; nombre: string; archivado: boolean }[];
   }>
 > {
+  await exigirAdmin();
   try {
     const [candidato, duenos] = await Promise.all([identificarEan(codigo), buscarPorCodigo(codigo)]);
     // Lo que el catálogo YA tiene y podría ser esto mismo sin el código
@@ -541,6 +582,7 @@ export async function identificarCodigo(
 export async function altaPorCodigo(
   candidato: CandidatoEan,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     // Un código lo tiene un solo producto. Si ya es de otro (casi siempre uno
     // viejo archivado), decirlo con nombre en vez de chocar contra el índice.
@@ -568,6 +610,7 @@ export async function altaPorCodigo(
 
 /** Sacarlo de la lista sin borrar las compras que lo mencionan. */
 export async function archivar(id: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await archivarProducto(id);
     if (!fila) return { ok: false, error: "Ese producto ya estaba archivado" };
@@ -586,6 +629,7 @@ export async function editarProducto(
   id: string,
   ficha: FichaProducto,
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await actualizarProducto(id, ficha);
     if (!fila) return { ok: false, error: "No se pudo guardar ese producto" };
@@ -606,6 +650,7 @@ export async function ponerReceta(
   productoId: string,
   items: { insumoId: string; cantidad: number | null }[],
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     if (!Array.isArray(items)) return { ok: false, error: "Los insumos van en una lista." };
     await guardarReceta(productoId, items);
@@ -624,6 +669,7 @@ export async function ponerReceta(
 export async function ponerFotos(
   fotos: { id?: string; codigo?: string; nombre?: string; imagenUrl: string }[],
 ): Promise<Resultado<{ puestas: number; fallaron: { id: string; error: string }[] }>> {
+  await exigirAdmin();
   if (!Array.isArray(fotos) || fotos.length === 0) {
     return { ok: false, error: "No vino ninguna foto" };
   }
@@ -656,6 +702,7 @@ export async function ponerFotos(
 export async function editarVarios(
   cambios: { id?: string; codigo?: string; nombre?: string; ficha: FichaProducto }[],
 ): Promise<Resultado<{ editados: number; fallaron: { id: string; error: string }[] }>> {
+  await exigirAdmin();
   if (!Array.isArray(cambios) || cambios.length === 0) {
     return { ok: false, error: "No vino ningún cambio" };
   }
@@ -682,6 +729,7 @@ export async function editarVarios(
 export async function archivarVarios(
   ids: string[],
 ): Promise<Resultado<{ archivados: number }>> {
+  await exigirAdmin();
   try {
     const archivados = await archivarProductos(ids);
     if (!archivados) return { ok: false, error: "No se archivó ninguno" };
@@ -696,6 +744,7 @@ export async function archivarVarios(
 export async function crearCombo(
   entrada: ComboACrear,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const combo = await crearCombo_(entrada);
     revalidatePath("/", "layout");
@@ -707,6 +756,7 @@ export async function crearCombo(
 
 /** Dar de baja un combo: deja de armarse en el mostrador. Las ventas quedan. */
 export async function archivarCombo(id: string): Promise<Resultado<null>> {
+  await exigirAdmin();
   try {
     if (!(await archivarCombo_(id))) return { ok: false, error: "No encontré ese combo" };
     revalidatePath("/", "layout");
@@ -720,6 +770,7 @@ export async function archivarCombo(id: string): Promise<Resultado<null>> {
 export async function desarchivarVarios(
   ids: string[],
 ): Promise<Resultado<{ desarchivados: number }>> {
+  await exigirAdmin();
   try {
     const desarchivados = await desarchivarProductos(ids);
     revalidatePath("/", "layout");
@@ -749,6 +800,7 @@ export async function contarStock(
    */
   cuando?: string,
 ): Promise<Resultado<{ contados: number }>> {
+  await exigirAdmin();
   try {
     if (!lista.length) return { ok: false, error: "No hay nada contado" };
     let en: Date | undefined;
@@ -781,6 +833,7 @@ export async function ajustarStock(entrada: {
   cantidad: number;
   nota?: string | null;
 }): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await registrarAjuste(entrada);
     revalidatePath("/", "layout");
@@ -797,6 +850,7 @@ export async function ajustarStock(entrada: {
 export async function historialDelProducto(
   id: string,
 ): Promise<Resultado<MovimientoDeStock[]>> {
+  await exigirAdmin();
   try {
     return { ok: true, datos: await historialDeStock(id) };
   } catch (error) {
@@ -806,6 +860,7 @@ export async function historialDelProducto(
 
 /** Un conteo o ajuste mal cargado: se anula (la fila queda) y se vuelve a contar. */
 export async function anularAjusteDeStock(id: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const fila = await anularAjuste(id);
     if (!fila) return { ok: false, error: "Ese ajuste ya estaba anulado" };
@@ -831,6 +886,7 @@ export async function anularAjusteDeStock(id: string): Promise<Resultado> {
 export async function cobrarConQr(
   entrada: VentaAGuardar & { sucursalId: string },
 ): Promise<Resultado<{ ventaId: string; vence: string | null }>> {
+  await exigirSesion();
   try {
     const sucursal = await obtenerSucursal(entrada.sucursalId);
     if (!sucursal) return { ok: false, error: "No encontré esa sucursal" };
@@ -841,7 +897,7 @@ export async function cobrarConQr(
       };
     }
 
-    const venta = await registrarVenta({ ...entrada, pendiente: true });
+    const venta = await registrarVenta({ ...(await conCostos(entrada)), pendiente: true });
 
     /*
      * Antes de poner el monto nuevo hay que sacar el anterior: la
@@ -887,6 +943,7 @@ export async function cobrarConQr(
  * después entra por donde entran todos.
  */
 export async function confirmarCobroQr(ordenId: string): Promise<boolean> {
+  await exigirAdmin();
   const confirmada = await confirmarCobroQr_(ordenId);
   if (confirmada) revalidatePath("/", "layout");
   return confirmada;
@@ -894,6 +951,7 @@ export async function confirmarCobroQr(ordenId: string): Promise<boolean> {
 
 /** Si el cliente nunca pagó: se saca el monto del QR y se anula la venta. */
 export async function soltarCobroQr(ventaId: string): Promise<Resultado> {
+  await exigirSesion();
   try {
     const venta = await obtenerVentaPendiente(ventaId);
     if (!venta) return { ok: false, error: "Esa venta ya no está pendiente" };
@@ -924,6 +982,7 @@ export async function soltarCobroQr(ventaId: string): Promise<Resultado> {
 export async function cobrarPorTransferencia(
   entrada: VentaAGuardar & { sucursalId: string },
 ): Promise<Resultado<{ ventaId: string; montoCentavos: number }>> {
+  await exigirSesion();
   try {
     const sucursal = await obtenerSucursal(entrada.sucursalId);
     if (!sucursal?.mpAccessToken) {
@@ -933,7 +992,7 @@ export async function cobrarPorTransferencia(
       };
     }
     const venta = await registrarVenta({
-      ...entrada,
+      ...(await conCostos(entrada)),
       medio: "mercadopago",
       pendiente: true,
     });
@@ -967,6 +1026,7 @@ export async function revisarTransferencia(ventaId: string): Promise<
       }
   >
 > {
+  await exigirSesion();
   try {
     const r = await intentarCobrarTransferencia(ventaId);
     if (r.estado !== "cobrada") return { ok: true, datos: { estado: r.estado } };
@@ -990,6 +1050,7 @@ export async function revisarTransferencia(ventaId: string): Promise<
  * La venta cuenta desde ya; el cobro se le pega solo cuando aparece.
  */
 export async function darPorCobrada(ventaId: string): Promise<Resultado> {
+  await exigirSesion();
   try {
     const hecha = await darPorCobradaAMano(ventaId);
     if (!hecha) return { ok: false, error: "Esa venta ya no está esperando." };
@@ -1011,6 +1072,7 @@ export async function asociarCobro(
   mpId: string,
   ventaId: string,
 ): Promise<Resultado<{ cliente: { id: string; nombre: string; nuevo: boolean } | null }>> {
+  await exigirAdmin();
   try {
     const { asociarCobroConVenta } = await import("@/lib/cobros");
     const datos = await asociarCobroConVenta(String(mpId), String(ventaId));
@@ -1030,6 +1092,7 @@ export async function asociarCruzadasDelPeriodo(
   desde: string,
   hasta?: string,
 ): Promise<Resultado<{ asociadas: number; fallas: { dia: string; mpId: string; ventaId: string; error: string }[] }>> {
+  await exigirAdmin();
   try {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(desde))) return { ok: false, error: "Falta el día de arranque (AAAA-MM-DD)" };
     const { asociarCruzadasDelPeriodo: asociar } = await import("@/lib/conciliacion-dia");
@@ -1044,6 +1107,7 @@ export async function asociarCruzadasDelPeriodo(
 /* ── Sucursales ──────────────────────────────────────────────────────────── */
 
 export async function crearSucursal(nombre: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await agregarSucursal(nombre);
     revalidatePath("/", "layout");
@@ -1070,6 +1134,7 @@ export async function crearQrDeSucursal(
     longitud: number;
   },
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const sucursal = await obtenerSucursal(sucursalId);
     if (!sucursal) return { ok: false, error: "No encontré esa sucursal" };
@@ -1088,6 +1153,7 @@ export async function moverPedido(
   id: string,
   estado: EstadoPedido,
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await cambiarEstadoDePedido(id, estado);
     revalidatePath("/", "layout");
@@ -1103,6 +1169,7 @@ export async function abrirPedidoDeReposicion(
   proveedorId: string,
   enBlanco: boolean,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const fila = await abrirPedido(proveedorId, enBlanco);
     revalidatePath("/reponer");
@@ -1115,6 +1182,7 @@ export async function abrirPedidoDeReposicion(
 export async function traerLoDeSiempre(
   reposicionId: string,
 ): Promise<Resultado<{ agregados: number }>> {
+  await exigirAdmin();
   try {
     const agregados = await llenarConLoDeSiempre(reposicionId);
     revalidatePath("/reponer");
@@ -1133,6 +1201,7 @@ export async function guardarRenglonDePedido(
     importeBultoCentavos?: number | null;
   },
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await ponerRenglon(reposicionId, productoId, datos);
     revalidatePath("/reponer");
@@ -1143,6 +1212,7 @@ export async function guardarRenglonDePedido(
 }
 
 export async function sacarRenglonDePedido(id: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await sacarRenglon(id);
     revalidatePath("/reponer");
@@ -1156,6 +1226,7 @@ export async function cambiarEnBlancoDelPedido(
   id: string,
   enBlanco: boolean,
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await cambiarEnBlanco(id, enBlanco);
     revalidatePath("/reponer");
@@ -1168,6 +1239,7 @@ export async function cambiarEnBlancoDelPedido(
 export async function archivarPedidoDeReposicion(
   id: string,
 ): Promise<Resultado> {
+  await exigirAdmin();
   try {
     await archivarPedido(id);
     revalidatePath("/reponer");
@@ -1190,6 +1262,7 @@ const MAX_BYTES_ADJUNTOS = 11 * 1024 * 1024;
 export async function escribirAlAsistente(
   formulario: FormData,
 ): Promise<Resultado<{ adjuntos: number }>> {
+  await exigirAsistente(formulario.get("quien") ?? "p");
   try {
     const quien = quienValido(formulario.get("quien") ?? "p");
     const texto = String(formulario.get("texto") ?? "").trim();
@@ -1222,6 +1295,7 @@ export async function escribirAlAsistente(
 export async function frenarElAsistente(
   quien: Quien = "p",
 ): Promise<Resultado<{ frenado: boolean }>> {
+  await exigirAsistente(quien);
   try {
     const r = await frenarAlAsistente(quienValido(quien));
     return { ok: true, datos: { frenado: r.frenado } };
@@ -1240,6 +1314,7 @@ export async function contestarAlAsistente(
   elegidas: number[][],
   textos: (string | null)[],
 ): Promise<Resultado<null>> {
+  await exigirAsistente(quien);
   try {
     if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
       return { ok: false, error: "Esa pregunta no existe" };
@@ -1260,6 +1335,7 @@ export async function contestarAlAsistente(
 export async function comoEstaElAsistente(
   quien: Quien = "p",
 ): Promise<Resultado<EstadoAsistente>> {
+  await exigirAsistente(quien);
   try {
     return { ok: true, datos: await estadoDelAsistente(quienValido(quien)) };
   } catch (error) {
@@ -1273,6 +1349,7 @@ export async function ajustarElAsistente(
   esfuerzo?: string,
   quien: Quien = "p",
 ): Promise<Resultado<EstadoAsistente>> {
+  await exigirAsistente(quien);
   try {
     return { ok: true, datos: await ajustarAsistente(quienValido(quien), modelo, esfuerzo) };
   } catch (error) {
@@ -1287,6 +1364,7 @@ export async function ajustarElAsistente(
  * y no se factura. Se deshace con `deshacerNoVenta`.
  */
 export async function marcarCobroNoVenta(mpId: string, motivo: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const { marcarCobroNoVenta: marcar } = await import("@/lib/cobros");
     await marcar(mpId, motivo);
@@ -1298,6 +1376,7 @@ export async function marcarCobroNoVenta(mpId: string, motivo: string): Promise<
 }
 
 export async function deshacerNoVenta(mpId: string): Promise<Resultado> {
+  await exigirAdmin();
   try {
     const { volverACobroSinVenta } = await import("@/lib/cobros");
     if (!(await volverACobroSinVenta(mpId))) return { ok: false, error: "Ese cobro no estaba marcado" };
@@ -1321,6 +1400,7 @@ export async function pasarEntreCajas(entrada: {
   nota?: string | null;
   mpId?: string | null;
 }): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     if (entrada.mpId) {
       const { traerCobroAprobado } = await import("@/lib/cobros");
@@ -1342,12 +1422,14 @@ export async function pasarEntreCajas(entrada: {
 }
 
 export async function anularPaseDeCaja(id: string): Promise<Resultado> {
+  await exigirAdmin();
   return anularDelNegocio(anularPase, id);
 }
 
 export async function cargarVentaDesdeCobro(
   mpId: string,
 ): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const { cargarVentaDeCobro } = await import("@/lib/cobros");
     const datos = await cargarVentaDeCobro(mpId);
@@ -1366,6 +1448,7 @@ export async function activarAvisos(
   suscripcion: unknown,
   aparato?: string | null,
 ): Promise<Resultado<null>> {
+  await exigirAdmin();
   try {
     const { suscribir } = await import("@/lib/avisos");
     await suscribir(quienValido(quien), suscripcion, aparato);
@@ -1376,6 +1459,7 @@ export async function activarAvisos(
 }
 
 export async function desactivarAvisos(endpoint: string): Promise<Resultado<null>> {
+  await exigirAdmin();
   try {
     const { darDeBaja } = await import("@/lib/avisos");
     await darDeBaja(endpoint);
@@ -1395,6 +1479,7 @@ export async function mandarAviso(
   texto: string,
   url?: string | null,
 ): Promise<Resultado<{ aparatos: number }>> {
+  await exigirAdmin();
   try {
     const { avisarA } = await import("@/lib/avisos");
     const aparatos = await avisarA(quienValido(quien), { titulo, texto, url: url ?? "/" });
@@ -1410,6 +1495,7 @@ export async function mandarAviso(
  * ISO con zona; `repetirCadaMin` para insistir hasta que esté hecha.
  */
 export async function crearTarea(tarea: TareaACrear): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const { crearTarea: crear } = await import("@/lib/tareas");
     const t = await crear(tarea);
@@ -1421,6 +1507,7 @@ export async function crearTarea(tarea: TareaACrear): Promise<Resultado<{ id: st
 }
 
 export async function marcarTareaHecha(id: string): Promise<Resultado<null>> {
+  await exigirAdmin();
   try {
     const { marcarHecha } = await import("@/lib/tareas");
     if (!(await marcarHecha(id))) return { ok: false, error: "Esa tarea no está pendiente" };
@@ -1432,6 +1519,7 @@ export async function marcarTareaHecha(id: string): Promise<Resultado<null>> {
 }
 
 export async function reabrirTarea(id: string): Promise<Resultado<null>> {
+  await exigirAdmin();
   try {
     const { reabrir } = await import("@/lib/tareas");
     if (!(await reabrir(id))) return { ok: false, error: "Esa tarea no estaba hecha" };
@@ -1443,6 +1531,7 @@ export async function reabrirTarea(id: string): Promise<Resultado<null>> {
 }
 
 export async function anularTarea(id: string): Promise<Resultado<null>> {
+  await exigirAdmin();
   try {
     const { anularTarea: anular } = await import("@/lib/tareas");
     if (!(await anular(id))) return { ok: false, error: "No encontré esa tarea" };
@@ -1466,6 +1555,7 @@ export async function configurarArca(datos: {
   puntoVenta?: number | null;
   ambiente?: "produccion" | "homologacion";
 }): Promise<Resultado<unknown>> {
+  await exigirAdmin();
   try {
     const { configurar } = await import("@/lib/arca/facturacion");
     return { ok: true, datos: await configurar(datos) };
@@ -1476,6 +1566,7 @@ export async function configurarArca(datos: {
 
 /** Guarda el certificado (.crt, público) que devolvió ARCA. */
 export async function cargarCertificadoArca(pem: string): Promise<Resultado<unknown>> {
+  await exigirAdmin();
   try {
     const { cargarCertificado } = await import("@/lib/arca/facturacion");
     return { ok: true, datos: await cargarCertificado(pem) };
@@ -1486,6 +1577,7 @@ export async function cargarCertificadoArca(pem: string): Promise<Resultado<unkn
 
 /** Prueba la conexión con ARCA sin facturar nada. */
 export async function probarArca(): Promise<Resultado<unknown>> {
+  await exigirAdmin();
   try {
     const { probarConexion } = await import("@/lib/arca/facturacion");
     return { ok: true, datos: await probarConexion() };
@@ -1496,6 +1588,7 @@ export async function probarArca(): Promise<Resultado<unknown>> {
 
 /** Factura un cobro de Mercado Pago a mano (o reintenta uno rechazado). */
 export async function facturarCobroMp(mpId: string): Promise<Resultado<unknown>> {
+  await exigirAdmin();
   try {
     const { facturarCobro } = await import("@/lib/arca/facturacion");
     const datos = await facturarCobro(String(mpId));
@@ -1508,6 +1601,7 @@ export async function facturarCobroMp(mpId: string): Promise<Resultado<unknown>>
 
 /** Prende la factura automática de cada cobro con venta, desde ahora (o `desde`). */
 export async function prenderFacturacion(desde?: string | null): Promise<Resultado<unknown>> {
+  await exigirAdmin();
   try {
     const { prender } = await import("@/lib/arca/facturacion");
     return { ok: true, datos: await prender(desde) };
@@ -1517,6 +1611,7 @@ export async function prenderFacturacion(desde?: string | null): Promise<Resulta
 }
 
 export async function apagarFacturacion(): Promise<Resultado<unknown>> {
+  await exigirAdmin();
   try {
     const { apagar } = await import("@/lib/arca/facturacion");
     return { ok: true, datos: await apagar() };
@@ -1539,6 +1634,7 @@ export async function recibirConsignacion(entrada: {
   fecha?: string;
   nota?: string | null;
 }): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const fila = await registrarEntrega(entrada);
     revalidatePath("/", "layout");
@@ -1556,6 +1652,7 @@ export async function devolverConsignacion(entrada: {
   fecha?: string;
   nota?: string | null;
 }): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const fila = await registrarDevolucion(entrada);
     revalidatePath("/", "layout");
@@ -1573,6 +1670,7 @@ export async function pagarConsignacion(entrada: {
   fecha?: string;
   nota?: string | null;
 }): Promise<Resultado<{ id: string }>> {
+  await exigirAdmin();
   try {
     const fila = await registrarPago(entrada);
     revalidatePath("/", "layout");
@@ -1584,6 +1682,7 @@ export async function pagarConsignacion(entrada: {
 
 /** Anular una entrega, devolución o pago de consignación (la fila queda). */
 export async function anularMovimientoConsignacion(id: string): Promise<Resultado> {
+  await exigirAdmin();
   return anularDelNegocio(anularMovimientoDeConsignacion, id);
 }
 
@@ -1604,6 +1703,7 @@ export async function guardarAnalisisCamara(entrada: {
     segundo?: number;
   }[];
 }): Promise<Resultado<{ dia: string; destacados: number; resumen: boolean }>> {
+  await exigirAdmin();
   try {
     return { ok: true, datos: await guardarAnalisisDeCamara(entrada) };
   } catch (error) {
@@ -1621,6 +1721,7 @@ export async function verCamara(entrada: {
   dia?: string;
   hora?: string;
 }): Promise<Resultado<{ dia: string; hora: string }>> {
+  await exigirAdmin();
   try {
     const quien = quienValido(entrada.quien ?? "p");
     let foto: { dia: string; hora: string; bytes: Buffer } | null = null;
@@ -1656,6 +1757,7 @@ export async function guardarTranscripcionPulida(entrada: {
   texto: string;
   hablantes?: string[];
 }): Promise<Resultado<{ dia: string; archivo: string; hablantes: string[] }>> {
+  await exigirAdmin();
   try {
     return { ok: true, datos: await guardarPulidaDeCamara(entrada) };
   } catch (error) {

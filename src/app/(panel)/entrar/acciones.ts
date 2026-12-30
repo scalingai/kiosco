@@ -3,11 +3,16 @@
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
 import {
+  aparatoHabilitado,
+  COOKIE_APARATO,
   COOKIE_SESION,
   crearToken,
+  crearTokenMarcado,
+  DURACION_EMPLEADO_MS,
   DURACION_MS,
   pinConfigurado,
   pinCorrecto,
+  rolActual,
 } from "@/lib/sesion";
 
 /**
@@ -68,14 +73,35 @@ export async function ingresar(pin: string): Promise<ResultadoIngreso> {
   intentos.delete(ip);
 
   const almacen = await cookies();
-  almacen.set(COOKIE_SESION, await crearToken(esperado), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: Math.floor(DURACION_MS / 1000),
-  });
+  almacen.set(COOKIE_SESION, await crearToken(esperado), galleta(DURACION_MS));
+  // Con el PIN puesto una vez, este aparato ya puede usarse como empleado.
+  almacen.set(COOKIE_APARATO, await crearTokenMarcado("aparato", esperado), galleta(DURACION_EMPLEADO_MS));
 
+  return { ok: true };
+}
+
+const galleta = (duracionMs: number) => ({
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: Math.floor(duracionMs / 1000),
+});
+
+/**
+ * Pasar a empleado, sin PIN (Agus, 30/12). Sólo desde un aparato donde alguna
+ * vez se puso el PIN: la app está en internet y, si no, cualquiera con la
+ * dirección vería las ventas.
+ */
+export async function entrarComoEmpleado(): Promise<ResultadoIngreso> {
+  const pin = pinConfigurado();
+  if (!pin) return { ok: false, error: "No hay PIN configurado en el servidor." };
+  if ((await rolActual()) === null && !(await aparatoHabilitado())) {
+    return { ok: false, error: "Este aparato todavía no está habilitado: poné el PIN una vez." };
+  }
+  const almacen = await cookies();
+  almacen.set(COOKIE_SESION, await crearTokenMarcado("empleado", pin), galleta(DURACION_EMPLEADO_MS));
+  almacen.set(COOKIE_APARATO, await crearTokenMarcado("aparato", pin), galleta(DURACION_EMPLEADO_MS));
   return { ok: true };
 }
 

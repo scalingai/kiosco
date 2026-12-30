@@ -54,17 +54,20 @@ const ESTILO_MEDIO: Record<Opcion, { icono: ReactNode; activo: string }> = {
 export default function DetalleVenta({
   venta,
   productos,
+  soloMirar = false,
   onCerrar,
 }: {
   venta: FilaVenta | null;
   productos: ProductoVendible[];
+  /** el empleado mira la venta; corregirla o anularla es del administrador */
+  soloMirar?: boolean;
   onCerrar: () => void;
 }) {
   return (
     <Hoja abierta={venta !== null} titulo="Detalle de la venta" onCerrar={onCerrar}>
       {/* La key reinicia el formulario al abrir otra venta. */}
       {venta && (
-        <Contenido key={venta.id} venta={venta} productos={productos} onCerrar={onCerrar} />
+        <Contenido key={venta.id} venta={venta} productos={productos} soloMirar={soloMirar} onCerrar={onCerrar} />
       )}
     </Hoja>
   );
@@ -73,16 +76,19 @@ export default function DetalleVenta({
 function Contenido({
   venta,
   productos,
+  soloMirar = false,
   onCerrar,
 }: {
   venta: FilaVenta;
   productos: ProductoVendible[];
+  /** el empleado mira la venta; corregirla o anularla es del administrador */
+  soloMirar?: boolean;
   onCerrar: () => void;
 }) {
   const router = useRouter();
   const medios = Object.keys(venta.porMedio) as MedioPago[];
   const unSoloMedio = medios.length === 1 ? medios[0] : null;
-  const editable = !venta.anulada && !venta.pendiente;
+  const editable = !soloMirar && !venta.anulada && !venta.pendiente;
 
   const [nota, setNota] = useState(venta.nota ?? "");
   // El posnet no es un medio en la base: es Mercado Pago con el ítem de recargo.
@@ -290,7 +296,7 @@ function Contenido({
         )}
       </section>
 
-      <section>
+      {(editable || venta.nota) && <section>
         <label className="mb-2 block text-xs uppercase tracking-wide text-tinta-suave" htmlFor="nota-venta">
           Nota
         </label>
@@ -303,7 +309,7 @@ function Contenido({
           placeholder="Ej: pagó con billete de $10.000"
           className="w-full rounded-control border border-linea bg-tarjeta px-3 py-2 text-sm disabled:opacity-60"
         />
-      </section>
+      </section>}
 
       {error && <Aviso tono="error">{error}</Aviso>}
 

@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ingresar } from "@/app/(panel)/entrar/acciones";
 
 export default function FormPin({ destino }: { destino: string }) {
-  const router = useRouter();
   const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [entrando, setEntrando] = useState(false);
@@ -21,8 +19,8 @@ export default function FormPin({ destino }: { destino: string }) {
       setEntrando(false);
       return;
     }
-    router.replace(destino);
-    router.refresh();
+    // Carga entera y no navegación: lo que quedó en memoria es de otro usuario.
+    window.location.assign(destino);
   }
 
   return (
@@ -32,7 +30,9 @@ export default function FormPin({ destino }: { destino: string }) {
         onChange={(e) => setPin(e.target.value)}
         type="password"
         inputMode="numeric"
-        autoComplete="current-password"
+        // Que el navegador no ofrezca guardarlo: en la compu del mostrador se lo
+        // completaría solo al empleado.
+        autoComplete="new-password"
         autoFocus
         aria-label="PIN"
         className="cifra w-full rounded-xl border border-linea bg-white px-4 py-3 text-center text-2xl tracking-[0.4em]"

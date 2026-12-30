@@ -373,6 +373,7 @@ export default function Mostrador({
   alGuardar,
   escaneo,
   tipeo,
+  esEmpleado = false,
 }: {
   fecha: string;
   productos: ProductoVendible[];
@@ -394,6 +395,8 @@ export default function Mostrador({
    * y van derecho al buscador, como si se hubieran escrito acá.
    */
   tipeo?: string | null;
+  /** el empleado vende: no ve la ganancia ni da de alta productos */
+  esEmpleado?: boolean;
 }) {
   const router = useRouter();
   const [renglones, setRenglones] = useState<RenglonCarrito[]>([]);
@@ -802,6 +805,7 @@ export default function Mostrador({
    * confirme.
    */
   async function preguntarQueEs(codigo: string) {
+    if (esEmpleado) return;
     setBuscandoCodigo(true);
     const r = await identificarCodigo(codigo);
     setBuscandoCodigo(false);
@@ -1469,7 +1473,13 @@ export default function Mostrador({
           )}
 
           {/* No lo encontró, o no es el que dice: se elige del catálogo. */}
-          {!buscandoCodigo && (
+          {esEmpleado && (
+            <p className="mt-1 text-sm">
+              Ese código no está cargado. Buscalo por nombre o cobralo escribiendo el
+              precio, y avisale a Agustín para que lo cargue.
+            </p>
+          )}
+          {!buscandoCodigo && !esEmpleado && (
             <div className="mt-2.5">
               <p className="text-xs text-tinta-suave">
                 {candidato
@@ -1959,7 +1969,7 @@ export default function Mostrador({
                   {formatearCentavos(sinRecargo)} + {formatearCentavos(recargo)} de posnet
                 </p>
               )}
-              {ganancia.centavos > 0 && (
+              {!esEmpleado && ganancia.centavos > 0 && (
                 <p className="mt-1 text-right text-xs text-tinta-suave">
                   deja{" "}
                   <span className="cifra">

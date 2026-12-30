@@ -9,6 +9,8 @@ import { BarrasPorHora, PorTurno } from "@/components/PulsoVentas";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { calcularPulso } from "@/lib/pulso-dia";
 import { formatearCentavos } from "@/lib/plata";
+import { rolActual } from "@/lib/sesion";
+import VentasEmpleado from "@/components/VentasEmpleado";
 import { listarParaVender } from "@/lib/stock";
 import {
   contarDeudores,
@@ -34,6 +36,8 @@ function uno(valor: string | string[] | undefined): string | undefined {
 }
 
 export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
+  if ((await rolActual()) !== "admin") return <VentasEmpleado />;
+
   const params = await searchParams;
   const rango = resolverRango(
     leerPeriodo(uno(params.periodo)),

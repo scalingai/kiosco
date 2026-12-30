@@ -5,11 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BotonSalir from "@/components/BotonSalir";
+import CambiarUsuario from "@/components/CambiarUsuario";
 import FondoMarca from "@/components/Lava";
 
 type Props = {
   /** Sin PIN configurado no hay sesión que cerrar, así que no se ofrece salir. */
   conSalir: boolean;
+  /** el empleado ve sólo Ventas y Vender */
+  esEmpleado: boolean;
   onNuevaVenta: () => void;
 };
 
@@ -134,10 +137,11 @@ function seccionDe(ruta: string) {
  * un fondo de color no se distingue del fondo. Un vidrio blanco funciona igual
  * sobre la parte clara y sobre la oscura del humo, y es lo que marca el activo.
  */
-export default function Menu({ conSalir, onNuevaVenta }: Props) {
+export default function Menu({ conSalir, esEmpleado, onNuevaVenta }: Props) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const activa = seccionDe(ruta);
+  const secciones = esEmpleado ? SECCIONES.filter((s) => s.href === "/ventas") : SECCIONES;
 
   useEffect(() => {
     if (!abierto) return;
@@ -190,7 +194,7 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
   const panel = (
     <div className="flex h-full flex-col items-center gap-1 px-2 py-4">
       <Link
-        href="/"
+        href={esEmpleado ? "/ventas" : "/"}
         className="mb-3 block"
         onClick={() => setAbierto(false)}
         aria-label="El Osito, inicio"
@@ -209,7 +213,7 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
       </Link>
 
       <nav aria-label="Navegación" className="flex w-full flex-col gap-0.5">
-        {SECCIONES.map((s) => item(s, activa?.href === s.href))}
+        {secciones.map((s) => item(s, activa?.href === s.href))}
       </nav>
 
       {/*
@@ -237,8 +241,9 @@ export default function Menu({ conSalir, onNuevaVenta }: Props) {
       </div>
 
       {conSalir && (
-        <div className="mt-auto pt-4">
-          <BotonSalir />
+        <div className="mt-auto flex w-full flex-col items-center gap-2 pt-4">
+          <CambiarUsuario esEmpleado={esEmpleado} />
+          {!esEmpleado && <BotonSalir />}
         </div>
       )}
     </div>
