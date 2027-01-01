@@ -1350,6 +1350,7 @@ export default function Mostrador({
           ["+ −", "cantidad"],
           ["Supr", "sacar"],
           ["F9", "ir a Cobrar"],
+          ["F2", "volver a buscar"],
           ["Esc", "borrar"],
         ].map(([tecla, que]) => (
           <span key={tecla} className="whitespace-nowrap">
