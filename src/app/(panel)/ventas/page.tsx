@@ -5,9 +5,10 @@ import TablaVentas from "@/components/TablaVentas";
 import PantallaPlanilla from "@/components/PantallaPlanilla";
 import { ProveedorBusqueda } from "@/components/BusquedaVentas";
 import Tira, { type Dato } from "@/components/Tira";
-import { BarrasPorHora, PorTurno } from "@/components/PulsoVentas";
+import { BarrasPorHora, PorLote } from "@/components/PulsoVentas";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
-import { calcularPulso } from "@/lib/pulso-dia";
+import { DIAS_RAROS, lotesDeHoy } from "@/lib/lotes-cuentas";
+import { calcularPulso, enJornada } from "@/lib/pulso-dia";
 import { formatearCentavos } from "@/lib/plata";
 import { rolActual } from "@/lib/sesion";
 import VentasEmpleado from "@/components/VentasEmpleado";
@@ -25,6 +26,7 @@ const semanaAntes = (fecha: string) =>
   new Date(Date.parse(`${fecha}T12:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
 
 const DIA_SEMANA = new Intl.DateTimeFormat("es-AR", { weekday: "short", day: "numeric", timeZone: "UTC" });
+const alPeso = (c: number) => formatearCentavos(Math.round(c / 100) * 100);
 const HORA_AR = new Intl.DateTimeFormat("es-AR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Argentina/Buenos_Aires" });
 
 export const dynamic = "force-dynamic";
@@ -57,15 +59,25 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   ]);
 
   const fechaAntes = esDia ? semanaAntes(rango.fecha) : null;
-  const nombreAntes = fechaAntes ? DIA_SEMANA.format(new Date(`${fechaAntes}T12:00:00Z`)).replace(",", "") : "";
+  const nombreAntes = fechaAntes ? DIA_SEMANA.format(new Date(`${fechaAntes}T12:00:00Z`)).replace(",", "") + (DIAS_RAROS[fechaAntes] ? ` (${DIAS_RAROS[fechaAntes].motivo})` : "") : "";
+  const horaActual = esDia && rango.esActual ? Number(HORA_AR.format(new Date())) % 24 : null;
+  const ahora = horaActual == null ? null : enJornada(horaActual);
   const pulso =
     horasHoy && horasAntes
       ? calcularPulso(
           horasHoy.porHora,
           horasAntes.porHora,
-          rango.esActual ? Number(HORA_AR.format(new Date())) % 24 : null,
+          horaActual,
         )
       : null;
+
+  const lotes = horasHoy
+    ? lotesDeHoy(
+        horasHoy.porHora.map((h) => ({ fecha: rango.fecha, hora: h.hora, ventas: h.ventas, cobradoCentavos: h.centavos, gananciaCentavos: 0 })),
+        rango.fecha,
+        ahora ?? 24,
+      )
+    : null;
 
   // El ticket promedio se saca sobre lo cobrado: una venta anulada o esperando
   // el QR no es plata que entró.
@@ -84,27 +96,37 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
       <Tira
         datos={(
           [
-            { etiqueta: "Ventas", valor: resumen.cobradas },
-            { etiqueta: "Ticket promedio", valor: formatearCentavos(ticket) },
+            {
+              etiqueta: "Ventas",
+              valor: resumen.cobradas,
+              grande: true,
+              pie: (
+                <>
+                  {esDia && resumen.cobradas > 0 && <span className="cifra-suelta block whitespace-nowrap text-sm text-tinta">{formatearCentavos(ticket)} cada una</span>}
+                  {resumen.anuladas > 0 && <span className="mt-0.5 block">{resumen.anuladas} {resumen.anuladas === 1 ? "anulada" : "anuladas"}</span>}
+                </>
+              ),
+            },
+            // En el día va adentro de Ventas; sin los gráficos hay lugar de sobra.
+            !esDia && { etiqueta: "Ticket promedio", valor: formatearCentavos(ticket), grande: true, pie: "lo que se lleva cada uno" },
             pulso && {
               etiqueta: "Por hora",
               valor: null,
-              contenido: <BarrasPorHora pulso={pulso} nombreAntes={nombreAntes} />,
+              contenido: <BarrasPorHora pulso={pulso} nombreAntes={nombreAntes} ahora={ahora} />,
             },
-            pulso && { etiqueta: "Por turno", valor: null, soloCompu: true, contenido: <PorTurno pulso={pulso} /> },
-            // Los ceros no dicen nada: pendientes y anuladas aparecen sólo cuando hay.
+            lotes && { etiqueta: "Lotes de gente", valor: null, soloCompu: true, contenido: <PorLote lotes={lotes} /> },
+            // Un cero no dice nada: aparece sólo cuando hay.
             resumen.pendientes > 0 && {
               etiqueta: "Pendientes",
               valor: resumen.pendientes,
               tono: "deuda",
               pie: "esperando el cobro",
             },
-            resumen.anuladas > 0 && { etiqueta: "Anuladas", valor: resumen.anuladas, tono: "suave" },
           ] as (Dato | false | null)[]
         ).filter((d): d is Dato => Boolean(d))}
         destacado={{
           etiqueta: "Cobrado",
-          valor: formatearCentavos(resumen.cobradoCentavos),
+          valor: alPeso(resumen.cobradoCentavos),
           tono: "pago",
           pie:
             pulso && pulso.variacion !== null ? (
@@ -113,7 +135,7 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
                   {pulso.variacion >= 0 ? "▲" : "▼"} {Math.abs(pulso.variacion)}%
                 </span>{" "}
                 vs {nombreAntes}
-                {rango.esActual ? " a esta hora" : ""} ({formatearCentavos(pulso.antesHastaAhora)})
+                {rango.esActual ? " a esta hora" : ""} ({alPeso(pulso.antesHastaAhora)})
               </span>
             ) : (
               rango.titulo
