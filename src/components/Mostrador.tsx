@@ -372,7 +372,6 @@ export default function Mostrador({
   sucursalConQr,
   alGuardar,
   escaneo,
-  tipeo,
   esEmpleado = false,
 }: {
   fecha: string;
@@ -390,11 +389,6 @@ export default function Mostrador({
   alGuardar?: () => void;
   /** un código leído fuera del mostrador; `vez` cambia en cada lectura */
   escaneo?: { codigo: string; vez: number } | null;
-  /**
-   * Letras tipeadas con la app en otra pantalla («malb»): abrieron esta hoja
-   * y van derecho al buscador, como si se hubieran escrito acá.
-   */
-  tipeo?: string | null;
   /** el empleado vende: no ve la ganancia ni da de alta productos */
   esEmpleado?: boolean;
 }) {
@@ -781,23 +775,6 @@ export default function Mostrador({
     if (escaneo) procesarActual.current(escaneo.codigo);
   }, [escaneo]);
 
-  // Cuando cambia lo tipeado afuera, se copia al buscador en el render
-  // (el patrón de React para «estado que sigue a una prop», sin efecto).
-  const [tipeoVisto, setTipeoVisto] = useState<string | null>(null);
-  if (tipeo && tipeo !== tipeoVisto) {
-    setTipeoVisto(tipeo);
-    setBusqueda(tipeo);
-  }
-  useEffect(() => {
-    if (!tipeo) return;
-    // El foco al final del texto, para seguir escribiendo sin pisar nada.
-    requestAnimationFrame(() => {
-      const c = campo.current;
-      if (!c) return;
-      c.focus();
-      c.setSelectionRange(tipeo.length, tipeo.length);
-    });
-  }, [tipeo]);
 
   /**
    * Le pregunta a los catálogos de los supermercados qué producto es ese
