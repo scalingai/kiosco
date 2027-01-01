@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * El paisaje de atrás del Inicio, para que se note el vidrio (Agus, 01/01).
+ * El paisaje de atrás de toda la app, para que se note el vidrio (Agus, 01/01).
  *
  * Es una foto quieta: el fondo animado de antes se sacó porque consumía mucha
  * memoria en la compu del mostrador. Lo único que se mueve es la entrada. Al bajar se
@@ -25,7 +25,7 @@ export default function Paisaje() {
   }, []);
 
   return (
-    <div aria-hidden className="con-paisaje pointer-events-none fixed inset-0 -z-10 m-0! overflow-hidden bg-[#5d2f42]">
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden bg-[#5d2f42]">
       <div className="paisaje-entra absolute inset-0">
         <div className="absolute inset-0 bg-[url(/paisaje/sierras-celu.webp)] bg-cover bg-center landscape:bg-[url(/paisaje/sierras-compu.webp)]" />
         <div

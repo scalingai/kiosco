@@ -1,19 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import Aparece from "@/components/Aparece";
 import CifraOculta from "@/components/CifraOculta";
+import CifraViva from "@/components/CifraViva";
 
 /**
- * La tira de cifras que va arriba de cada planilla.
+ * Las cifras que van arriba de cada planilla: la respuesta corta a «cómo
+ * venimos», sin leer la tabla.
  *
- * Es la respuesta corta a "cómo venimos", para que no haya que leer la tabla
- * para saberlo. Dos reglas que la hacen funcionar y que son las que se rompen
- * solas si cada página la arma a mano:
- *
- * - **Son cajas chicas y apretadas, no tarjetas.** Una tira de seis tarjetas
- *   con sombra y aire ocupa media pantalla y empuja la tabla abajo del pliegue,
- *   que es justo lo que uno vino a ver. Acá entran seis en una fila.
- * - **Una sola cifra es la grande.** Si todas gritan, ninguna se escucha: el
- *   resto son conteos chicos y hay UNA que es la plata del período.
+ * Desde el 01/01/2027 (Agus: «el mismo diseño para todas las páginas») son los
+ * widgets de vidrio del Inicio, con UNA cifra grande al centro, suelta sobre el
+ * paisaje: si todas gritan, ninguna se escucha. En la compu va todo en un solo
+ * renglón, con la grande en el medio, porque el alto es de la tabla; en el
+ * celular la grande va primera y las demás de a dos abajo.
  */
 
 export type Dato = {
@@ -34,99 +33,80 @@ export type Dato = {
 const TONO = {
   normal: "text-tinta",
   pago: "text-pago",
-  deuda: "text-deuda",
+  deuda: "text-deuda-honda",
   suave: "text-tinta-suave",
 } as const;
+
+const viva = (v: ReactNode) => (typeof v === "string" || typeof v === "number" ? <CifraViva texto={String(v)} /> : v);
+
+function Celda({ dato: d, n }: { dato: Dato; n: number }) {
+  const cuerpo = (
+    <>
+      <p className="text-xs font-medium leading-tight text-tinta/75">{d.etiqueta}</p>
+      {d.contenido ? (
+        <div>{d.contenido}</div>
+      ) : (
+        <div>
+          <p className={"cifra whitespace-nowrap text-xl font-semibold leading-none 2xl:text-2xl " + TONO[d.tono ?? "normal"]}>{viva(d.valor)}</p>
+          {d.pie && <p className="mt-1 text-[0.7rem] leading-tight text-tinta/75">{d.pie}</p>}
+        </div>
+      )}
+    </>
+  );
+  const clases = "flex h-full flex-col justify-between gap-2 rounded-[inherit] px-4 py-3";
+  return (
+    <Aparece
+      demora={80 + n * 70}
+      className={
+        "vidrio min-w-min " +
+        (d.soloCompu ? "max-sm:hidden " : "") +
+        // En el celular van de a dos, y la que queda suelta ocupa el renglón entero.
+        (d.contenido ? "flex-[1_1_100%] sm:flex-[2_1_13rem]" : "flex-[1_1_calc(50%-0.4rem)] sm:flex-[1_1_7.5rem]")
+      }
+    >
+      {d.href ? (
+        <Link href={d.href} className={clases + " transition-transform active:scale-[.97]"}>
+          {cuerpo}
+        </Link>
+      ) : (
+        <div className={clases}>{cuerpo}</div>
+      )}
+    </Aparece>
+  );
+}
 
 export default function Tira({
   datos,
   destacado,
 }: {
   datos: Dato[];
-  /** la cifra grande de la derecha: la que de verdad importa del período */
+  /** la cifra grande del centro: la que de verdad importa del período */
   destacado?: { etiqueta: string; valor: ReactNode; pie?: ReactNode; tono?: Dato["tono"] };
 }) {
+  const mitad = destacado ? Math.ceil(datos.length / 2) : datos.length;
+  const lado = "contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-wrap sm:gap-2.5";
   return (
-    /*
-     * En el celular se apila y la cifra grande va PRIMERA; en pantalla ancha
-     * van lado a lado con la grande a la derecha.
-     *
-     * El orden invertido no es un capricho de maquetación. Acostado, el ojo
-     * barre de izquierda a derecha y termina en la cifra grande; parado, lo
-     * primero que ve es lo de arriba. Dejar el destacado al final en el celular
-     * lo mandaba abajo de cinco recuadros, o sea a la cifra más importante a un
-     * scroll de distancia.
-     */
-    <div className="flex flex-col items-stretch gap-2 sm:flex-row in-[.al-borde]:gap-0 in-[.al-borde]:border-b in-[.al-borde]:border-linea">
-      <div className="order-2 grid min-w-0 flex-1 grid-cols-2 gap-1 rounded-xl border border-linea bg-tarjeta p-2 sm:order-1 sm:flex sm:flex-wrap sm:gap-2 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:p-0">
-        {datos.map((d) => {
-          const cuerpo = d.contenido ? (
-            <>
-              <p className="text-[0.65rem] font-medium uppercase tracking-wider text-tinta-suave">
-                {d.etiqueta}
-              </p>
-              <div className="mt-1">{d.contenido}</div>
-            </>
-          ) : (
-            <>
-              <p className="text-[0.65rem] font-medium uppercase tracking-wider text-tinta-suave">
-                {d.etiqueta}
-              </p>
-              <p
-                className={
-                  "cifra mt-1 text-lg font-semibold leading-none in-[.al-borde]:text-2xl " +
-                  TONO[d.tono ?? "normal"]
-                }
-              >
-                {d.valor}
-              </p>
-              {d.pie && (
-                <p className="mt-0.5 text-[0.65rem] leading-tight text-tinta-suave">
-                  {d.pie}
-                </p>
-              )}
-            </>
-          );
-
-          // En la planilla al borde: celdas separadas por una línea, como las columnas de la tabla.
-          const clases =
-            (d.soloCompu ? "max-sm:hidden " : "") +
-            (d.contenido ? "col-span-2 sm:min-w-64 sm:flex-[2] " : "sm:min-w-24 sm:flex-1 ") +
-            "rounded-lg px-2.5 py-1.5 in-[.al-borde]:rounded-none in-[.al-borde]:px-4 in-[.al-borde]:py-3 sm:in-[.al-borde]:border-l sm:in-[.al-borde]:border-linea sm:in-[.al-borde]:first:border-l-0";
-
-          return d.href ? (
-            <Link
-              key={d.etiqueta}
-              href={d.href}
-              className={clases + " transition-colors hover:bg-papel-hondo"}
-            >
-              {cuerpo}
-            </Link>
-          ) : (
-            <div key={d.etiqueta} className={clases}>
-              {cuerpo}
-            </div>
-          );
-        })}
-      </div>
-
+    <div className="flex flex-wrap items-stretch gap-2.5 in-[.al-borde]:px-4 in-[.al-borde]:pb-3 sm:in-[.al-borde]:px-0">
       {destacado && (
-        <div className="order-1 flex flex-col justify-center rounded-xl border border-linea bg-tarjeta px-4 py-2.5 sm:order-2 sm:min-w-56 in-[.al-borde]:rounded-none in-[.al-borde]:border-0 in-[.al-borde]:border-linea max-sm:in-[.al-borde]:border-b sm:in-[.al-borde]:border-l sm:in-[.al-borde]:px-6">
-          <p className="text-[0.65rem] uppercase tracking-wider text-tinta-suave">
-            {destacado.etiqueta}
-          </p>
-          <p
-            className={
-              "cifra mt-0.5 text-3xl font-medium leading-none " +
-              TONO[destacado.tono ?? "pago"]
-            }
-          >
+        <Aparece className="flex basis-full flex-col items-center justify-center px-3 py-3 text-center sm:order-2 sm:min-w-64 lg:basis-auto max-lg:sm:order-first max-lg:sm:basis-full [text-shadow:0_1px_14px_rgb(40_8_20/.5)]">
+          <p className="text-sm font-medium text-white/90">{destacado.etiqueta}</p>
+          <p className="cifra mt-1 text-[2.6rem] font-semibold leading-none text-white lg:text-4xl xl:text-5xl [&_button]:text-white/85 [&_button]:hover:bg-white/15">
             {/* la plata del período: se puede tapar (ver `CifraOculta`) */}
-            <CifraOculta>{destacado.valor}</CifraOculta>
+            <CifraOculta>{viva(destacado.valor)}</CifraOculta>
           </p>
-          {destacado.pie && (
-            <p className="mt-1 text-xs text-tinta-suave">{destacado.pie}</p>
-          )}
+          {destacado.pie && <p className="mt-2 text-xs text-white/90">{destacado.pie}</p>}
+        </Aparece>
+      )}
+      <div className={lado + " sm:order-1"}>
+        {datos.slice(0, mitad).map((d, n) => (
+          <Celda key={d.etiqueta} dato={d} n={n} />
+        ))}
+      </div>
+      {mitad < datos.length && (
+        <div className={lado + " sm:order-3"}>
+          {datos.slice(mitad).map((d, n) => (
+            <Celda key={d.etiqueta} dato={d} n={n + mitad} />
+          ))}
         </div>
       )}
     </div>

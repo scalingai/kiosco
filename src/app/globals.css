@@ -201,8 +201,7 @@ main:has(.ancho-completo) { max-width: none; }
 main:has(.al-borde) {
   max-width: none;
   padding-inline: 0;
-  padding-top: 0;
-  @variant escritorio { padding-bottom: 0; }
+  @variant escritorio { padding: 0.75rem 1rem 0; }
 }
 
 /* Lo que se está eligiendo con las flechas en Vender (ver `useFlechas`). Va
@@ -219,7 +218,7 @@ main:has(.al-borde) {
   outline-offset: 2px;
 }
 
-/* ── El Inicio de vidrio (Agus, 01/01/2027) ─────────────────────────────── */
+/* ── Vidrio sobre un paisaje (Agus, 01/01/2027) ─────────────────────────────── */
 
 /* Vidrio: deja pasar el paisaje, lo desenfoca y le da un filo de luz. Lleva el
    desenfoque en la MISMA caja que se anima: adentro de un padre con opacidad,
@@ -237,22 +236,57 @@ main:has(.al-borde) {
     0 10px 30px rgb(40 8 20 / 0.22);
 }
 
-/* Las planillas del Inicio. Las de más abajo no desenfocan: atrás ya está la
-   foto borroneada (ver `Paisaje`) y veinte desenfoques juntos traban la compu. */
-.inicio-vidrio {
-  /* Sobre vidrio, los grises fijos se pierden: van como tinta transparente. */
-  --color-linea: rgb(31 31 31 / 0.13);
-  --color-linea-fuerte: rgb(31 31 31 / 0.42);
-  --color-papel-hondo: rgb(31 31 31 / 0.09);
-  --color-tinta-suave: #333236;
+/*
+ * La tinta se da vuelta según dónde esté el texto. Suelto sobre el paisaje va en
+ * blanco; adentro de cualquier cosa clara (vidrio, tarjeta, campo, aviso) vuelve
+ * a ser oscuro. Así ninguna pantalla tiene que saber que atrás hay una foto.
+ * Lo pintado con un color lleno recupera SU color: un botón rojo es rojo igual.
+ */
+@layer base {
+  .sobre-paisaje {
+    --color-tinta: #ffffff;
+    --color-tinta-suave: rgb(255 255 255 / 0.86);
+    --color-linea: rgb(255 255 255 / 0.25);
+    --color-linea-fuerte: rgb(255 255 255 / 0.5);
+    --color-papel-hondo: rgb(255 255 255 / 0.18);
+    --color-acento: #ffd9d4;
+    --color-pago: #8ff0c0;
+    --color-deuda: #ffc2bb;
+    --color-deuda-honda: #ffc2bb;
+    color: var(--color-tinta);
+  }
+  .sobre-paisaje :is(
+      section, .vidrio, .hoja-tabla, .bg-tarjeta, .bg-white, .bg-papel,
+      .bg-pago-tenue, .bg-deuda-tenue, .bg-acento-tenue, [class*="bg-amber-"], [class*="bg-white/8"], [class*="bg-white/9"]
+    ) {
+    --color-tinta: #1f1f1f;
+    --color-tinta-suave: #3b3a3f;
+    --color-linea: rgb(31 31 31 / 0.13);
+    --color-linea-fuerte: rgb(31 31 31 / 0.42);
+    --color-papel-hondo: rgb(31 31 31 / 0.07);
+    --color-acento: #b91c1c;
+    --color-pago: #047857;
+    --color-deuda: #dc2626;
+    --color-deuda-honda: #a10f0f;
+    color: var(--color-tinta);
+  }
+  .sobre-paisaje .bg-tinta { --color-tinta: #1f1f1f; }
+  .sobre-paisaje .bg-acento { --color-acento: #b91c1c; }
+  .sobre-paisaje .bg-pago { --color-pago: #047857; }
+  .sobre-paisaje .bg-deuda { --color-deuda: #dc2626; }
 }
-.inicio-vidrio section {
+
+/* Las planillas. No desenfocan: la foto de atrás ya se funde a borrosa al bajar
+   (ver `Paisaje`), y veinte desenfoques juntos traban la compu. */
+.hoja-tabla { background: rgb(255 255 255 / 0.93); box-shadow: 0 8px 24px rgb(40 8 20 / 0.2); }
+.sobre-paisaje section {
   border: 0;
   border-radius: 1.6rem;
-  background: rgb(255 255 255 / 0.8);
+  background: rgb(255 255 255 / 0.88);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 24px rgb(40 8 20 / 0.16);
 }
 .inicio-vidrio section > div:first-child { background: none; padding-block: 0.6rem; }
+.sobre-paisaje section section { background: none; box-shadow: none; border-radius: 0; }
 .inicio-vidrio .vidrio section { background: none; box-shadow: none; }
 
 /* Lo que entra la primera vez que se ve (ver `Aparece`). Fuera de `.aparece`,
@@ -272,10 +306,11 @@ main:has(.al-borde) {
 .aparece .asoma { transition: opacity 0.6s ease 1.3s; }
 .aparece:not([data-visible]) .asoma { opacity: 0; }
 
-/* Cualquier pantalla del panel entra suave. Sólo opacidad: un `transform` acá
-   rompería lo que va fijo a la pantalla. El Inicio trae su propia entrada. */
-main > :not(.inicio-vidrio) { animation: entra-suave 0.35s ease-out; }
-@keyframes entra-suave { from { opacity: 0; } }
+/* Las hojas y tarjetas entran solas, aunque su pantalla no use `Aparece`. Cada
+   una en SU caja: animar la opacidad de la página entera hace que el vidrio de
+   adentro aparezca de golpe al final. */
+.hoja-tabla, main section:not(.aparece section):not(section section) { animation: entra-suave 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes entra-suave { from { opacity: 0; transform: translateY(18px); } }
 
 .paisaje-entra { animation: paisaje-entra 1.8s cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes paisaje-entra { from { opacity: 0; transform: scale(1.12); } }

@@ -44,7 +44,7 @@ export function BarrasPorHora({ pulso, nombreAntes }: { pulso: PulsoDelDia; nomb
               onPointerEnter={() => setActiva(h)}
             >
               <div
-                className={"w-full rounded-t-[3px] " + (activa === h ? "bg-pago" : "bg-tinta")}
+                className={"crece-y w-full rounded-t-[3px] " + (activa === h ? "bg-pago" : "bg-tinta")}
                 style={{ height: `${Math.max(alto, pulso.hoy[h].centavos > 0 ? 4 : 0)}%` }}
               />
               {antes > 0 && (
@@ -73,7 +73,7 @@ export function PorTurno({ pulso }: { pulso: PulsoDelDia }) {
             {t.nombre} <span className="text-[0.6rem]">{t.desde}–{t.hasta % 24}</span>
           </span>
           <span className="h-1.5 rounded-full bg-papel-hondo">
-            <span className="block h-full rounded-full bg-tinta" style={{ width: `${(t.centavos / tope) * 100}%` }} />
+            <span className="crece-x block h-full rounded-full bg-tinta" style={{ width: `${(t.centavos / tope) * 100}%` }} />
           </span>
           <span className="cifra text-right">
             {t.centavos > 0 ? formatearCentavos(t.centavos) : "—"}

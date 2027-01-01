@@ -207,7 +207,7 @@ export default function VisorCamara() {
 
   return (
     <div className="space-y-5">
-      <section className="space-y-2">
+      <section className="space-y-2 p-3">
         <div className="relative max-w-2xl overflow-hidden rounded-superficie border border-linea bg-black">
           {/* Con 2 s de colchón, para que no se vea a los saltos (VivoSuave). */}
           <VivoSuave
@@ -230,7 +230,7 @@ export default function VisorCamara() {
         )}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-lg leading-none">Grabaciones</h2>
           <select

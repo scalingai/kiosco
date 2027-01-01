@@ -1,8 +1,9 @@
+import type { Viewport } from "next";
 import AccionesFlotantes from "@/components/AccionesFlotantes";
 import AvisosEnPantalla from "@/components/AvisosEnPantalla";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
 import { asistenteConfigurado } from "@/lib/asistente";
-import FondoMarca from "@/components/Lava";
+import Paisaje from "@/components/Paisaje";
 import PedirAvisos from "@/components/PedirAvisos";
 import RegistrarSW from "@/components/RegistrarSW";
 import TirarParaRecargar from "@/components/TirarParaRecargar";
@@ -17,9 +18,11 @@ import { listarParaVender, type ProductoVendible } from "@/lib/stock";
 import { listarSucursales } from "@/lib/sucursales";
 import { contarPendientes } from "@/lib/tareas";
 
+// La barra del iPhone, del color del cielo del paisaje y no del rojo de la marca.
+export const viewport: Viewport = { themeColor: "#5d2f42" };
+
 /**
- * El armazón de la app del kiosquero: la lava de marca, el menú y la hoja de
- * trabajo blanca encima.
+ * El armazón de la app del kiosquero: el paisaje, el menú y la pantalla encima.
  *
  * Vive acá y no en el layout raíz porque la vidriera (`/tienda`) cuelga del
  * mismo raíz y NO puede tener nada de esto: ni el menú, ni —sobre todo— los
@@ -105,13 +108,11 @@ export default async function PanelLayout({
   return (
     <>
       {/*
-        El marco de marca: el verde con la lava, anclado a la PANTALLA y no al
-        documento. Fijo a propósito — al scrollear, el humo se queda quieto y
-        lo que se mueve es la hoja de trabajo, que es lo que da la sensación
-        de tarjeta apoyada encima en vez de fondo pegado al contenido.
+        El paisaje (Agus, 01/01/2027), anclado a la PANTALLA y no al documento:
+        al scrollear queda quieto y lo que se mueve son las tarjetas.
       */}
       <div className="fixed inset-0 z-0">
-        <FondoMarca />
+        <Paisaje />
       </div>
 
       {/*
@@ -128,12 +129,11 @@ export default async function PanelLayout({
           margen se sale del contenedor y la página scrolleaba 8 px de más. */}
       <div className="relative z-10 pt-14 escritorio:py-2 escritorio:pl-24">
         {/*
-          La hoja de trabajo. Arranca debajo de la barra en el celular y al
-          costado del menú en escritorio, con el filete verde alrededor: ese
-          respiro es lo único que hace leer el contenido como una tarjeta
-          apoyada sobre la marca y no como una página pintada de verde.
+          Sin hoja blanca: cada pantalla es vidrio y tarjetas sobre el paisaje.
+          `sobre-paisaje` da vuelta la tinta (el texto suelto va en blanco y el
+          de adentro de una tarjeta vuelve a ser oscuro): ver `globals.css`.
         */}
-        <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl has-[.con-paisaje]:bg-transparent has-[.con-paisaje]:shadow-none has-[.al-borde]:overflow-hidden has-[.al-borde]:bg-tarjeta escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
+        <div className="min-h-[calc(100dvh-3.5rem)] sobre-paisaje escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)]">
           {/*
             Antes esto estaba capado en 5xl (1024px) y las planillas no
             entraban: con el menú al costado sobraba pantalla y la tabla igual
