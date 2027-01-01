@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { salir } from "@/app/(panel)/entrar/acciones";
 
-export default function BotonSalir() {
+export default function BotonSalir({ className }: { className?: string }) {
   const router = useRouter();
   const ruta = usePathname();
   const [pendiente, empezar] = useTransition();
@@ -23,7 +23,7 @@ export default function BotonSalir() {
           router.refresh();
         })
       }
-      className="text-xs text-tinta-suave underline underline-offset-4 disabled:opacity-45"
+      className={className ?? "text-xs text-white/75 underline underline-offset-4 disabled:opacity-45"}
     >
       Salir
     </button>

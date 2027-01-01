@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BotonSalir from "@/components/BotonSalir";
 import CambiarUsuario from "@/components/CambiarUsuario";
-import FondoMarca from "@/components/Lava";
 
 type Props = {
   /** Sin PIN configurado no hay sesión que cerrar, así que no se ofrece salir. */
   conSalir: boolean;
   /** el empleado ve sólo Ventas y Vender */
   esEmpleado: boolean;
+  tareasPendientes?: number;
   onNuevaVenta: () => void;
 };
 
@@ -84,6 +84,30 @@ function IconoNuevaVenta() {
   );
 }
 
+function IconoTareas() {
+  return (
+    <svg {...traza}>
+      <path d="m4 6.5 1.5 1.5L8 5.5M4 12.5 5.5 14 8 11.5M4 18.5 5.5 20 8 17.5" />
+      <path d="M12 7h8M12 13h8M12 19h8" />
+    </svg>
+  );
+}
+
+function IconoCamara() {
+  return (
+    <svg {...traza}>
+      <rect x="3" y="6.5" width="12.5" height="11" rx="2.5" />
+      <path d="m15.5 10.5 5-2.5v8l-5-2.5" />
+    </svg>
+  );
+}
+
+/** Aparte de las cinco secciones (Agus, 01/01): no son planillas del negocio. */
+const ESPECIALES = [
+  { href: "/tareas", etiqueta: "Tareas", Icono: IconoTareas },
+  { href: "/camara", etiqueta: "Cámara", Icono: IconoCamara },
+] as const;
+
 /**
  * Las cinco secciones.
  *
@@ -97,7 +121,7 @@ function IconoNuevaVenta() {
  * solapa de Fiado apagaba Ventas y el menú dejaba de decirte dónde estás.
  */
 const SECCIONES = [
-  { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/", "/tareas"] },
+  { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/"] },
   {
     href: "/ventas",
     etiqueta: "Ventas",
@@ -137,10 +161,19 @@ function seccionDe(ruta: string) {
  * un fondo de color no se distingue del fondo. Un vidrio blanco funciona igual
  * sobre la parte clara y sobre la oscura del humo, y es lo que marca el activo.
  */
-export default function Menu({ conSalir, esEmpleado, onNuevaVenta }: Props) {
+function Cuenta({ n, className = "" }: { n: number; className?: string }) {
+  return (
+    <span className={"cifra flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1 text-[0.62rem] font-semibold leading-none text-acento " + className}>
+      {n}
+    </span>
+  );
+}
+
+export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNuevaVenta }: Props) {
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const activa = seccionDe(ruta);
+  const enInicio = ruta === "/";
   const secciones = esEmpleado ? SECCIONES.filter((s) => s.href === "/ventas") : SECCIONES;
 
   useEffect(() => {
@@ -192,7 +225,7 @@ export default function Menu({ conSalir, esEmpleado, onNuevaVenta }: Props) {
   );
 
   const panel = (
-    <div className="flex h-full flex-col items-center gap-1 px-2 py-4">
+    <div className="flex h-full flex-col items-center gap-1 overflow-y-auto px-2 py-4 [scrollbar-width:none]">
       <Link
         href={esEmpleado ? "/ventas" : "/"}
         className="mb-3 block"
@@ -214,6 +247,27 @@ export default function Menu({ conSalir, esEmpleado, onNuevaVenta }: Props) {
 
       <nav aria-label="Navegación" className="flex w-full flex-col gap-0.5">
         {secciones.map((s) => item(s, activa?.href === s.href))}
+        {!esEmpleado && (
+          <div className="mt-1.5 grid grid-cols-2 gap-1 border-t border-white/15 pt-2.5">
+            {ESPECIALES.map(({ href, etiqueta, Icono }) => {
+              const activo = ruta.startsWith(href);
+              return (
+                <Link key={href} href={href} aria-current={activo ? "page" : undefined} className="group flex flex-col items-center gap-1">
+                  <span
+                    className={
+                      "relative flex h-9 w-9 items-center justify-center rounded-xl border transition-colors [&_svg]:h-5 [&_svg]:w-5 " +
+                      (activo ? "border-white/25 bg-white/20 text-white" : "border-white/10 bg-white/[0.07] text-white/80 group-hover:bg-white/15 group-hover:text-white")
+                    }
+                  >
+                    <Icono />
+                    {href === "/tareas" && tareasPendientes > 0 && <Cuenta n={tareasPendientes} className="absolute -right-1 -top-1" />}
+                  </span>
+                  <span className={"text-[0.62rem] leading-none " + (activo ? "font-medium text-white" : "text-white/75 group-hover:text-white")}>{etiqueta}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </nav>
 
       {/*
@@ -262,56 +316,126 @@ export default function Menu({ conSalir, esEmpleado, onNuevaVenta }: Props) {
         {panel}
       </aside>
 
-      {/* Celular: arriba queda un solo botón, y todo lo demás sale de ahí. */}
-      {/*
-        Barra del celular. Con fondo propio (Agus, 01/12): transparente sobre la lava,
-        al scrollear la hoja blanca pasaba por debajo y el título quedaba ilegible,
-        como si la barra desapareciera. Y dice «El Osito», no el nombre de la
-        sección: la pantalla ya tiene su título y repetirlo era ruido.
-      */}
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 bg-marca/95 px-3 text-white shadow-sm backdrop-blur-md escritorio:hidden">
+      {/* Celular: un botón redondo, el logo al centro y nada más; todo lo demás
+          sale del botón. En el Inicio va transparente sobre el paisaje, con un
+          desenfoque que se desvanece: lo que pasa por abajo al scrollear no
+          compite con el logo. En el resto lleva el rojo de la marca, porque
+          abajo pasa una hoja blanca (Agus, 01/12). */}
+      <header className={"fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between px-3 escritorio:hidden " + (enInicio ? "" : "bg-marca/95 text-white shadow-sm backdrop-blur-md")}>
+        {enInicio && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-linear-to-b from-[#5d2f42]/70 to-transparent backdrop-blur-md [mask-image:linear-gradient(#000_45%,transparent)]"
+          />
+        )}
         <button
           type="button"
           onClick={() => setAbierto(true)}
-          aria-label="Abrir el menú"
+          aria-label={tareasPendientes > 0 ? `Abrir el menú (${tareasPendientes} tareas pendientes)` : "Abrir el menú"}
           aria-expanded={abierto}
-          className="rounded-xl border border-white/25 px-3 py-2 transition-colors hover:bg-white/10"
+          className={
+            "relative flex h-11 w-11 items-center justify-center rounded-full! transition-transform active:scale-90 " +
+            (enInicio ? "vidrio text-tinta" : "border border-white/25 bg-white/10 text-white")
+          }
         >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            className="h-5 w-5"
-            aria-hidden="true"
-          >
-            <path d="M4 7h16M4 12h16M4 17h16" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
+            <path d="M4 9h16M4 15.5h10" />
           </svg>
+          {tareasPendientes > 0 && <span aria-hidden className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-acento" />}
         </button>
 
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <Image src="/logo-rojo.png" alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
-          <span className="truncate font-display text-lg font-semibold leading-none">El Osito</span>
+        <span className="absolute left-1/2 flex -translate-x-1/2 items-center gap-2 text-white">
+          <Image src="/logo-rojo.png" alt="" width={32} height={32} className="h-8 w-8 rounded-[0.6rem] shadow" />
+          <span className="font-display text-lg font-semibold leading-none">El Osito</span>
         </span>
       </header>
 
-      {abierto && (
-        <div className="fixed inset-0 z-50 escritorio:hidden">
+      {/* El cajón: una hoja de vidrio a pantalla completa, con renglones grandes.
+          Está siempre montado para que se vaya tan suave como llega. */}
+      <div
+        inert={!abierto}
+        data-abierto={abierto ? "" : undefined}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Menú"
+        onClick={() => setAbierto(false)}
+        className="cajon fixed inset-0 z-50 flex flex-col bg-linear-to-r from-[#ebe7e7]/90 via-[#f3f0f0]/80 to-white/60 text-tinta backdrop-blur-2xl backdrop-saturate-150 escritorio:hidden"
+      >
+        <button
+          type="button"
+          aria-label="Cerrar el menú"
+          className="absolute right-3 top-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/60 shadow-sm active:scale-90"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5" aria-hidden>
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+
+        <nav aria-label="Menú" className="flex-1 overflow-y-auto px-5 pb-28 pt-16">
+          {secciones.map(({ href, etiqueta, Icono }, n) => {
+            const activo = activa?.href === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={activo ? "page" : undefined}
+                style={{ "--n": n } as CSSProperties}
+                className={"renglon flex items-center gap-4 rounded-2xl px-3 py-3 text-[1.35rem] font-medium tracking-tight active:bg-tinta/10 " + (activo ? "bg-white/65 text-acento" : "")}
+              >
+                <Icono />
+                {etiqueta}
+              </Link>
+            );
+          })}
+
+          {!esEmpleado && (
+            <>
+              <p style={{ "--n": 5 } as CSSProperties} className="renglon px-3 pb-2 pt-6 text-sm font-medium text-tinta-suave">
+                Especiales
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {ESPECIALES.map(({ href, etiqueta, Icono }, n) => {
+                  const activo = ruta.startsWith(href);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={activo ? "page" : undefined}
+                      style={{ "--n": 6 + n } as CSSProperties}
+                      className={"renglon flex min-h-28 flex-col justify-between rounded-3xl bg-white/65 p-4 shadow-sm active:bg-white " + (activo ? "text-acento" : "")}
+                    >
+                      <Icono />
+                      <span>
+                        <span className="block text-lg font-medium leading-tight tracking-tight">{etiqueta}</span>
+                        <span className="block text-xs text-tinta-suave">
+                          {href === "/camara" ? "En vivo y grabaciones" : tareasPendientes ? `${tareasPendientes} ${tareasPendientes === 1 ? "pendiente" : "pendientes"}` : "Todo hecho"}
+                        </span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </nav>
+
+        <div style={{ "--n": 8 } as CSSProperties} className="renglon absolute inset-x-5 bottom-6 flex items-center justify-between gap-3">
           <button
             type="button"
-            aria-label="Cerrar el menú"
-            onClick={() => setAbierto(false)}
-            className="absolute inset-0 bg-tinta/35"
-          />
-          {/* El cajón es la MISMA superficie que la columna de escritorio: si
-              fuera una hoja blanca, abrir el menú cambiaría de app. */}
-          <div className="absolute inset-y-0 left-0 w-28 overflow-hidden shadow-2xl">
-            <FondoMarca velo="parejo" />
-            <div className="relative h-full">{panel}</div>
-          </div>
+            onClick={onNuevaVenta}
+            className="flex min-h-control-g items-center gap-2 rounded-full bg-acento px-6 text-base font-semibold text-white shadow-lg shadow-acento/30 active:scale-95"
+          >
+            <IconoNuevaVenta />
+            Vender
+          </button>
+          {conSalir && (
+            <div className="flex items-center rounded-full bg-white/75 px-1 shadow-md" onClick={(e) => e.stopPropagation()}>
+              <CambiarUsuario esEmpleado={esEmpleado} redondo />
+              {!esEmpleado && <BotonSalir className="min-h-control-g rounded-full px-4 text-sm font-medium active:bg-tinta/10 disabled:opacity-45" />}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </>
   );
 }

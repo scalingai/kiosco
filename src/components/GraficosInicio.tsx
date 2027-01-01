@@ -69,8 +69,9 @@ export function CarreraDelDia({
   const W = 600;
   const H = 200;
   const base = H - 26;
+  const techo = 24; // lugar para el rótulo de arriba de todo
   const x = (i: number) => 4 + ((i - primera) / Math.max(1, 23 - primera)) * (W - 8);
-  const y = (v: number) => base - (v / tope) * (base - 12);
+  const y = (v: number) => base - (v / tope) * (base - techo);
   const linea = (s: number[], hasta: number) =>
     s.slice(primera, hasta + 1).map((v, i) => `${i ? "L" : "M"}${x(i + primera).toFixed(1)},${y(v).toFixed(1)}`).join("");
   const hastaHoy = Math.max(primera, Math.min(23, horaActual));
@@ -98,6 +99,12 @@ export function CarreraDelDia({
         }}
         onPointerLeave={() => setActiva(null)}
       >
+        <defs>
+          <linearGradient id="relleno-hoy" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--color-tinta)" stopOpacity="0.22" />
+            <stop offset="1" stopColor="var(--color-tinta)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
             <line x1={0} x2={W} y1={y(tope * f)} y2={y(tope * f)} stroke="var(--color-linea)" />
@@ -115,9 +122,10 @@ export function CarreraDelDia({
             </text>
           ) : null,
         )}
-        <path d={linea(antes, 23)} fill="none" stroke="var(--color-linea-fuerte)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        <path d={linea(hoy, hastaHoy)} fill="none" stroke="var(--color-tinta)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-        <circle cx={x(hastaHoy)} cy={y(hoy[hastaHoy])} r={5} fill="var(--color-tinta)" stroke="var(--color-tarjeta)" strokeWidth={2} />
+        <path d={linea(antes, 23)} pathLength={1} strokeDasharray="1 2" className="dibuja" fill="none" stroke="var(--color-linea-fuerte)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={`${linea(hoy, hastaHoy)}L${x(hastaHoy).toFixed(1)},${base}L${x(primera).toFixed(1)},${base}Z`} className="asoma" fill="url(#relleno-hoy)" />
+        <path d={linea(hoy, hastaHoy)} pathLength={1} strokeDasharray="1 2" className="dibuja" fill="none" stroke="var(--color-tinta)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
+        <circle className="asoma" cx={x(hastaHoy)} cy={y(hoy[hastaHoy])} r={5} fill="var(--color-tinta)" stroke="var(--color-tarjeta)" strokeWidth={2} />
         {i != null && <line x1={x(i)} x2={x(i)} y1={8} y2={base} stroke="var(--color-tinta-suave)" />}
       </svg>
       <Leyenda
@@ -166,7 +174,7 @@ export function BarrasPorDia({
           </div>
         ))}
         <div className="absolute inset-0 flex items-end gap-[2px] border-b border-linea-fuerte">
-          {dias.map((x) => {
+          {dias.map((x, n) => {
             const total = (x.cobradoCentavos / tope) * (alto - 14);
             const gana = Math.max(0, Math.min(total, (x.gananciaCentavos / tope) * (alto - 14)));
             return (
@@ -177,7 +185,8 @@ export function BarrasPorDia({
                 onMouseEnter={() => setActivo(x.fecha)}
                 onFocus={() => setActivo(x.fecha)}
                 onClick={() => setActivo(x.fecha)}
-                className={"flex h-full min-w-0 flex-1 flex-col items-center justify-end " + (activo === x.fecha ? "bg-papel-hondo" : "")}
+                className={"crece-y flex h-full min-w-0 flex-1 flex-col items-center justify-end " + (activo === x.fecha ? "bg-papel-hondo" : "")}
+                style={{ transitionDelay: `${200 + n * 22}ms` }}
               >
                 <span
                   className="w-full max-w-6 rounded-t-[4px]"

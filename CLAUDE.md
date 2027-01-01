@@ -389,7 +389,8 @@ posición en pantalla (`src/lib/flechas.ts`). Un botón nuevo adentro de un
 `[data-zona]` entra solo; un campo nuevo lleva `data-suelta`.
 
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
-Stock, Pedidos y Finanzas, más el botón de Vender. Llegó a tener once entradas
+Stock, Pedidos y Finanzas, más el botón de Vender. Tareas y Cámara van aparte, como
+«Especiales» (2027-01-01, pedido de Agus): no son planillas del negocio. Llegó a tener once entradas
 planas y el problema no era el largo: Fiado es una venta que todavía no se
 cobró, Historial es la misma venta en orden, y Compras es de dónde salió lo que
 hay en Stock. Como entradas sueltas te obligaban a saber de antemano en qué
@@ -428,6 +429,14 @@ abajo, el período elegido. Las cuentas son puras y con test (`tablero-cuentas.t
 consultas propias en `tablero.ts`. Un período en curso se compara con el anterior cortado
 a la misma altura, y una conclusión sin datos que la sostengan no se escribe. Con el ojito
 cerrado se borronean todas las cifras (`Discreto`): la compu la ve el cliente.
+
+**El Inicio es de vidrio sobre un paisaje** (2027-01-01, pedido de Agus: «como si
+fueran widgets», «que nada aparezca de golpe»). La cifra de hoy al centro, cuatro
+widgets (`Widgets.tsx`), y el período plegado en `Desplegable`. El paisaje es una foto
+QUIETA: un fondo animado ya se sacó por la memoria de la compu del mostrador. El
+desenfoque (`.vidrio`) va sólo en lo de arriba y en la MISMA caja que se anima (adentro de
+un padre con opacidad aparece de golpe); las tarjetas de abajo van sobre la foto ya
+borroneada. Lo que entra se envuelve en `Aparece`, y se anima una sola vez.
 
 **Las cuatro planillas comparten el mismo esqueleto**, en este orden:
 `Solapas` (con `BarraPeriodo` al lado) → `Tira` de KPIs → `Tabla`. El período sale siempre

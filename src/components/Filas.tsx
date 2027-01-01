@@ -35,7 +35,7 @@ export default function Filas({ filas, vacio }: { filas: FilaCorta[]; vacio: str
           {f.pie && <p className="truncate text-[0.7rem] text-tinta-suave">{f.pie}</p>}
           {f.parte != null && (
             <span className="mt-1 block h-1 overflow-hidden rounded-full bg-papel-hondo">
-              <span className={"block h-full rounded-full " + (f.tono === "pago" ? "bg-pago" : "bg-tinta/60")} style={{ width: `${Math.max(1, Math.min(100, f.parte * 100))}%` }} />
+              <span className={"crece-x block h-full rounded-full " + (f.tono === "pago" ? "bg-pago" : "bg-tinta/60")} style={{ width: `${Math.max(1, Math.min(100, f.parte * 100))}%` }} />
             </span>
           )}
         </li>

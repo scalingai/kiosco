@@ -59,6 +59,8 @@
   --color-pago-tenue: #d1fae5;
   --color-deuda: #dc2626;
   --color-deuda-tenue: #fee2e2;
+  /* La deuda sobre vidrio: el rojo de siempre no se lee con un paisaje atrás. */
+  --color-deuda-honda: #a10f0f;
 
   /*
    * ── Proporciones ──────────────────────────────────────────────────────
@@ -215,4 +217,80 @@ main:has(.al-borde) {
   background-color: var(--color-acento);
   outline-color: var(--color-tinta);
   outline-offset: 2px;
+}
+
+/* ── El Inicio de vidrio (Agus, 01/01/2027) ─────────────────────────────── */
+
+/* Vidrio: deja pasar el paisaje, lo desenfoca y le da un filo de luz. Lleva el
+   desenfoque en la MISMA caja que se anima: adentro de un padre con opacidad,
+   el desenfoque aparece de golpe recién al final. */
+.vidrio {
+  border-radius: 1.6rem;
+  background:
+    linear-gradient(145deg, rgb(255 255 255 / 0.68), rgb(255 255 255 / 0.5) 45%, rgb(255 255 255 / 0.62));
+  -webkit-backdrop-filter: blur(16px) saturate(1.7) brightness(1.3);
+  backdrop-filter: blur(16px) saturate(1.7) brightness(1.3);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    inset 1px 0 0 rgb(255 255 255 / 0.4),
+    inset 0 -1px 1px rgb(255 255 255 / 0.3),
+    0 10px 30px rgb(40 8 20 / 0.22);
+}
+
+/* Las planillas del Inicio. Las de más abajo no desenfocan: atrás ya está la
+   foto borroneada (ver `Paisaje`) y veinte desenfoques juntos traban la compu. */
+.inicio-vidrio {
+  /* Sobre vidrio, los grises fijos se pierden: van como tinta transparente. */
+  --color-linea: rgb(31 31 31 / 0.13);
+  --color-linea-fuerte: rgb(31 31 31 / 0.42);
+  --color-papel-hondo: rgb(31 31 31 / 0.09);
+  --color-tinta-suave: #333236;
+}
+.inicio-vidrio section {
+  border: 0;
+  border-radius: 1.6rem;
+  background: rgb(255 255 255 / 0.8);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 8px 24px rgb(40 8 20 / 0.16);
+}
+.inicio-vidrio section > div:first-child { background: none; padding-block: 0.6rem; }
+.inicio-vidrio .vidrio section { background: none; box-shadow: none; }
+
+/* Lo que entra la primera vez que se ve (ver `Aparece`). Fuera de `.aparece`,
+   `dibuja` y `crece-*` no hacen nada: se ven terminados. */
+.aparece {
+  transition:
+    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--demora, 0ms),
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--demora, 0ms);
+}
+.aparece:not([data-visible]) { opacity: 0; transform: translateY(26px) scale(0.95); }
+.aparece .dibuja { stroke-dashoffset: 0; transition: stroke-dashoffset 1.5s cubic-bezier(0.4, 0, 0.1, 1) calc(var(--demora, 0ms) + 250ms); }
+.aparece:not([data-visible]) .dibuja { stroke-dashoffset: var(--largo, 1); }
+.aparece .crece-x { transform-origin: left; transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1) 250ms; }
+.aparece:not([data-visible]) .crece-x { transform: scaleX(0); }
+.aparece .crece-y { transform-origin: bottom; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1) 250ms; }
+.aparece:not([data-visible]) .crece-y { transform: scaleY(0); }
+.aparece .asoma { transition: opacity 0.6s ease 1.3s; }
+.aparece:not([data-visible]) .asoma { opacity: 0; }
+
+/* Cualquier pantalla del panel entra suave. Sólo opacidad: un `transform` acá
+   rompería lo que va fijo a la pantalla. El Inicio trae su propia entrada. */
+main > :not(.inicio-vidrio) { animation: entra-suave 0.35s ease-out; }
+@keyframes entra-suave { from { opacity: 0; } }
+
+.paisaje-entra { animation: paisaje-entra 1.8s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes paisaje-entra { from { opacity: 0; transform: scale(1.12); } }
+
+/* El menú del celular: la hoja de vidrio y sus renglones, uno atrás del otro. */
+.cajon { visibility: hidden; opacity: 0; transition: opacity 0.3s ease, visibility 0s 0.3s; }
+.cajon[data-abierto] { visibility: visible; opacity: 1; transition: opacity 0.3s ease; }
+.cajon .renglon { opacity: 0; transform: translateX(-22px); transition: opacity 0.2s, transform 0.2s; }
+.cajon[data-abierto] .renglon {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.4s ease calc(var(--n) * 38ms + 60ms),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--n) * 38ms + 60ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .aparece, .aparece *, .cajon .renglon { transition-delay: 0s !important; }
 }

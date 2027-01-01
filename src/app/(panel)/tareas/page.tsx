@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import CabeceraInicio from "@/components/CabeceraInicio";
+import CabeceraEspecial from "@/components/CabeceraEspecial";
 import ActivarAvisos from "@/components/ActivarAvisos";
 import ListaTareas, { type TareaEnPantalla } from "@/components/ListaTareas";
 import { listarAparatos, llavePublica } from "@/lib/avisos";
@@ -32,7 +32,7 @@ export default async function PaginaTareas() {
 
   return (
     <div className="space-y-3">
-      <CabeceraInicio activa="/tareas" pendientes={pendientes.length} />
+      <CabeceraEspecial titulo="Tareas" />
 
       <ActivarAvisos
         llave={llave}

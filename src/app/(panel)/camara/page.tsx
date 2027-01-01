@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import CabeceraInicio from "@/components/CabeceraInicio";
+import CabeceraEspecial from "@/components/CabeceraEspecial";
 import VisorCamara from "@/components/VisorCamara";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +10,11 @@ export const metadata: Metadata = { title: "Cámara · El Osito" };
 export default function PaginaCamara() {
   return (
     <div className="space-y-3">
-      <CabeceraInicio activa="/camara">
+      <CabeceraEspecial titulo="Cámara">
         <Link href="/camara/transmisor" className="text-sm text-acento hover:underline">
           Abrir el transmisor
         </Link>
-      </CabeceraInicio>
+      </CabeceraEspecial>
       <VisorCamara />
     </div>
   );
