@@ -1599,6 +1599,19 @@ export async function facturarCobroMp(mpId: string): Promise<Resultado<unknown>>
   }
 }
 
+/** Reintenta las facturas que ARCA rechazó, por tandas: se vuelve a llamar mientras `quedan`. */
+export async function reintentarFacturas(tope?: number): Promise<Resultado<unknown>> {
+  await exigirAdmin();
+  try {
+    const { reintentarRechazadas } = await import("@/lib/arca/facturacion");
+    const datos = await reintentarRechazadas(tope);
+    revalidatePath("/", "layout");
+    return { ok: true, datos };
+  } catch (error) {
+    return { ok: false, error: mensaje(error) };
+  }
+}
+
 /** Prende la factura automática de cada cobro con venta, desde ahora (o `desde`). */
 export async function prenderFacturacion(desde?: string | null): Promise<Resultado<unknown>> {
   await exigirAdmin();
