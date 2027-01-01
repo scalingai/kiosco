@@ -5,6 +5,7 @@ import AvisosEnPantalla from "@/components/AvisosEnPantalla";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
 import { asistenteConfigurado, type Quien } from "@/lib/asistente";
 import Paisaje from "@/components/Paisaje";
+import PasoDePagina from "@/components/PasoDePagina";
 import PedirAvisos from "@/components/PedirAvisos";
 import RegistrarSW from "@/components/RegistrarSW";
 import TirarParaRecargar from "@/components/TirarParaRecargar";
@@ -168,6 +169,7 @@ export default async function PanelLayout({
       {esAdmin && <PedirAvisos llave={llaveAvisos} />}
       {esAdmin && <AvisosEnPantalla />}
       {haySesionAbierta && <TirarParaRecargar />}
+      <PasoDePagina />
       <AltoPantalla />
       <RegistrarSW />
     </>

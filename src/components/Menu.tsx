@@ -148,6 +148,14 @@ function seccionDe(ruta: string) {
   );
 }
 
+/** En qué orden está una pantalla en el menú: dice de qué lado entra (`PasoDePagina`). */
+export function lugarEnElMenu(ruta: string): number {
+  const s = seccionDe(ruta);
+  if (s) return SECCIONES.indexOf(s);
+  const e = ESPECIALES.findIndex((x) => ruta.startsWith(x.href));
+  return SECCIONES.length + Math.max(0, e);
+}
+
 /**
  * El menú: una columna angosta en pantalla grande, un cajón en el celular.
  *

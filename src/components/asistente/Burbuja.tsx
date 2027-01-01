@@ -53,7 +53,9 @@ export default function BurbujaAsistente({ configurado, quienes }: { configurado
   const [elegido, setElegido] = useState<Quien>(quienes[0]);
   const [estados, setEstados] = useState<Partial<Record<Quien, EstadoChat>>>({});
   const panelRef = useRef<HTMLDivElement>(null);
-  const { anchor, style, handlers, consumeDragClick } = useDockPosition(LADO, abierto);
+  const burbujaRef = useRef<HTMLButtonElement>(null);
+  // La burbuja no se corre al abrir: se achica en su lugar y el chat sale de ahí.
+  const { anchor, style, handlers, consumeDragClick } = useDockPosition(LADO);
 
   // La posición y la pestaña salen de localStorage: recién en el cliente.
   useEffect(() => {
@@ -93,6 +95,16 @@ export default function BurbujaAsistente({ configurado, quienes }: { configurado
     }
   }
 
+  /** El chat crece desde el centro de la burbuja, y al cerrar vuelve ahí. */
+  function apuntarALaBurbuja() {
+    const p = panelRef.current;
+    const b = burbujaRef.current;
+    if (!p || !b) return;
+    const r = b.getBoundingClientRect();
+    // offset*: dónde está el panel sin contar que cerrado está achicado.
+    p.style.transformOrigin = `${r.left + r.width / 2 - p.offsetLeft}px ${r.top + r.height / 2 - p.offsetTop}px`;
+  }
+
   const anotarEstado = useCallback(
     (q: Quien, e: EstadoChat) => setEstados((p) => (p[q]?.texto === e.texto ? p : { ...p, [q]: e })),
     [],
@@ -102,9 +114,12 @@ export default function BurbujaAsistente({ configurado, quienes }: { configurado
 
   return (
     <>
-      {!abierto && (
         <button
+          ref={burbujaRef}
           type="button"
+          data-escondida={abierto || undefined}
+          tabIndex={abierto ? -1 : undefined}
+          aria-hidden={abierto}
           {...handlers}
           onClick={() => {
             if (consumeDragClick()) return; // fue un arrastre, no un toque
@@ -112,35 +127,34 @@ export default function BurbujaAsistente({ configurado, quienes }: { configurado
             // Tiene que pasar DENTRO del toque: el iPhone sólo saca el teclado si el foco
             // llega en el mismo gesto, por eso el flushSync (el panel deja de ser invisible
             // antes de enfocar) y no un efecto después del render.
+            apuntarALaBurbuja();
             flushSync(() => setAbierto(true));
             caja(elegido)?.focus({ preventScroll: true });
           }}
           aria-label="Abrir el asistente"
           title="Asistente (podés moverlo)"
           style={style}
-          className="z-40 flex select-none items-center justify-center vidrio burbuja text-marca transition-[filter] hover:brightness-105 active:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
+          className="z-40 flex select-none items-center justify-center vidrio burbuja burbuja-chat text-marca hover:brightness-105 active:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
         >
           <Chispa size={24} />
         </button>
-      )}
 
       <div
         ref={panelRef}
         role="dialog"
         aria-label={`Asistente de ${NOMBRE_DE[elegido]}`}
         aria-hidden={!abierto}
+        data-abierto={abierto || undefined}
         className={
           "chat-vidrio fixed z-50 flex flex-col overflow-hidden " +
           // Celular: pantalla completa, con los márgenes del notch y de la barra de gestos.
           "inset-0 pt-[env(safe-area-inset-top,0px)] " +
           // Compu: la ventana flotante contra la pared donde quedó el globito.
           "escritorio:inset-auto escritorio:bottom-6 escritorio:rounded-[1.6rem] escritorio:border escritorio:border-white/60 escritorio:pt-0 escritorio:shadow-2xl escritorio:shadow-black/15 " +
-          "escritorio:transition-[width,height] escritorio:duration-300 " +
           (grande
             ? "escritorio:top-6 escritorio:h-auto escritorio:w-[min(960px,calc(100vw-9rem))] "
             : "escritorio:h-[min(720px,calc(100dvh-3rem))] escritorio:w-[420px] ") +
-          (anchor.side === "left" ? "escritorio:left-[7.5rem] " : "escritorio:right-6 ") +
-          (abierto ? "" : "pointer-events-none invisible opacity-0")
+          (anchor.side === "left" ? "escritorio:left-[7.5rem]" : "escritorio:right-6")
         }
       >
         {quienes.map((q) => (

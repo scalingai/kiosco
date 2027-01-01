@@ -368,10 +368,11 @@ export function useDockPosition(size: number, chatAbierto = false, margenDerecho
       top: 0,
       width: size,
       height: size,
-      transform: `translate3d(${x}px, ${y}px, 0)`,
+      // `translate` y no `transform`: así el `scale` de la animación de abrir no lo corre de lugar.
+      translate: `${x}px ${y}px`,
       // Sin transición mientras arrastra (tiene que seguir el dedo), con transición al soltar
       // para que se vea el imán.
-      transition: dragging ? "none" : "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)",
+      transition: dragging ? "none" : "translate 260ms cubic-bezier(0.22, 1, 0.36, 1)",
       touchAction: "none", // sin esto, en celular el navegador scrollea en vez de dejarte arrastrar
       cursor: dragging ? "grabbing" : "grab",
     } as React.CSSProperties,
