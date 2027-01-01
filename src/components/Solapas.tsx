@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import CentrarActiva from "@/components/CentrarActiva";
 
 /**
  * Las solapas de adentro de una sección.
@@ -39,10 +40,10 @@ export default function Solapas({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea in-[.al-borde]:px-4 in-[.al-borde]:pt-2.5 sm:in-[.al-borde]:px-6">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-1 in-[.al-borde]:px-4 in-[.al-borde]:pb-3 sm:in-[.al-borde]:px-0">
       <h1 className="sr-only">{titulo}</h1>
-      <div className="flex max-w-full min-w-0 items-center gap-2 self-end">
-      <nav className="-mb-px flex max-w-full gap-1 self-end overflow-x-auto">
+      <div className="flex max-w-full min-w-0 items-center gap-2">
+      <nav className="vidrio flex max-w-full gap-0.5 overflow-x-auto rounded-full! p-1 [scrollbar-width:none]">
         {solapas.map(({ href, etiqueta, cuenta }) => {
           const esta = href.split("?")[0] === activa.split("?")[0];
           return (
@@ -51,10 +52,10 @@ export default function Solapas({
               href={href}
               aria-current={esta ? "page" : undefined}
               className={
-                "flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors " +
+                "flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors " +
                 (esta
-                  ? "border-acento font-medium text-tinta"
-                  : "border-transparent text-tinta-suave hover:border-linea-fuerte hover:text-tinta")
+                  ? "bg-white font-medium text-tinta shadow-sm"
+                  : "text-tinta/80 hover:bg-white/40 hover:text-tinta")
               }
             >
               {etiqueta}
@@ -71,10 +72,11 @@ export default function Solapas({
             </Link>
           );
         })}
+        <CentrarActiva ruta={activa} />
       </nav>
-      {junto && <div className="shrink-0 pb-1">{junto}</div>}
+      {junto && <div className="shrink-0">{junto}</div>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1.5">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{children}</div>}
     </header>
   );
 }

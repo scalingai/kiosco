@@ -57,7 +57,7 @@ export default function BarraPeriodo({
         <Flecha href={siguiente ? url(rango.periodo, siguiente) : null} />
       </div>
 
-      <div className="flex items-center gap-0.5 rounded-lg bg-papel-hondo p-0.5">
+      <div className="flex items-center gap-0.5 rounded-full bg-papel-hondo p-0.5">
         {PERIODOS.map((p) => {
           const activo = p === rango.periodo;
           return (
@@ -66,7 +66,7 @@ export default function BarraPeriodo({
               href={url(p, rango.fecha)}
               aria-current={activo ? "page" : undefined}
               className={
-                "rounded-md px-2 py-1 sm:px-3 text-sm transition-colors " +
+                "rounded-full px-2 py-1 sm:px-3.5 text-sm transition-colors " +
                 (activo
                   ? "bg-tarjeta font-medium text-tinta shadow-sm"
                   : "text-tinta-suave hover:text-tinta")
@@ -101,7 +101,7 @@ function Flecha({ href, atras }: { href: string | null; atras?: boolean }) {
     </svg>
   );
 
-  const clases = "rounded-md p-1.5 transition-colors";
+  const clases = "rounded-full p-1.5 transition-colors";
 
   if (!href) {
     return (

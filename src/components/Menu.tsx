@@ -173,7 +173,6 @@ export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNue
   const ruta = usePathname();
   const [abierto, setAbierto] = useState(false);
   const activa = seccionDe(ruta);
-  const enInicio = ruta === "/";
   const secciones = esEmpleado ? SECCIONES.filter((s) => s.href === "/ventas") : SECCIONES;
 
   useEffect(() => {
@@ -317,26 +316,19 @@ export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNue
       </aside>
 
       {/* Celular: un botón redondo, el logo al centro y nada más; todo lo demás
-          sale del botón. En el Inicio va transparente sobre el paisaje, con un
-          desenfoque que se desvanece: lo que pasa por abajo al scrollear no
-          compite con el logo. En el resto lleva el rojo de la marca, porque
-          abajo pasa una hoja blanca (Agus, 01/12). */}
-      <header className={"fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between px-3 escritorio:hidden " + (enInicio ? "" : "bg-marca/95 text-white shadow-sm backdrop-blur-md")}>
-        {enInicio && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-linear-to-b from-[#5d2f42]/70 to-transparent backdrop-blur-md [mask-image:linear-gradient(#000_45%,transparent)]"
-          />
-        )}
+          sale del botón. Transparente sobre el paisaje, con un desenfoque que se
+          desvanece: lo que pasa por abajo al scrollear no compite con el logo. */}
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between px-3 escritorio:hidden">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-linear-to-b from-[#5d2f42]/80 to-transparent backdrop-blur-md [mask-image:linear-gradient(#000_60%,transparent)]"
+        />
         <button
           type="button"
           onClick={() => setAbierto(true)}
           aria-label={tareasPendientes > 0 ? `Abrir el menú (${tareasPendientes} tareas pendientes)` : "Abrir el menú"}
           aria-expanded={abierto}
-          className={
-            "relative flex h-11 w-11 items-center justify-center rounded-full! transition-transform active:scale-90 " +
-            (enInicio ? "vidrio text-tinta" : "border border-white/25 bg-white/10 text-white")
-          }
+          className="vidrio relative flex h-11 w-11 items-center justify-center rounded-full! text-tinta transition-transform active:scale-90"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
             <path d="M4 9h16M4 15.5h10" />

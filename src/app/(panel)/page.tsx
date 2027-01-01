@@ -1,16 +1,15 @@
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import Aparece from "@/components/Aparece";
 import BarraPeriodo from "@/components/BarraPeriodo";
 import CifraOculta from "@/components/CifraOculta";
-import CifraQueCuenta from "@/components/CifraQueCuenta";
+import CifraViva from "@/components/CifraViva";
 import Desplegable from "@/components/Desplegable";
 import Discreto from "@/components/Discreto";
 import Filas from "@/components/Filas";
 import { BarrasPorDia, CarreraDelDia } from "@/components/GraficosInicio";
 import { MapaDeHoras } from "@/components/GraficosVentas";
-import Paisaje from "@/components/Paisaje";
 import Planilla from "@/components/Planilla";
 import RefrescarSolo from "@/components/RefrescarSolo";
 import Tira from "@/components/Tira";
@@ -47,9 +46,6 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "El Osito" };
-
-// La barra del iPhone, del color del cielo del paisaje y no del rojo de la marca.
-export const viewport: Viewport = { themeColor: "#5d2f42" };
 
 const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const alPeso = (centavos: number) => formatearCentavos(Math.round(centavos / 100) * 100);
@@ -205,7 +201,6 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   return (
     <div className="inicio-vidrio ancho-completo space-y-3">
-      <Paisaje />
       <h1 className="sr-only">Inicio</h1>
       <RefrescarSolo cadaMs={120_000} />
 
@@ -224,7 +219,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
           <p className="text-sm font-medium text-white/90">Cobrado hoy · {fechaLarga(hoy)}</p>
           <p className="cifra mt-2 text-[2.9rem] font-semibold leading-none min-[400px]:text-[3.4rem] sm:text-7xl [&_button]:text-white/85 [&_button]:hover:bg-white/15">
             <CifraOculta>
-              <CifraQueCuenta valor={deHoy.cobradoCentavos} plata />
+              <CifraViva texto={alPeso(deHoy.cobradoCentavos)} />
             </CifraOculta>
           </p>
           {contraAntes != null && contraAntes <= 300 && (
@@ -241,7 +236,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             etiqueta="Ganancia hoy"
             demora={120}
             tono={gananciaHoy < 0 ? "text-deuda" : "text-tinta"}
-            valor={deHoy.conCostoCentavos ? <CifraQueCuenta valor={gananciaHoy} plata /> : "—"}
+            valor={deHoy.conCostoCentavos ? <CifraViva texto={alPeso(gananciaHoy)} /> : "—"}
             pie={deHoy.conCostoCentavos ? "de lo que tiene costo" : "sin costos todavía"}
             dibujo={quedaDeCada100 != null && <Anillo parte={quedaDeCada100} color="var(--color-pago)" />}
           />
@@ -249,14 +244,14 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             etiqueta="Ventas hoy"
             href="/ventas"
             demora={200}
-            valor={<CifraQueCuenta valor={deHoy.ventas} />}
+            valor={<CifraViva texto={String(deHoy.ventas)} />}
             pie={deHoy.ventas ? `${alPeso(deHoy.cobradoCentavos / deHoy.ventas)} cada una` : "ninguna todavía"}
             dibujo={<Barritas valores={horasHastaAhora} />}
           />
           <Widget
             etiqueta={`${mayuscula(diaNombre)} pasado`}
             demora={280}
-            valor={cerroAntes ? <CifraQueCuenta valor={cerroAntes} plata /> : "—"}
+            valor={cerroAntes ? <CifraViva texto={alPeso(cerroAntes)} /> : "—"}
             pie={antesAEstaHora != null ? `a esta hora iba ${alPeso(antesAEstaHora)}` : "sin ventas ese día"}
             dibujo={vamosPor != null && <Anillo parte={vamosPor} />}
           />
@@ -265,7 +260,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
             href="/compras?por=estado&impagas=1"
             demora={360}
             tono={aProveedores ? "text-deuda-honda" : "text-tinta"}
-            valor={<CifraQueCuenta valor={aProveedores} plata />}
+            valor={<CifraViva texto={alPeso(aProveedores)} />}
             pie={
               <>
                 {deudas.length ? `a ${deudas.length} ${deudas.length === 1 ? "proveedor" : "proveedores"}` : "todo pago"}
@@ -327,7 +322,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
         {/* De acá para abajo manda el período. Plegado, salvo que se venga eligiendo uno. */}
         <Desplegable abrir="Ver todo el análisis" cerrar="Cerrar el análisis" abierto={params.periodo !== undefined}>
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[1.6rem] bg-white/80 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-2">
           <h2 className="text-sm font-semibold">{rango.titulo} en detalle</h2>
           <BarraPeriodo rango={rango} base="/" />
         </div>

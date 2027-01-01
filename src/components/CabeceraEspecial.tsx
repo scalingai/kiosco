@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
  */
 export default function CabeceraEspecial({ titulo, children }: { titulo: string; children?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea py-2">
+    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1 pb-1">
       <h1 className="text-lg">{titulo}</h1>
       {children}
     </header>

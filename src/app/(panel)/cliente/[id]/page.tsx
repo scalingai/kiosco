@@ -51,7 +51,7 @@ export default async function Ficha({ params }: PageProps<"/cliente/[id]">) {
         </p>
       </section>
 
-      <section>
+      <section className="overflow-hidden px-4 py-4 sm:px-5">
         <h2 className="font-display text-xl leading-none">Movimientos</h2>
         {movimientos.length === 0 ? (
           <p className="mt-3 rounded-2xl border border-dashed border-linea px-4 py-8 text-center text-sm text-tinta-suave">

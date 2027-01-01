@@ -414,7 +414,7 @@ los colores del kiosco: el look de Mercado Libre NO se copia.
 
 **Una pantalla que es una sola tabla llega a los bordes** (2026-12-28, pedido de
 Agus: «no me gusta que esté flotando»). Se arma con `PantallaPlanilla`: la hoja
-blanca ES la planilla, sin tarjeta adentro; en la compu la tabla llena el alto y el
+blanca ES la planilla, sin tarjeta adentro (las solapas y los números van arriba, sobre el paisaje); en la compu la tabla llena el alto y el
 pie de totales queda pegado abajo. El aspecto lo dan las variantes `in-[.al-borde]:`
 de `Solapas`, `Tira` y `Tabla`. Las tarjetas (`Planilla`) quedan para las pantallas
 con varios bloques, como el Inicio.
@@ -430,13 +430,17 @@ consultas propias en `tablero.ts`. Un período en curso se compara con el anteri
 a la misma altura, y una conclusión sin datos que la sostengan no se escribe. Con el ojito
 cerrado se borronean todas las cifras (`Discreto`): la compu la ve el cliente.
 
-**El Inicio es de vidrio sobre un paisaje** (2027-01-01, pedido de Agus: «como si
-fueran widgets», «que nada aparezca de golpe»). La cifra de hoy al centro, cuatro
-widgets (`Widgets.tsx`), y el período plegado en `Desplegable`. El paisaje es una foto
-QUIETA: un fondo animado ya se sacó por la memoria de la compu del mostrador. El
-desenfoque (`.vidrio`) va sólo en lo de arriba y en la MISMA caja que se anima (adentro de
-un padre con opacidad aparece de golpe); las tarjetas de abajo van sobre la foto ya
-borroneada. Lo que entra se envuelve en `Aparece`, y se anima una sola vez.
+**Toda la app es vidrio sobre un paisaje** (2027-01-01, pedido de Agus: «como si
+fueran widgets», «que nada aparezca de golpe», «el mismo diseño para todas las páginas»).
+La foto (`Paisaje`) la pone el layout y está QUIETA: un fondo animado ya se sacó por la
+memoria de la compu del mostrador. Arriba, una cifra grande al centro y las demás en
+widgets (`Tira`, y `Widgets.tsx` en el Inicio); abajo, hojas casi opacas para leer. Los
+colores de texto los da vuelta `.sobre-paisaje` en `globals.css`: suelto sobre la foto va
+en blanco, adentro de una `section`, `.vidrio` o `.bg-tarjeta` vuelve a oscuro; una caja
+clara nueva que no sea ninguna de ésas se suma a esa lista. El desenfoque (`.vidrio`) va
+sólo en lo de arriba y en la MISMA caja que se anima (adentro de un padre con opacidad
+aparece de golpe). Lo que entra se envuelve en `Aparece` y se anima una sola vez; las
+cifras cuentan con `CifraViva`. Con el ojito cerrado, el botón tiene que seguir nítido.
 
 **Las cuatro planillas comparten el mismo esqueleto**, en este orden:
 `Solapas` (con `BarraPeriodo` al lado) → `Tira` de KPIs → `Tabla`. El período sale siempre

@@ -90,7 +90,7 @@ export default function Tabla<T>({
 
   // La primera columna queda quieta al correr la tabla de costado. A lo ancho de la
   // hoja no hace falta, y su fondo blanco tapaba el color de la fila marcada.
-  const quieta = "sticky left-0 z-10 bg-tarjeta escritorio:in-[.al-borde]:static escritorio:in-[.al-borde]:bg-transparent ";
+  const quieta = "sticky left-0 z-10 bg-tarjeta escritorio:static escritorio:bg-transparent ";
 
   return (
     <div
@@ -108,7 +108,7 @@ export default function Tabla<T>({
         >
           <tr className="border-b border-linea">
             {seleccion && (
-              <th scope="col" className="sticky left-0 z-10 bg-tarjeta px-2 py-2">
+              <th scope="col" className="sticky left-0 z-10 bg-tarjeta escritorio:static escritorio:bg-transparent px-2 py-2">
                 <input
                   type="checkbox"
                   checked={todasMarcadas}
@@ -175,7 +175,7 @@ export default function Tabla<T>({
             >
               {seleccion && (
                 <td
-                  className="sticky left-0 z-10 bg-tarjeta px-2 py-2 align-top"
+                  className="sticky left-0 z-10 bg-tarjeta escritorio:static escritorio:bg-transparent px-2 py-2 align-top"
                   // El click de la fila abre la ficha; marcar no tiene que
                   // abrir nada.
                   onClick={(e) => e.stopPropagation()}
