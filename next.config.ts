@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
   // Si algún día se suben fotos de productos, sacá esta línea y agregá `sharp`
   // a las dependencias.
   images: { unoptimized: true },
+  // Fiado e Historial se sacaron (Agus, 01/01/2027: no se usaban). Un acceso
+  // viejo cae en Ventas; los movimientos siguen en la base.
+  redirects: async () =>
+    ["/fiado", "/historial", "/cliente/:id"].map((source) => ({ source, destination: "/ventas", permanent: false })),
   // Sin esto Turbopack sube buscando un lockfile y agarra uno suelto del home.
   turbopack: { root: __dirname },
   // Las fotos que se le mandan al asistente (facturas, tickets) viajan por una

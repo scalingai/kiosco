@@ -8,7 +8,6 @@ import { clasesDeBoton } from "@/components/ui/Boton";
 import { estadoArca, facturasEntre, topeMonotributo } from "@/lib/arca/facturacion";
 import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
-import { contarDeudores } from "@/lib/ventas";
 
 export const dynamic = "force-dynamic";
 
@@ -98,8 +97,7 @@ const columnas: Columna<Fila>[] = [
 export default async function Facturas({ searchParams }: PageProps<"/ventas/facturas">) {
   const params = await searchParams;
   const rango = resolverRango(leerPeriodo(uno(params.periodo)), leerFecha(uno(params.fecha)));
-  const [deben, arca, filas, tope] = await Promise.all([
-    contarDeudores(),
+  const [arca, filas, tope] = await Promise.all([
     estadoArca(),
     facturasEntre(rango.desde, rango.hasta),
     topeMonotributo(),
@@ -121,7 +119,7 @@ export default async function Facturas({ searchParams }: PageProps<"/ventas/fact
 
   return (
     <PantallaPlanilla
-      cabecera={<CabeceraVentas rango={rango} activa="/ventas/facturas" deben={deben} />}
+      cabecera={<CabeceraVentas rango={rango} activa="/ventas/facturas" />}
       avisos={
         <>
       {!arca.configurada ? (

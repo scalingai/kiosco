@@ -391,11 +391,12 @@ posición en pantalla (`src/lib/flechas.ts`). Un botón nuevo adentro de un
 **El menú tiene cinco secciones y no se le agregan más.** Inicio, Ventas,
 Stock, Pedidos y Finanzas, más el botón de Vender. Tareas y Cámara van aparte, como
 «Especiales» (2027-01-01, pedido de Agus): no son planillas del negocio. Llegó a tener once entradas
-planas y el problema no era el largo: Fiado es una venta que todavía no se
-cobró, Historial es la misma venta en orden, y Compras es de dónde salió lo que
+planas y el problema no era el largo: Compras es de dónde salió lo que
 hay en Stock. Como entradas sueltas te obligaban a saber de antemano en qué
 pantalla vive el dato que buscás. Una pantalla nueva es una **solapa** adentro
 de la sección donde uno la iría a buscar (`Solapas.tsx`), no una entrada más.
+Fiado e Historial se sacaron (2027-01-01, pedido de Agus: no se usan): las tablas y las
+acciones siguen, las rutas viejas llevan a Ventas.
 
 El ancho de la columna (96 px) depende de que la etiqueta vaya ABAJO del ícono
 y no al costado. Poner el texto al lado la vuelve a atar a la palabra más larga.

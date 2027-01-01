@@ -7,9 +7,9 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "El Osito — Fiado",
+    name: "El Osito",
     short_name: "El Osito",
-    description: "El fiado del maxikiosco: quién debe, cuánto y desde cuándo.",
+    description: "El maxikiosco de punta a punta: ventas, stock, pedidos y caja.",
     start_url: "/",
     scope: "/",
     display: "standalone",

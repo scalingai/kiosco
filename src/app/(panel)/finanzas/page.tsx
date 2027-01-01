@@ -100,12 +100,10 @@ export default async function Finanzas({ searchParams }: PageProps<"/finanzas">)
             tono: totales.coberturaCompleta || !hayVentas ? "suave" : "normal",
             pie: "base de la ganancia",
           },
-          {
-            etiqueta: "Fiado cobrado",
-            valor: formatearCentavos(totales.fiadoCobradoCentavos),
-            tono: "suave",
-            pie: "no entra en la ganancia",
-          },
+          // No fían (01/01): aparece sólo si en el período hubo alguno.
+          ...(totales.fiadoCobradoCentavos
+            ? [{ etiqueta: "Fiado cobrado", valor: formatearCentavos(totales.fiadoCobradoCentavos), tono: "suave" as const, pie: "no entra en la ganancia" }]
+            : []),
         ]}
         destacado={{
           etiqueta: `Ganancia · ${rango.titulo}`,
