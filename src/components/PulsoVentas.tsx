@@ -1,16 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import { horarioDe, type LoteDeHoy } from "@/lib/lotes-cuentas";
 import { formatearCentavos } from "@/lib/plata";
 import { deJornada, type PulsoDelDia } from "@/lib/pulso-dia";
 
+const alPeso = (c: number) => formatearCentavos(Math.round(c / 100) * 100);
+
 /*
  * Lo que va adentro de la tira de Ventas cuando se mira un día: barras por hora
- * (hoy) con una rayita por hora de la semana pasada, y la plata por turno. Sin
+ * (con la semana pasada más clara, atrás) y la plata de cada lote de gente. Sin
  * librería y en un solo tono, como los gráficos del Inicio.
  */
 
-export function BarrasPorHora({ pulso, nombreAntes }: { pulso: PulsoDelDia; nombreAntes: string }) {
+export function BarrasPorHora({ pulso, nombreAntes, ahora }: { pulso: PulsoDelDia; nombreAntes: string; /** la hora en curso, en la jornada; null si el día ya cerró */ ahora: number | null }) {
   const [activa, setActiva] = useState<number | null>(null);
   // Sólo las horas en que se vendió algo (hoy o la semana pasada), con una de aire.
   const usadas = pulso.hoy.map((h, i) => (h.centavos > 0 || pulso.antes[i].centavos > 0 ? i : -1)).filter((i) => i >= 0);
@@ -23,13 +26,13 @@ export function BarrasPorHora({ pulso, nombreAntes }: { pulso: PulsoDelDia; nomb
 
   return (
     <div className="min-w-0">
-      <p className="cifra h-4 truncate text-[0.7rem] text-tinta-suave" aria-live="polite">
+      <p className="cifra-suelta h-4 truncate text-xs text-tinta/75" aria-live="polite">
         {i != null
-          ? `${deJornada(i)} a ${(deJornada(i) + 1) % 24} h · ${formatearCentavos(pulso.hoy[i].centavos)} (${pulso.hoy[i].ventas}) · ${nombreAntes} ${formatearCentavos(pulso.antes[i].centavos)}`
-          : `Barras: hoy · rayita: ${nombreAntes}`}
+          ? `${deJornada(i)} a ${(deJornada(i) + 1) % 24} h · ${alPeso(pulso.hoy[i].centavos)} · antes ${alPeso(pulso.antes[i].centavos)}`
+          : `más claro: ${nombreAntes}`}
       </p>
       <div
-        className="mt-1 flex h-12 items-end gap-[2px]"
+        className="mt-1 flex h-20 items-end gap-[3px]"
         role="img"
         aria-label="Ventas por hora"
         onPointerLeave={() => setActiva(null)}
@@ -43,18 +46,16 @@ export function BarrasPorHora({ pulso, nombreAntes }: { pulso: PulsoDelDia; nomb
               className="relative flex h-full min-w-[6px] flex-1 items-end"
               onPointerEnter={() => setActiva(h)}
             >
+              {antes > 0 && <div className="crece-y absolute inset-x-0 bottom-0 rounded-t-[3px] bg-tinta/15" style={{ height: `${antes}%` }} />}
               <div
-                className={"crece-y w-full rounded-t-[3px] " + (activa === h ? "bg-pago" : "bg-tinta")}
+                className={"crece-y relative mx-auto w-3/5 rounded-t-[3px] " + (activa === h ? "bg-pago" : h === ahora ? "bg-acento" : "bg-tinta")}
                 style={{ height: `${Math.max(alto, pulso.hoy[h].centavos > 0 ? 4 : 0)}%` }}
               />
-              {antes > 0 && (
-                <div className="absolute inset-x-0 h-[2px] rounded-full bg-deuda/70" style={{ bottom: `${antes}%` }} />
-              )}
             </div>
           );
         })}
       </div>
-      <div className="mt-0.5 flex justify-between text-[0.6rem] text-tinta-suave">
+      <div className="mt-0.5 flex justify-between text-[0.7rem] text-tinta/75">
         <span>{deJornada(desde)} h</span>
         <span>{(deJornada(hasta) + 1) % 24} h</span>
       </div>
@@ -62,22 +63,24 @@ export function BarrasPorHora({ pulso, nombreAntes }: { pulso: PulsoDelDia; nomb
   );
 }
 
-export function PorTurno({ pulso }: { pulso: PulsoDelDia }) {
-  const turnos = pulso.turnos.filter((t) => t.ventas > 0 || t.nombre !== "Madrugada");
-  const tope = Math.max(...turnos.map((t) => t.centavos), 1);
+/** Los lotes de gente del día: nombre, barra y plata. El de ahora, en rojo. */
+export function PorLote({ lotes }: { lotes: LoteDeHoy[] }) {
+  const tope = Math.max(1, ...lotes.map((l) => l.cobradoCentavos));
   return (
-    <ul className="space-y-1">
-      {turnos.map((t) => (
-        <li key={t.nombre} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2 text-[0.72rem]">
-          <span className="text-tinta-suave">
-            {t.nombre} <span className="text-[0.6rem]">{t.desde}–{t.hasta % 24}</span>
-          </span>
-          <span className="h-1.5 rounded-full bg-papel-hondo">
-            <span className="crece-x block h-full rounded-full bg-tinta" style={{ width: `${(t.centavos / tope) * 100}%` }} />
-          </span>
-          <span className="cifra text-right">
-            {t.centavos > 0 ? formatearCentavos(t.centavos) : "—"}
-            <span className="ml-1 text-tinta-suave">{t.ventas > 0 ? `(${t.ventas})` : ""}</span>
+    <ul className="grid gap-y-1.5">
+      {lotes.map((l) => (
+        <li key={l.lote.id} title={l.lote.motivo}>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className={"truncate text-xs " + (l.estado === "ahora" ? "font-semibold text-tinta" : "text-tinta/80")}>
+              {l.lote.nombre} <span className="text-[0.65rem] font-normal text-tinta/70">{horarioDe(l.lote)}</span>
+            </span>
+            <span className="cifra shrink-0 text-sm font-semibold">
+              {l.cobradoCentavos > 0 ? alPeso(l.cobradoCentavos) : "—"}
+              <span className="ml-1.5 inline-block w-7 text-right text-[0.65rem] font-normal text-tinta/70">{l.ventas > 0 ? l.ventas : ""}</span>
+            </span>
+          </div>
+          <span aria-hidden className="mt-0.5 block h-1.5 rounded-full bg-tinta/10">
+            <span className={"crece-x block h-full rounded-full " + (l.estado === "ahora" ? "bg-acento" : "bg-tinta/65")} style={{ width: `${(l.cobradoCentavos / tope) * 100}%` }} />
           </span>
         </li>
       ))}

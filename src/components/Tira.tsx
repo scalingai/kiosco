@@ -28,6 +28,8 @@ export type Dato = {
   contenido?: ReactNode;
   /** en el celular no entra: sólo en pantalla ancha */
   soloCompu?: boolean;
+  /** la que manda entre las tarjetas: el número bien grande */
+  grande?: boolean;
 };
 
 const TONO = {
@@ -47,8 +49,8 @@ function Celda({ dato: d, n }: { dato: Dato; n: number }) {
         <div>{d.contenido}</div>
       ) : (
         <div>
-          <p className={"cifra whitespace-nowrap text-xl font-semibold leading-none 2xl:text-2xl " + TONO[d.tono ?? "normal"]}>{viva(d.valor)}</p>
-          {d.pie && <p className="mt-1 text-[0.7rem] leading-tight text-tinta/75">{d.pie}</p>}
+          <p className={"cifra whitespace-nowrap leading-none " + (d.grande ? "text-4xl font-bold tracking-tighter xl:text-5xl " : "text-xl font-semibold 2xl:text-2xl ") + TONO[d.tono ?? "normal"]}>{viva(d.valor)}</p>
+          {d.pie && <div className={"leading-tight text-tinta/75 " + (d.grande ? "mt-2 text-xs" : "mt-1 text-[0.7rem]")}>{d.pie}</div>}
         </div>
       )}
     </>
