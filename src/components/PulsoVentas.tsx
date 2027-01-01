@@ -67,16 +67,16 @@ export function BarrasPorHora({ pulso, nombreAntes, ahora }: { pulso: PulsoDelDi
 export function PorLote({ lotes }: { lotes: LoteDeHoy[] }) {
   const tope = Math.max(1, ...lotes.map((l) => l.cobradoCentavos));
   return (
-    <ul className="grid gap-y-1.5">
+    <ul className="grid grid-cols-1 gap-y-1.5">
       {lotes.map((l) => (
         <li key={l.lote.id} title={l.lote.motivo}>
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-baseline justify-between gap-2" title={horarioDe(l.lote)}>
             <span className={"truncate text-xs " + (l.estado === "ahora" ? "font-semibold text-tinta" : "text-tinta/80")}>
-              {l.lote.nombre} <span className="text-[0.65rem] font-normal text-tinta/70">{horarioDe(l.lote)}</span>
+              {l.lote.nombre} <span className="hidden text-[0.65rem] font-normal text-tinta/70 2xl:inline">{horarioDe(l.lote)}</span>
             </span>
             <span className="cifra shrink-0 text-sm font-semibold">
               {l.cobradoCentavos > 0 ? alPeso(l.cobradoCentavos) : "—"}
-              <span className="ml-1.5 inline-block w-7 text-right text-[0.65rem] font-normal text-tinta/70">{l.ventas > 0 ? l.ventas : ""}</span>
+              <span className="ml-1.5 hidden w-7 text-right text-[0.65rem] font-normal text-tinta/70 2xl:inline-block">{l.ventas > 0 ? l.ventas : ""}</span>
             </span>
           </div>
           <span aria-hidden className="mt-0.5 block h-1.5 rounded-full bg-tinta/10">

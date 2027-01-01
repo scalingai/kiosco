@@ -441,6 +441,10 @@ pie de totales queda pegado abajo. El aspecto lo dan las variantes `in-[.al-bord
 de `Solapas`, `Tira` y `Tabla`. Las tarjetas (`Planilla`) quedan para las pantallas
 con varios bloques, como el Inicio.
 
+**En la lista de Ventas, un renglón por producto** (2027-01-01, pedido de Agus): su foto, el
+nombre y el importe, con la hora, el medio y el total arriba. Arriba de todo, «Ganancia» es
+`margenCentavos` de `totalesDelPeriodo`, la misma cuenta que Finanzas, antes de gastos.
+
 **Las pantallas no llevan título** (2026-12-26, pedido de Agus): la solapa marcada y
 el menú ya dicen dónde estás. `Solapas` lleva a su derecha el período y los botones,
 todo en un renglón, y guarda el título sólo para el lector de pantalla.

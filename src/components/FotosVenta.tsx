@@ -34,28 +34,11 @@ export function Miniatura({
   );
 }
 
-/** Hasta tres miniaturas encimadas y, si hay más, un «+N». */
-export default function FotosVenta({ items }: { items: ItemVenta[] }) {
-  if (items.length === 0) {
-    // Venta por total suelto: no dice qué se llevó.
-    return (
-      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control bg-papel-hondo text-xs text-tinta-suave">
-        $
-      </span>
-    );
-  }
-  const visibles = items.slice(0, 3);
-  const resto = items.length - visibles.length;
+/** Venta por total suelto: no dice qué se llevó. */
+export function SinDetalle() {
   return (
-    <span className="flex shrink-0 -space-x-2">
-      {visibles.map((item, i) => (
-        <Miniatura key={i} item={item} />
-      ))}
-      {resto > 0 && (
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-control bg-papel-hondo text-[0.65rem] font-medium text-tinta-suave ring-2 ring-tarjeta">
-          +{resto}
-        </span>
-      )}
+    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-papel-hondo text-xs text-tinta-suave">
+      $
     </span>
   );
 }
