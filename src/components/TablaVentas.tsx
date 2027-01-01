@@ -3,7 +3,7 @@
 import { useState } from "react";
 import DetalleVenta from "@/components/DetalleVenta";
 import { useBusquedaVentas } from "@/components/BusquedaVentas";
-import FotosVenta, { Miniatura } from "@/components/FotosVenta";
+import { Miniatura, SinDetalle } from "@/components/FotosVenta";
 import { normalizarNombre } from "@/lib/nombres";
 import type { ProductoVendible } from "@/lib/stock";
 import { Tilde } from "@/components/Pastilla";
@@ -109,12 +109,44 @@ function EstadoDeCobro({ fila: f }: { fila: FilaVenta }) {
   );
 }
 
-/** Todos los productos de la venta: «2 × Coca 600, Pancho clásico, Sprite». */
-function detalleCompleto(f: FilaVenta): string {
-  if (f.items.length === 0) return f.detalle ?? "";
-  return mercaderia(f)
-    .map((i) => (i.cantidad > 1 ? `${i.cantidad} × ${i.descripcion}` : i.descripcion))
-    .join(", ");
+/**
+ * Un renglón por producto: su foto y a la derecha el nombre (Agus, 01/01: «cada
+ * producto una subfila»). Lo que la promo partió en dos precios se junta de nuevo.
+ * El importe va sólo si hay más de uno: con uno solo repetiría el total.
+ */
+function Productos({ fila: f }: { fila: FilaVenta }) {
+  const juntos = new Map<string, { item: FilaVenta["items"][number]; cantidad: number; importe: number | null }>();
+  for (const item of mercaderia(f)) {
+    const llave = item.productoId ?? item.descripcion;
+    const previo = juntos.get(llave);
+    // Sin precio no es cero: es que no se sabe, y no se escribe.
+    const importe = item.precioCentavos == null ? null : item.cantidad * item.precioCentavos;
+    if (previo) {
+      previo.cantidad += item.cantidad;
+      previo.importe = previo.importe == null || importe == null ? null : previo.importe + importe;
+    } else juntos.set(llave, { item, cantidad: item.cantidad, importe });
+  }
+  const renglones = [...juntos.values()];
+  return (
+    <span className="flex flex-col gap-1.5">
+      {renglones.map(({ item, cantidad, importe }, n) => (
+        <span key={n} className="flex items-center gap-2.5">
+          <Miniatura item={item} tamano="h-9 w-9" />
+          <span className="min-w-0 flex-1 break-words leading-snug">
+            <Apagable fila={f}>
+              {cantidad > 1 && <span className="cifra font-semibold">{cantidad} × </span>}
+              {item.descripcion}
+            </Apagable>
+          </span>
+          {renglones.length > 1 && importe != null && (
+            <span className="cifra shrink-0 text-[0.8125rem] text-tinta-suave">
+              <Apagable fila={f}>{formatearCentavos(importe)}</Apagable>
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
 }
 
 /** Lo que cuenta para los totales: ni anuladas ni esperando el QR. */
@@ -188,24 +220,12 @@ export default function TablaVentas({
         <span className={"block" + (f.anulada ? " opacity-50" : "")}>
           {/* Cada producto con su foto al lado (Agus, 29/12): antes eran las
               fotos encimadas y una tira de nombres, y no se sabía cuál era cuál.
-              Todos, no «+ 2 más» (14/12): si no entran, la fila crece. */}
+              Todos, no «+ 2 más» (14/12): uno por renglón, la fila crece. */}
           {mercaderia(f).length > 0 ? (
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              {mercaderia(f).map((i, n) => (
-                <span key={n} className="inline-flex min-w-0 items-center gap-2">
-                  <Miniatura item={i} tamano="h-8 w-8" />
-                  <span className="leading-snug">
-                    <Apagable fila={f}>
-                      {i.cantidad > 1 && <span className="cifra font-semibold">{i.cantidad} × </span>}
-                      {i.descripcion}
-                    </Apagable>
-                  </span>
-                </span>
-              ))}
-            </span>
+            <Productos fila={f} />
           ) : (
             <span className="flex items-center gap-2.5">
-              <FotosVenta items={[]} />
+              <SinDetalle />
               {f.detalle ? (
                 <span className="break-words leading-snug">
                   <Apagable fila={f}>{f.detalle}</Apagable>
@@ -349,15 +369,15 @@ export default function TablaVentas({
             <button
               type="button"
               onClick={() => setAbierta(f)}
-              className={"flex w-full items-center gap-3 py-2.5 text-left" + (f.anulada ? " opacity-50" : "")}
+              className={"block w-full py-3 text-left text-sm" + (f.anulada ? " opacity-50" : "")}
             >
-              <FotosVenta items={mercaderia(f)} />
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-sm leading-snug">
-                  <Apagable fila={f}>{detalleCompleto(f) || "Venta suelta"}</Apagable>
-                </span>
-                <span className="block text-xs text-tinta-suave">
-                  {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)} ·{" "}
+              {/* Arriba, la venta; abajo, lo que se llevó. */}
+              <span className="mb-2 flex items-center gap-2">
+                <span className="min-w-0 flex-1 text-xs leading-snug text-tinta-suave">
+                  <span className="cifra font-semibold text-tinta">
+                    {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)}
+                  </span>{" "}
+                  ·{" "}
                   {f.anulada
                     ? "Anulada"
                     : f.pendiente
@@ -365,7 +385,9 @@ export default function TablaVentas({
                       : (Object.keys(f.porMedio) as MedioPago[])
                           .map((m) =>
                             m === "mercadopago"
-                              ? (f.conPosnet ? "Posnet" : "Mercado Pago") + (f.viaMp ? ` · ${ETIQUETA_VIA[f.viaMp]}` : "")
+                              ? (f.conPosnet ? "Posnet" : "Mercado Pago") +
+                                // La transferencia es lo normal: no se aclara (Agus, 28/12).
+                                (f.viaMp && f.viaMp !== "transferencia" ? ` · ${ETIQUETA_VIA[f.viaMp]}` : "")
                               : ETIQUETA_MEDIO[m],
                           )
                           .join(" + ")}
@@ -377,15 +399,22 @@ export default function TablaVentas({
                   )}
                   {f.cliente ? ` · ${f.cliente.nombre}` : ""}
                 </span>
-                {f.nota && (
-                  <span className="block truncate text-xs text-acento">✎ {f.nota}</span>
-                )}
+                {!f.anulada && importePor(f, "efectivo") > 0 && <IconoEfectivo className="h-3.5 w-auto shrink-0" />}
+                {!f.anulada && importePor(f, "mercadopago") > 0 && <LogoMercadoPago className="h-4 w-auto shrink-0" />}
+                {!f.anulada && importePor(f, "posnet") > 0 && <IconoPosnet className="h-4 w-auto shrink-0" />}
+                <span className="cifra text-base font-semibold">
+                  <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
+                </span>
               </span>
-              {!f.anulada && importePor(f, "mercadopago") > 0 && <LogoMercadoPago className="h-4 w-auto shrink-0" />}
-              {!f.anulada && importePor(f, "posnet") > 0 && <IconoPosnet className="h-4 w-auto shrink-0" />}
-              <span className="cifra text-sm font-medium">
-                <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
-              </span>
+              {mercaderia(f).length > 0 ? (
+                <Productos fila={f} />
+              ) : (
+                <span className="flex items-center gap-2.5">
+                  <SinDetalle />
+                  <Apagable fila={f}>{f.detalle || "Venta suelta"}</Apagable>
+                </span>
+              )}
+              {f.nota && <span className="mt-1.5 block truncate text-xs text-acento">✎ {f.nota}</span>}
             </button>
           </li>
         ))}

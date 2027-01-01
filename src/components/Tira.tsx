@@ -30,6 +30,8 @@ export type Dato = {
   soloCompu?: boolean;
   /** la que manda entre las tarjetas: el número bien grande */
   grande?: boolean;
+  /** es plata: un número largo que en el celular tiene que entrar en media pantalla */
+  larga?: boolean;
 };
 
 const TONO = {
@@ -49,7 +51,7 @@ function Celda({ dato: d, n }: { dato: Dato; n: number }) {
         <div>{d.contenido}</div>
       ) : (
         <div>
-          <p className={"cifra whitespace-nowrap leading-none " + (d.grande ? "text-4xl font-bold tracking-tighter xl:text-5xl " : "text-xl font-semibold 2xl:text-2xl ") + TONO[d.tono ?? "normal"]}>{viva(d.valor)}</p>
+          <p className={"cifra whitespace-nowrap leading-none " + (d.grande ? (d.larga ? "py-1 text-[1.6rem] font-bold tracking-tighter sm:py-0 sm:text-3xl 2xl:text-4xl " : "text-4xl font-bold tracking-tighter xl:text-5xl ") : "text-xl font-semibold 2xl:text-2xl ") + TONO[d.tono ?? "normal"]}>{viva(d.valor)}</p>
           {d.pie && <div className={"leading-tight text-tinta/75 " + (d.grande ? "mt-2 text-xs" : "mt-1 text-[0.7rem]")}>{d.pie}</div>}
         </div>
       )}
@@ -60,10 +62,10 @@ function Celda({ dato: d, n }: { dato: Dato; n: number }) {
     <Aparece
       demora={80 + n * 70}
       className={
-        "vidrio min-w-min " +
+        "vidrio " + (d.contenido ? "min-w-0 max-sm:order-1 " : "min-w-min ") +
         (d.soloCompu ? "max-sm:hidden " : "") +
         // En el celular van de a dos, y la que queda suelta ocupa el renglón entero.
-        (d.contenido ? "flex-[1_1_100%] sm:flex-[2_1_13rem]" : "flex-[1_1_calc(50%-0.4rem)] sm:flex-[1_1_7.5rem]")
+        (d.contenido ? "flex-[1_1_100%] sm:flex-[2_1_11rem]" : "flex-[1_1_calc(50%-0.4rem)] sm:flex-[1_1_7.5rem]")
       }
     >
       {d.href ? (

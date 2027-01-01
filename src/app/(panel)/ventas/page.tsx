@@ -10,6 +10,9 @@ import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { DIAS_RAROS, lotesDeHoy } from "@/lib/lotes-cuentas";
 import { calcularPulso, enJornada } from "@/lib/pulso-dia";
 import { formatearCentavos } from "@/lib/plata";
+import { totalesDelPeriodo } from "@/lib/finanzas";
+import Discreto from "@/components/Discreto";
+import CifraViva from "@/components/CifraViva";
 import { rolActual } from "@/lib/sesion";
 import VentasEmpleado from "@/components/VentasEmpleado";
 import { listarParaVender } from "@/lib/stock";
@@ -46,7 +49,7 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   );
 
   const esDia = rango.periodo === "dia";
-  const [filas, resumen, productos, horasHoy, horasAntes] = await Promise.all([
+  const [filas, resumen, productos, horasHoy, horasAntes, totales] = await Promise.all([
     listarVentas(rango),
     resumenDeVentas(rango),
     // Para «Modificar» una venta: agregar un producto necesita el catálogo.
@@ -54,6 +57,8 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
     // El pulso del día: hora por hora, y el mismo día de la semana pasada para comparar.
     esDia ? ventasPorHora(rango) : null,
     esDia ? ventasPorHora(resolverRango("dia", semanaAntes(rango.fecha))) : null,
+    // La ganancia, con la misma cuenta que Finanzas: dos números distintos no sirven.
+    totalesDelPeriodo(rango),
   ]);
 
   const fechaAntes = esDia ? semanaAntes(rango.fecha) : null;
@@ -90,7 +95,8 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
     <PantallaPlanilla
       cabecera={<CabeceraVentas rango={rango} activa="/ventas" conLupa />}
       tira={
-
+      // Con el ojito cerrado se tapan todas, como en el Inicio.
+      <Discreto>
       <Tira
         datos={(
           [
@@ -111,6 +117,34 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
               etiqueta: "Por hora",
               valor: null,
               contenido: <BarrasPorHora pulso={pulso} nombreAntes={nombreAntes} ahora={ahora} />,
+            },
+            // Lo que dejaron estas ventas, antes de los gastos (Agus, 01/01). Sin costo
+            // cargado no hay ganancia que mostrar: se dice, no se pone un cero.
+            resumen.cobradas > 0 && {
+              etiqueta: "Ganancia",
+              larga: true,
+              grande: true,
+              tono: totales.margenCentavos < 0 ? "deuda" : "pago",
+              valor:
+                totales.ventasConCostoCentavos > 0 ? (
+                  <CifraViva texto={alPeso(totales.margenCentavos)} />
+                ) : (
+                  "—"
+                ),
+              pie:
+                totales.ventasConCostoCentavos > 0 ? (
+                  <>
+                    <span className="cifra-suelta block text-sm text-tinta">
+                      {Math.round((totales.margenCentavos / totales.ventasConCostoCentavos) * 100)}% de lo vendido
+                    </span>
+                    <span className="mt-0.5 block">
+                      antes de gastos
+                      {!totales.coberturaCompleta && ` · sobre el ${Math.floor(totales.coberturaPorcentaje ?? 0)}% con costo`}
+                    </span>
+                  </>
+                ) : (
+                  "falta cargar los costos"
+                ),
             },
             lotes && { etiqueta: "Lotes de gente", valor: null, soloCompu: true, contenido: <PorLote lotes={lotes} /> },
             // Un cero no dice nada: aparece sólo cuando hay.
@@ -140,6 +174,7 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
             ),
         }}
       />
+      </Discreto>
       }
       pie={
           recortada
