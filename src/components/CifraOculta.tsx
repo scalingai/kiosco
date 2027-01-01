@@ -39,13 +39,17 @@ export default function CifraOculta({ children }: { children: ReactNode }) {
         onClick={alternar}
         aria-label={oculta ? "Mostrar la cifra" : "Ocultar la cifra"}
         aria-pressed={oculta}
-        className="rounded-control p-1 text-tinta-suave hover:bg-papel-hondo"
+        className={
+          "ojito inline-flex items-center gap-1.5 rounded-full p-1.5 font-sans text-sm font-medium tracking-normal text-tinta-suave hover:bg-papel-hondo " +
+          (oculta ? "border border-current px-3" : "")
+        }
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
           <circle cx="12" cy="12" r="3" />
           {oculta && <path d="M3 3l18 18" />}
         </svg>
+        {oculta && "Mostrar"}
       </button>
     </span>
   );
