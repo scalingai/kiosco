@@ -50,7 +50,7 @@ export function useFlechas(
     function marcables(): HTMLElement[] {
       const todos =
         raiz.current?.querySelectorAll<HTMLElement>(
-          "[data-zona] button:not(:disabled), [data-zona] [data-fila]",
+          "[data-zona] button:not(:disabled):not([data-sin-flecha]), [data-zona] [data-fila]",
         ) ?? [];
       return [...todos].filter(
         (el) =>

@@ -395,7 +395,7 @@ export default function AltaProducto({
             {error && <Aviso tono="error">{error}</Aviso>}
 
             {/* La acción, pegada abajo: se alcanza con el pulgar sin scrollear. */}
-            <div className="sticky bottom-0 -mx-5 -mb-4 border-t border-linea bg-papel px-5 py-3">
+            <div className="sticky bottom-0 -mx-5 -mb-4 border-t border-linea bg-white/75 px-5 py-3 backdrop-blur-xl">
               <Boton type="submit" tamano="grande" ancho disabled={!puedeCrear} cargando={pendiente}>
                 {pendiente ? "Creando…" : "Crear producto"}
               </Boton>

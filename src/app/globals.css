@@ -384,6 +384,51 @@ main:has(.al-borde) {
 @media (prefers-reduced-motion: reduce) {
   .chat-vidrio, .burbuja-chat { transition-delay: 0s !important; animation-delay: 0s !important; }
 }
+/* Las hojas (vender, comprar, el detalle): vidrio que sube desde abajo. Lo de adentro
+   queda con sus colores de siempre, sin transparentar: un desplegable tiene que tapar. */
+.hoja-panel {
+  --color-papel-hondo: rgb(31 31 31 / 0.07);
+  --color-linea: rgb(31 31 31 / 0.13);
+  --color-tinta-suave: #3b3a3f;
+  background: linear-gradient(165deg, rgb(240 231 233 / 0.9), rgb(247 243 244 / 0.84) 45%, rgb(236 232 242 / 0.9));
+  -webkit-backdrop-filter: blur(36px) saturate(1.7);
+  backdrop-filter: blur(36px) saturate(1.7);
+  animation: hoja-sube 0.5s cubic-bezier(0.2, 1.05, 0.36, 1);
+}
+/* Vender en la compu tapa toda la pantalla: en vez de desenfocar en vivo (la compu del
+   mostrador es floja y el cursor titila todo el día) usa la foto ya borroneada. */
+@media (min-width: 1280px), (min-width: 768px) and (orientation: landscape) {
+  .hoja-completa {
+    background:
+      linear-gradient(165deg, rgb(240 231 233 / 0.86), rgb(247 243 244 / 0.8) 45%, rgb(236 232 242 / 0.86)),
+      url(/paisaje/sierras-compu-borrosa.webp) center / cover;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.hoja-velo { animation: hoja-velo 0.35s ease-out; }
+@keyframes hoja-sube { from { transform: translateY(min(100%, 24rem)); opacity: 0; } }
+@keyframes hoja-velo { from { opacity: 0; } }
+[data-saliendo] .hoja-panel { animation: hoja-baja 0.26s cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
+[data-saliendo] .hoja-velo { animation: hoja-velo 0.26s ease-in reverse forwards; }
+@keyframes hoja-baja { to { transform: translateY(min(100%, 24rem)); opacity: 0; } }
+/* El buscador de Vender, pegado arriba: lo que pasa por abajo se pierde en vez de cortarse. */
+.barra-buscar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -0.6rem;
+  z-index: -1;
+  background: rgb(243 236 239 / 0.82);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  mask-image: linear-gradient(#000 78%, transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+[data-bajado] .barra-buscar::before { opacity: 1; }
+/* Lo que se marca con las flechas no puede quedar atrás del buscador, que va pegado arriba. */
+[data-zona="buscar"] button { scroll-margin-block: 7.5rem 1rem; }
+
 /* La charla se pierde de a poco contra la cabecera y la caja, sin una raya. */
 .se-desvanece { mask-image: linear-gradient(transparent, #000 1.1rem, #000 calc(100% - 0.9rem), transparent); }
 

@@ -1,12 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 
 /**
  * Hoja que sube desde abajo. Se usa para todo lo que antes eran secciones de la
  * página: en el mostrador la pantalla es chica y lo que importa es la lista.
  */
+
+/**
+ * La hoja se va bajando (Agus, 01/01: «que nada aparezca de golpe»). React la saca
+ * en el acto y los que la usan vacían lo de adentro al cerrarla, así que lo que
+ * baja es una copia quieta, que se borra sola al terminar.
+ */
+function despedir(capa: HTMLElement) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const copia = capa.cloneNode(true) as HTMLElement;
+  const scrolls = capa.querySelectorAll<HTMLElement>(".hoja-cuerpo");
+  copia.querySelectorAll("[role]").forEach((n) => n.removeAttribute("role"));
+  copia.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  copia.inert = true;
+  copia.style.pointerEvents = "none";
+  copia.dataset.saliendo = "";
+  document.body.append(copia);
+  copia.querySelectorAll<HTMLElement>(".hoja-cuerpo").forEach((n, i) => (n.scrollTop = scrolls[i].scrollTop));
+  window.setTimeout(() => copia.remove(), 260);
+}
+
 const nadaQueEscuchar = () => () => {};
 
 export default function Hoja({
@@ -31,6 +51,7 @@ export default function Hoja({
   children: React.ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const capaRef = useRef<HTMLDivElement>(null);
 
   /*
    * `onCerrar` va por ref y NO en las dependencias del efecto. Casi todos los
@@ -86,6 +107,16 @@ export default function Hoja({
     () => false,
   );
 
+  useLayoutEffect(() => {
+    const capa = capaRef.current;
+    if (!abierta || !capa) return;
+    const desde = performance.now();
+    return () => {
+      // Menos que esto no es un cierre: es React montando dos veces en desarrollo.
+      if (performance.now() - desde > 80) despedir(capa);
+    };
+  }, [abierta, enNavegador]);
+
   if (!abierta || !enNavegador) return null;
 
   /*
@@ -96,8 +127,9 @@ export default function Hoja({
    */
   return createPortal(
     <div
+      ref={capaRef}
       className={
-        "fixed inset-0 z-50 flex items-end justify-center sm:items-center" +
+        "hoja-capa fixed inset-0 z-50 flex items-end justify-center sm:items-center" +
         (completa ? " escritorio:items-stretch" : "")
       }
     >
@@ -105,7 +137,7 @@ export default function Hoja({
         type="button"
         aria-label="Cerrar"
         onClick={onCerrar}
-        className="absolute inset-0 bg-tinta/35"
+        className="hoja-velo absolute inset-0 bg-[#2b1420]/45"
       />
       <div
         ref={panelRef}
@@ -114,26 +146,33 @@ export default function Hoja({
         aria-modal="true"
         aria-label={titulo}
         className={
-          "relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-3xl border border-linea bg-papel shadow-2xl outline-none sm:rounded-3xl " +
+          "hoja-panel relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[1.9rem] border border-white/60 shadow-2xl outline-none sm:rounded-[1.9rem] " +
           (completa
-            ? "max-w-5xl escritorio:h-dvh escritorio:max-h-none escritorio:max-w-none escritorio:rounded-none escritorio:border-0"
+            ? "hoja-completa max-w-5xl escritorio:h-dvh escritorio:max-h-none escritorio:max-w-none escritorio:rounded-none escritorio:border-0"
             : ancha
               ? "max-w-5xl"
               : "max-w-2xl")
         }
       >
-        <div className="flex items-center justify-between border-b border-linea px-5 py-3.5">
+        <span aria-hidden className="absolute left-1/2 top-1.5 h-1 w-9 -translate-x-1/2 rounded-full bg-tinta/20 sm:hidden" />
+        <div className={"flex shrink-0 items-center justify-between px-5 pb-2 pt-4 sm:pt-3" + (completa ? " escritorio:px-8" : "")}>
           <h2 className="font-display text-xl leading-none">{titulo}</h2>
           <button
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar"
-            className="-mr-2 rounded-full px-2.5 py-1 text-2xl leading-none text-tinta-suave"
+            className="-mr-1.5 flex h-10 w-10 items-center justify-center rounded-full border border-white/80 bg-white/60 text-tinta shadow-sm transition-transform active:scale-90"
           >
-            ×
+            <svg viewBox="0 0 24 24" className="h-[1.1rem] w-[1.1rem]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
           </button>
         </div>
-        <div className={"overflow-y-auto px-5 py-4" + (completa ? " escritorio:flex-1 escritorio:px-8" : "")}>
+        <div
+          // Lo que va pegado arriba (el buscador de Vender) pone su fondo recién al bajar.
+          onScroll={(e) => e.currentTarget.toggleAttribute("data-bajado", e.currentTarget.scrollTop > 6)}
+          className={"hoja-cuerpo overflow-y-auto px-5 pb-4 pt-2" + (completa ? " flex-1 escritorio:px-8" : "")}
+        >
           {children}
         </div>
       </div>
