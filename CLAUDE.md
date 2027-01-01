@@ -400,6 +400,10 @@ un celular sin avisos aparece sola la ventanita «¿De quién es este celular?»
 anda con la app instalada en la pantalla de inicio. Las tareas no se borran:
 se hacen o se anulan.
 
+**Escribir una letra en cualquier pantalla abre Vender** con eso en el buscador (pedido de Agus; se
+sacó y lo pidió de vuelta el 2027-01-01). No pasa si el cursor está en un campo, si hay otra ventana
+abierta (chat, compra, alta) ni con Ctrl/Cmd/Alt. F2 también la abre.
+
 **Vender se maneja entero con el teclado** (2026-12-24, pedido de Agus). El
 cursor no sale nunca del buscador: las flechas mueven una MARCA (`data-marcado`,
 `useFlechas`), Enter toca lo marcado, + − y Supr tocan el renglón del carrito y F9

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FormCompra from "@/components/FormCompra";
 import Menu from "@/components/Menu";
@@ -54,6 +55,12 @@ function totalEfectivo(b: Borrador): { centavos: number; declarado: boolean } {
 /** La misma condición que la variante `escritorio` de globals.css. */
 const esCompu = () =>
   window.matchMedia("(min-width: 1280px), (min-width: 768px) and (orientation: landscape)").matches;
+
+/** El buscador de la caja que recibe el teclado. */
+const buscadorActivo = () =>
+  document.querySelector<HTMLInputElement>(
+    '.hoja-capa:not([data-saliendo]) .hoja-panel:not([data-inactivo]) input[aria-label="Escaneá o buscá un producto"]',
+  );
 
 export default function AccionesFlotantes({
   clientes,
@@ -155,9 +162,7 @@ export default function AccionesFlotantes({
 
   /*
    * F2: abre Vender desde cualquier pantalla, con el cursor en el buscador
-   * (Agus D, 01/01). Es la alternativa a «tipear una letra abre la venta», que
-   * se sacó porque molestaba (#166): una tecla a propósito no se aprieta sin
-   * querer. Con la venta ya abierta, vuelve el cursor al buscador.
+   * (Agus D, 01/01). Con la venta ya abierta, vuelve el cursor al buscador.
    */
   useEffect(() => {
     function alTeclear(e: KeyboardEvent) {
@@ -170,10 +175,7 @@ export default function AccionesFlotantes({
         setActiva(1);
         return;
       }
-      const buscadores = document.querySelectorAll<HTMLInputElement>(
-        'input[aria-label="Escaneá o buscá un producto"]',
-      );
-      if (buscadores.length === 1) buscadores[0].focus();
+      buscadorActivo()?.focus();
     }
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
@@ -185,8 +187,7 @@ export default function AccionesFlotantes({
    * rápido y aprieta Enter: se junta lo que llega con menos de 50 ms entre
    * tecla y tecla, y si al Enter hay un código, es un escaneo. Una persona no
    * tipea así, y si el foco está en un campo se deja en paz: ahí el escaneo
-   * es para ese campo (el mostrador, una compra, una ficha). Escribir letras NO
-   * abre la venta: existió y se sacó (Agus, 01/01).
+   * es para ese campo (el mostrador, una compra, una ficha).
    */
   /*
    * El catálogo viaja con el layout, que no se vuelve a pedir al navegar: con
@@ -231,6 +232,27 @@ export default function AccionesFlotantes({
         return;
       }
       buffer = "";
+      /*
+       * Una letra en cualquier pantalla abre la venta con eso en el buscador
+       * (Agus, 07/12: «escribís Malb para vender un Marlboro»; se sacó y lo
+       * pidió de vuelta el 01/01). La venta se monta ACÁ MISMO y el cursor pasa
+       * al buscador antes de que el navegador escriba la letra: cae sola ahí,
+       * con las que sigan. Ctrl, Cmd y Alt quedan para los atajos, y los dígitos
+       * para el lector.
+       */
+      if (!/^\p{L}$/u.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      // Con otra ventana abierta (una compra, un alta, el chat) la letra no es para vender.
+      const ventanas = document.querySelectorAll("[role='dialog']:not([data-inactivo]):not([inert]):not([aria-hidden='true'])");
+      if (ventanas.length > (alVuelo.current.cajas.length ? 1 : 0)) return;
+      if (!alVuelo.current.cajas.length) {
+        flushSync(() => {
+          setCajas([1]);
+          setActiva(1);
+        });
+      }
+      const campo = buscadorActivo();
+      campo?.focus();
+      campo?.setSelectionRange(campo.value.length, campo.value.length);
     }
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
