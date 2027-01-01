@@ -14,7 +14,6 @@ import { rolActual } from "@/lib/sesion";
 import VentasEmpleado from "@/components/VentasEmpleado";
 import { listarParaVender } from "@/lib/stock";
 import {
-  contarDeudores,
   listarVentas,
   resumenDeVentas,
   TOPE_FILAS,
@@ -47,10 +46,9 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   );
 
   const esDia = rango.periodo === "dia";
-  const [filas, resumen, deben, productos, horasHoy, horasAntes] = await Promise.all([
+  const [filas, resumen, productos, horasHoy, horasAntes] = await Promise.all([
     listarVentas(rango),
     resumenDeVentas(rango),
-    contarDeudores(),
     // Para «Modificar» una venta: agregar un producto necesita el catálogo.
     listarParaVender().then((l) => l.filter((p) => !p.esInsumo)),
     // El pulso del día: hora por hora, y el mismo día de la semana pasada para comparar.
@@ -90,7 +88,7 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
   return (
     <ProveedorBusqueda>
     <PantallaPlanilla
-      cabecera={<CabeceraVentas rango={rango} activa="/ventas" deben={deben} conLupa />}
+      cabecera={<CabeceraVentas rango={rango} activa="/ventas" conLupa />}
       tira={
 
       <Tira

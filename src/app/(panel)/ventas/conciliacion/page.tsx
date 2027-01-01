@@ -18,7 +18,6 @@ import { leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { sumarDias } from "@/lib/mp-cuenta-cuentas";
 import { formatearCentavos } from "@/lib/plata";
 import { listarSucursales } from "@/lib/sucursales";
-import { contarDeudores } from "@/lib/ventas";
 
 export const dynamic = "force-dynamic";
 
@@ -114,7 +113,7 @@ export default async function Conciliacion({
   const params = await searchParams;
   // El mes por defecto: es la pregunta de esta pantalla («cómo vengo este mes»).
   const rango = resolverRango(leerPeriodo(uno(params.periodo) ?? "mes"), leerFecha(uno(params.fecha)));
-  const [deben, locales] = await Promise.all([contarDeudores(), listarSucursales()]);
+  const locales = await listarSucursales();
   const sinConectar = locales.filter((l) => !l.conectada);
 
   // Conectar la cuenta vive acá y no en una entrada más del menú: es donde
@@ -145,7 +144,7 @@ export default async function Conciliacion({
   } catch (e) {
     return (
       <div className="space-y-3">
-        <CabeceraVentas rango={rango} activa="/ventas/conciliacion" deben={deben} />
+        <CabeceraVentas rango={rango} activa="/ventas/conciliacion" />
         {conexion}
         <Aviso tono="error">No se pudo armar la cuenta de Mercado Pago — {e instanceof Error ? e.message : "error"}</Aviso>
       </div>
@@ -167,7 +166,7 @@ export default async function Conciliacion({
 
   return (
     <div className="space-y-3">
-      <CabeceraVentas rango={rango} activa="/ventas/conciliacion" deben={deben} />
+      <CabeceraVentas rango={rango} activa="/ventas/conciliacion" />
 
       {conexion}
       {c.errores.map((e) => (

@@ -111,14 +111,13 @@ const ESPECIALES = [
 /**
  * Las cinco secciones.
  *
- * Eran once. Lo que se juntó no se juntó por prolijidad: Fiado es una venta que
- * todavía no se cobró, Historial es la misma venta mirada en orden, y Compras
+ * Eran once. Lo que se juntó no se juntó por prolijidad: Compras
  * es de dónde salió lo que hay en Stock. Como entradas sueltas, el menú te
  * obligaba a saber de antemano en qué pantalla vive el dato que buscás. Ahora
  * cada una es una solapa adentro de la sección donde uno la iría a buscar.
  *
  * `raices` es qué rutas pintan esta sección como activa: sin eso, entrar a la
- * solapa de Fiado apagaba Ventas y el menú dejaba de decirte dónde estás.
+ * solapa de Compras apagaba Stock y el menú dejaba de decirte dónde estás.
  */
 const SECCIONES = [
   { href: "/", etiqueta: "Inicio", Icono: IconoInicio, raices: ["/"] },
@@ -126,7 +125,7 @@ const SECCIONES = [
     href: "/ventas",
     etiqueta: "Ventas",
     Icono: IconoVentas,
-    raices: ["/ventas", "/fiado", "/historial", "/cliente"],
+    raices: ["/ventas"],
   },
   {
     href: "/stock",

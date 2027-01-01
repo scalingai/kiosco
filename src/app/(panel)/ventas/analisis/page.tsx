@@ -24,7 +24,6 @@ import { diasDeCaja, plataEnElNegocio } from "@/lib/bitacora";
 import { ETIQUETA_MEDIO, MEDIOS } from "@/lib/negocio";
 import { hoy, leerFecha, leerPeriodo, resolverRango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
-import { contarDeudores } from "@/lib/ventas";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +72,7 @@ export default async function Analisis({
     .toISOString()
     .slice(0, 10);
 
-  const [r, rAntes, dias, diasCaja, plata, horas, productos, rubros, dormidos, ritmo, deben] = await Promise.all([
+  const [r, rAntes, dias, diasCaja, plata, horas, productos, rubros, dormidos, ritmo] = await Promise.all([
     resumen(rango),
     anterior ? resumen(anterior) : Promise.resolve(null),
     // Sólo para saber desde cuándo hay ventas cuando el período es «todo».
@@ -85,7 +84,6 @@ export default async function Analisis({
     ventasPorRubro(rango),
     plataDormida(hoy()),
     demanda(hoy()),
-    contarDeudores(),
   ]);
 
   // Al peso: los centavos de un promedio son ruido en un mostrador.
@@ -302,7 +300,7 @@ export default async function Analisis({
 
   return (
     <div className="space-y-3">
-      <CabeceraVentas rango={rango} activa="/ventas/analisis" deben={deben} />
+      <CabeceraVentas rango={rango} activa="/ventas/analisis" />
 
       <Tira
         datos={[

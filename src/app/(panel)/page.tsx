@@ -572,7 +572,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                     tono: plata.deberiaHaberPorMedio[m] < 0 ? ("deuda" as const) : ("normal" as const),
                   })),
                   { clave: "mercaderia", nombre: "En mercadería, a costo", valor: alPeso(plata.mercaderia), pie: plata.sinCosto ? `${plata.sinCosto} productos sin costo no suman` : undefined },
-                  { clave: "fiado", nombre: "Nos deben", valor: alPeso(fiado) },
+                  ...(fiado ? [{ clave: "fiado", nombre: "Nos deben", valor: alPeso(fiado) }] : []),
                   ...deudas.slice(0, 4).map((d) => ({ clave: d.proveedorId, nombre: `Debemos a ${d.proveedor}`, valor: `−${alPeso(d.totalCentavos)}`, extra: `${Math.max(0, diasDesde(d.masVieja))} d`, tono: "deuda" as const })),
                 ]}
               />
