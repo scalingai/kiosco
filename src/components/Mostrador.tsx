@@ -123,8 +123,8 @@ function FilaRapida({ titulo, combos = false, children }: { titulo: string; comb
         className={
           "grid gap-2.5 escritorio:gap-3 " +
           (combos
-            ? "grid-cols-2 escritorio:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]"
-            : "grid-cols-3 escritorio:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]")
+            ? "grid-cols-2 escritorio:grid-cols-[repeat(auto-fill,minmax(var(--ancho-combo,13rem),1fr))]"
+            : "grid-cols-3 escritorio:grid-cols-[repeat(auto-fill,minmax(var(--ancho-producto,10.5rem),1fr))]")
         }
       >
         {children}
@@ -343,6 +343,10 @@ export default function Mostrador({
   alGuardar,
   escaneo,
   esEmpleado = false,
+  activa = true,
+  media = false,
+  qrOcupado = false,
+  alUsarQr,
 }: {
   fecha: string;
   productos: ProductoVendible[];
@@ -361,6 +365,14 @@ export default function Mostrador({
   escaneo?: { codigo: string; vez: number } | null;
   /** el empleado vende: no ve la ganancia ni da de alta productos */
   esEmpleado?: boolean;
+  /** la caja que recibe el lector y el teclado, cuando hay dos abiertas */
+  activa?: boolean;
+  /** ocupa media pantalla: hay otra caja al lado */
+  media?: boolean;
+  /** la otra caja está esperando que le paguen con el QR, que es uno solo */
+  qrOcupado?: boolean;
+  /** avisa si ESTA caja está esperando el QR */
+  alUsarQr?: (usando: boolean) => void;
 }) {
   const router = useRouter();
   const [renglones, setRenglones] = useState<RenglonCarrito[]>([]);
@@ -414,7 +426,27 @@ export default function Mostrador({
   const [guardandoCodigo, setGuardandoCodigo] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const raiz = useRef<HTMLDivElement>(null);
-  useFlechas(raiz, campo, () => setBusqueda(""));
+  useFlechas(raiz, campo, () => setBusqueda(""), activa);
+
+  // Al pasar de una caja a la otra el cursor va a su buscador, salvo que se
+  // haya tocado un campo de adentro.
+  const estabaActiva = useRef(activa);
+  useEffect(() => {
+    const recien = activa && !estabaActiva.current;
+    estabaActiva.current = activa;
+    if (recien && !raiz.current?.contains(document.activeElement)) campo.current?.focus({ preventScroll: true });
+  }, [activa]);
+
+  const avisarQr = useRef(alUsarQr);
+  useEffect(() => {
+    avisarQr.current = alUsarQr;
+  });
+  const usandoQr = esperando?.tipo === "qr";
+  useEffect(() => {
+    if (!usandoQr) return;
+    avisarQr.current?.(true);
+    return () => avisarQr.current?.(false);
+  }, [usandoQr]);
 
   const totalDeLista = totalDelCarrito(renglones, combos);
   const descuentoPedido = descuentoTexto.trim() ? (parsearMonto(descuentoTexto) ?? 0) : 0;
@@ -743,8 +775,12 @@ export default function Mostrador({
   useEffect(() => {
     procesarActual.current = procesar;
   });
+  const ultimaLectura = useRef(0);
   useEffect(() => {
-    if (escaneo) procesarActual.current(escaneo.codigo);
+    // Cada lectura entra una sola vez, corra las veces que corra este efecto.
+    if (!escaneo || escaneo.vez === ultimaLectura.current) return;
+    ultimaLectura.current = escaneo.vez;
+    procesarActual.current(escaneo.codigo);
   }, [escaneo]);
 
 
@@ -1258,11 +1294,14 @@ export default function Mostrador({
 
   const rubros = busqueda.trim() ? [] : [...combosPorTipo.map((g) => g.tipo), ...filasRapidas.map((f) => f.rubro)];
 
+  // En el celular estos envoltorios no existen (`contents`): así el buscador queda
+  // pegado arriba en toda la venta, también mirando el carrito.
   const buscador = (
-    <div>
+    <div className="contents escritorio:block">
       {/* Queda arriba al bajar: para buscar o cambiar de rubro no hay que volver (Agus, 01/01). */}
-      <div className="barra-buscar sticky -top-2 z-20 -mx-5 px-5 pb-2 pt-2 escritorio:-mx-3 escritorio:px-3">
-      <div className="relative">
+      <div className="barra-buscar sticky top-0 z-20 order-first -mx-5 px-5 pb-1 pt-4 escritorio:-top-2 escritorio:order-none escritorio:-mx-3 escritorio:pb-2 escritorio:pt-2 escritorio:px-3">
+      {/* A la derecha, en el celular, va la × de la hoja. */}
+      <div className="relative mr-14 escritorio:mr-0">
       <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta-suave" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
         <circle cx="11" cy="11" r="6.5" />
         <path d="M16 16l4.5 4.5" />
@@ -1274,7 +1313,12 @@ export default function Mostrador({
         enterKeyHint="done"
         aria-label="Escaneá o buscá un producto"
         placeholder="Escaneá o escribí el producto"
-        onChange={(e) => setBusqueda(e.target.value)}
+        onChange={(e) => {
+          setBusqueda(e.target.value);
+          // En el celular se puede buscar mirando el carrito: los resultados están arriba.
+          const hoja = raiz.current?.closest(".hoja-cuerpo");
+          if (hoja && getComputedStyle(raiz.current!).display === "flex") hoja.scrollTop = 0;
+        }}
         onKeyDown={alTeclear}
         className="h-12 w-full rounded-full border border-white bg-white/90 pl-11 pr-4 text-base outline-none focus:border-acento/40 focus:ring-2 focus:ring-acento/25 shadow-[inset_0_1px_0_#fff,0_4px_16px_rgb(40_8_20/0.12)]"
       />
@@ -1299,7 +1343,7 @@ export default function Mostrador({
       )}
       </div>
       {/* Sólo en la compu: en el celular no hay flechas. */}
-      <p className="mt-1.5 hidden flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-tinta-suave escritorio:flex">
+      <p className={"mt-1.5 hidden flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-tinta-suave " + (media ? "" : "escritorio:flex")}>
         {[
           ["↑ ↓ ← →", "elegir"],
           ["Enter", "agregar"],
@@ -1850,7 +1894,12 @@ export default function Mostrador({
      */
     <div
       ref={raiz}
-      className="grid grid-cols-1 gap-4 lg:grid-cols-2 escritorio:grid-cols-[minmax(0,1fr)_32rem] escritorio:gap-8"
+      className={
+        "flex flex-col gap-3 escritorio:grid escritorio:gap-4 " +
+        (media
+          ? "media-caja escritorio:grid-cols-[minmax(0,1fr)_minmax(19rem,46%)]"
+          : "escritorio:grid-cols-[minmax(0,1fr)_32rem] escritorio:gap-8")
+      }
     >
       {/*
         Una venta esperando un cobro y nada más en curso: eso es lo único que
@@ -1858,7 +1907,7 @@ export default function Mostrador({
         carrito vacío.
       */}
       {esperando && renglones.length === 0 && (
-        <div className="min-w-0 lg:col-span-2">
+        <div className="min-w-0 escritorio:col-span-2">
           <EsperaDeCobro
             espera={esperando}
             alias={sucursalConQr?.alias ?? null}
@@ -1873,12 +1922,12 @@ export default function Mostrador({
         </div>
       )}
 
-      <div data-zona="buscar" className="min-w-0 space-y-3">
+      <div data-zona="buscar" className="contents min-w-0 space-y-3 escritorio:block">
         {buscador}
         {PEDIR_CLIENTE && fichaCliente}
       </div>
 
-      <div data-zona="cobro" className="flex min-w-0 flex-col gap-3 escritorio:sticky escritorio:top-0 escritorio:max-h-[calc(100dvh-6rem)] escritorio:self-start">
+      <div data-zona="cobro" className="flex min-w-0 flex-col gap-3 escritorio:sticky escritorio:top-0 escritorio:max-h-[calc(100dvh-7.25rem)] escritorio:self-start">
         {carrito}
 
         {renglones.length > 0 && (
@@ -2037,9 +2086,10 @@ export default function Mostrador({
                   tamano="grande"
                   icono={<IconoQr />}
                   onClick={cobrarQr}
-                  disabled={guardando || renglones.length === 0}
+                  // Poner otro monto en el QR le borraría el cobro a la otra caja.
+                  disabled={guardando || qrOcupado || renglones.length === 0}
                 >
-                  QR
+                  {qrOcupado ? "QR en uso" : "QR"}
                 </Boton>
                 <Boton
                   variante="secundario"
@@ -2057,7 +2107,7 @@ export default function Mostrador({
       </div>
 
       {hayRenglones && !cobrarALaVista && (
-        <div className="sticky bottom-0 z-10 -mx-1 lg:hidden">
+        <div className="sticky bottom-0 z-10 -mx-1 escritorio:hidden">
           <button
             type="button"
             onClick={irACobrar}

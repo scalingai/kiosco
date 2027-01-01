@@ -15,6 +15,21 @@ export function altoQueFalta(medido: number, mayorVisto: number, escribiendo: bo
   return !escribiendo && falta > 80 ? falta : 0;
 }
 
+/**
+ * El lugar que hay que dejar abajo de lo que se escribe, con el teclado abierto.
+ *
+ * La barrita del teclado (flechas y ✓) mide unos 70 px y el iPhone a veces la
+ * descuenta de la pantalla y a veces no: si no la descontó, flota ENCIMA y tapa
+ * los botones (3:52 del 01/01); si la descontó y además se deja lugar, queda un
+ * hueco (5:10). Se distingue por cuánto se achicó: el teclado solo come hasta
+ * ~346 px y con la barrita, de 360 para arriba. Null = no hay teclado.
+ */
+export function aireDelTeclado(medido: number, mayorVisto: number): number | null {
+  const comido = mayorVisto - medido;
+  if (comido <= 80) return null;
+  return comido >= 355 ? 8 : 56;
+}
+
 let trabado: number | null = null;
 
 export function fijarAltoTrabado(alto: number | null) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { altoQueFalta, fijarAltoTrabado } from "@/lib/alto-pantalla";
+import { aireDelTeclado, altoQueFalta, fijarAltoTrabado } from "@/lib/alto-pantalla";
 
 const CAMPO = "textarea, [contenteditable='true'], select, input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'])";
 
@@ -23,7 +23,11 @@ export default function AltoPantalla() {
       const ancho = Math.round(width);
       const mayor = Math.max(height, mayores.get(ancho) ?? 0);
       mayores.set(ancho, mayor);
-      const falta = altoQueFalta(height, mayor, Boolean(document.activeElement?.matches(CAMPO)));
+      const escribiendo = Boolean(document.activeElement?.matches(CAMPO));
+      const aire = escribiendo ? aireDelTeclado(height, mayor) : null;
+      if (aire === null) raiz.style.removeProperty("--aire-teclado");
+      else raiz.style.setProperty("--aire-teclado", `${aire}px`);
+      const falta = altoQueFalta(height, mayor, escribiendo);
       if (falta === antes) return;
       antes = falta;
       raiz.style.setProperty("--sobra", `${falta}px`);

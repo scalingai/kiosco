@@ -361,10 +361,18 @@ afuera. Lo que no existe tampoco por ahí: borrar (anular deja la fila).
 Las dos charlas quedan montadas: la pestaña dice cómo está cada una. El empleado ve sólo la de D.
 El panel es de vidrio (`.chat-vidrio` en `globals.css`).
 Abre creciendo desde la burbuja y cierra volviendo a ella.
+El lugar de abajo con el teclado abierto se MIDE (`aireDelTeclado`): el iPhone a veces descuenta su barrita y a veces no.
 
 **Las hojas (`Hoja`) son de vidrio y suben y bajan con animación** (2027-01-01). Vender en la
 compu usa la foto ya borroneada en vez de desenfocar en vivo: la compu del mostrador es floja.
 El buscador queda pegado arriba con un acceso por rubro (`data-sin-flecha`: las flechas lo saltean).
+
+**Dos cajas en la compu** (2027-01-01, pedido de Agus: «hacer 2 cuentas al mismo tiempo»). Vender
+es un popup casi a pantalla completa; «+ Otra caja» o F8 lo parte en dos (`cajas` en
+`AccionesFlotantes`, `paneles` en `Hoja`). Cada caja es un `Mostrador` entero con su carrito, y abrir
+o cerrar una no remonta la otra. El lector y las teclas van a la `activa` sola. El QR es uno: si una
+caja lo espera, la otra no lo puede usar. Un clic afuera no cierra. En el celular, una caja y sin
+título: el buscador y la × van pegados arriba.
 
 **El paso entre pantallas lo hace `PasoDePagina`** (2027-01-01, pedido de Agus): la que está se
 apaga al tocar y la nueva entra del lado que le toca según el orden del menú. Anima cada caja de

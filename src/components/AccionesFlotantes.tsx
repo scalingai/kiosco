@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FormCompra from "@/components/FormCompra";
 import Menu from "@/components/Menu";
@@ -51,6 +51,10 @@ function totalEfectivo(b: Borrador): { centavos: number; declarado: boolean } {
   }
 }
 
+/** La misma condición que la variante `escritorio` de globals.css. */
+const esCompu = () =>
+  window.matchMedia("(min-width: 1280px), (min-width: 768px) and (orientation: landscape)").matches;
+
 export default function AccionesFlotantes({
   clientes,
   conSalir,
@@ -91,10 +95,63 @@ export default function AccionesFlotantes({
   const [notaId, setNotaId] = useState<string | null>(null);
   const [borradores, setBorradores] = useState<Borrador[]>([]);
   const [manualAbierto, setManualAbierto] = useState(false);
-  const [ventaAbierta, setVentaAbierta] = useState(false);
-  const [escaneo, setEscaneo] = useState<{ codigo: string; vez: number } | null>(
+  /*
+   * Las cajas abiertas (Agus, 01/01: «caja 1 y caja 2 para hacer dos cuentas al
+   * mismo tiempo»). Cada una es un mostrador entero, con su carrito. La segunda
+   * es sólo de la compu. El lector y las teclas van a la `activa`.
+   */
+  const [cajas, setCajas] = useState<number[]>([]);
+  const [activa, setActiva] = useState(1);
+  const [qrDe, setQrDe] = useState<number | null>(null);
+  const ventaAbierta = cajas.length > 0;
+  const [escaneo, setEscaneo] = useState<{ codigo: string; vez: number; caja: number } | null>(
     null,
   );
+
+  function abrirVenta() {
+    if (cajas.length) return;
+    setCajas([1]);
+    setActiva(1);
+  }
+  function abrirOtraCaja() {
+    if (cajas.length !== 1) return;
+    const nueva = cajas[0] === 1 ? 2 : 1;
+    setCajas([1, 2]);
+    setActiva(nueva);
+  }
+  function cerrarCaja(caja: number) {
+    const quedan = cajas.filter((c) => c !== caja);
+    setCajas(quedan);
+    if (quedan.length) setActiva(quedan[0]);
+    // Un código ya leído no puede volver a entrar cuando se reabra la caja.
+    setEscaneo(null);
+  }
+
+  // Lo que escuchan las teclas de afuera, que se enganchan una sola vez.
+  const lecturas = useRef(0);
+  const alVuelo = useRef({ cajas, activa, abrirOtraCaja });
+  useEffect(() => {
+    alVuelo.current = { cajas, activa, abrirOtraCaja };
+  });
+
+  /** F8: abre la otra caja o pasa de una a la otra, sin soltar el teclado. */
+  useEffect(() => {
+    if (!ventaAbierta) return;
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key !== "F8" || e.repeat || !esCompu()) return;
+      // Con otra hoja encima (un alta de producto) no se cambia de caja.
+      if (document.querySelectorAll(".hoja-capa:not([data-saliendo])").length > 1) return;
+      e.preventDefault();
+      const ahora = alVuelo.current;
+      if (ahora.cajas.length === 1) ahora.abrirOtraCaja();
+      else {
+        (document.activeElement as HTMLElement | null)?.blur();
+        setActiva(ahora.activa === 1 ? 2 : 1);
+      }
+    }
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, [ventaAbierta]);
 
   /*
    * Escanear con la app abierta en cualquier pantalla abre la venta con ese
@@ -133,8 +190,14 @@ export default function AccionesFlotantes({
         buffer = "";
         if (!pareceCodigoDeBarras(codigo)) return;
         e.preventDefault();
-        setVentaAbierta(true);
-        setEscaneo((previo) => ({ codigo, vez: (previo?.vez ?? 0) + 1 }));
+        const ahora = alVuelo.current;
+        const caja = ahora.cajas.length ? ahora.activa : 1;
+        if (!ahora.cajas.length) {
+          setCajas([1]);
+          setActiva(1);
+        }
+        lecturas.current += 1;
+        setEscaneo({ codigo, vez: lecturas.current, caja });
         return;
       }
       if (/^\d$/.test(e.key)) {
@@ -267,7 +330,7 @@ export default function AccionesFlotantes({
     <>
       {/* Los cartelitos van sobre los botones, no adentro de la hoja: se ven
           aunque la hoja ya se haya cerrado. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-4 escritorio:bottom-6">
+      <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4 escritorio:bottom-6">
         {error && (
           <p
             role="alert"
@@ -280,14 +343,14 @@ export default function AccionesFlotantes({
         {aviso && !error && (
           <p
             role="status"
-            className="pointer-events-auto max-w-md rounded-xl bg-pago px-4 py-2.5 text-sm text-white shadow-lg"
+            className="max-w-md rounded-xl bg-pago px-4 py-2.5 text-sm text-white shadow-lg"
           >
             {aviso}
           </p>
         )}
       </div>
 
-      <Menu conSalir={conSalir} esEmpleado={esEmpleado} tareasPendientes={tareasPendientes} onNuevaVenta={() => setVentaAbierta(true)} />
+      <Menu conSalir={conSalir} esEmpleado={esEmpleado} tareasPendientes={tareasPendientes} onNuevaVenta={abrirVenta} />
 
       {/*
         En el celular el menú es un cajón: «Nueva venta» quedaba a dos toques.
@@ -299,7 +362,7 @@ export default function AccionesFlotantes({
       {!ventaAbierta && (
         <button
           type="button"
-          onClick={() => setVentaAbierta(true)}
+          onClick={abrirVenta}
           aria-label="Nueva venta"
           className="vidrio burbuja fixed bottom-5 right-4 z-30 flex size-12 items-center justify-center text-marca transition-[filter,scale] active:scale-95 escritorio:hidden"
         >
@@ -316,29 +379,60 @@ export default function AccionesFlotantes({
 
       <Hoja
         abierta={ventaAbierta}
-        ancha
         completa
         titulo="Nueva venta"
-        onCerrar={() => {
-          setVentaAbierta(false);
-          setEscaneo(null);
+        onCerrar={() => cerrarCaja(activa)}
+        // En la compu se ve el fondo alrededor: un clic al costado no puede tirar una venta.
+        onVelo={() => {
+          if (!esCompu()) cerrarCaja(activa);
         }}
-      >
-        <Mostrador
-          fecha={hoyLocal()}
-          productos={productos}
-          combos={combos}
-          clientes={clientes}
-          sucursalConQr={sucursalConQr}
-          esEmpleado={esEmpleado}
-          escaneo={escaneo}
-          alGuardar={() => {
-            setVentaAbierta(false);
-            setEscaneo(null);
-            setAviso("Venta cobrada.");
-          }}
-        />
-      </Hoja>
+        paneles={cajas.map((caja) => ({
+          clave: caja,
+          titulo: cajas.length > 1 ? `Caja ${caja}` : "Nueva venta",
+          sinTitulo: true,
+          activo: caja === activa,
+          alTocar: () => setActiva(caja),
+          onCerrar: () => cerrarCaja(caja),
+          acciones:
+            cajas.length > 1 ? (
+              caja === activa ? (
+                <span className="hidden rounded-full bg-pago/15 px-3 py-1.5 text-xs font-semibold text-pago escritorio:block">
+                  Activa
+                </span>
+              ) : (
+                <span className="hidden text-xs text-tinta-suave escritorio:block">F8 para pasar acá</span>
+              )
+            ) : (
+              <button
+                type="button"
+                onClick={abrirOtraCaja}
+                className="hidden h-10 items-center gap-2 rounded-full border border-white/80 bg-white/60 px-4 text-sm font-semibold shadow-sm transition-transform active:scale-95 escritorio:flex"
+              >
+                + Otra caja
+                <kbd className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold">F8</kbd>
+              </button>
+            ),
+          contenido: (
+            <Mostrador
+              fecha={hoyLocal()}
+              productos={productos}
+              combos={combos}
+              clientes={clientes}
+              sucursalConQr={sucursalConQr}
+              esEmpleado={esEmpleado}
+              escaneo={escaneo?.caja === caja ? escaneo : null}
+              activa={caja === activa}
+              media={cajas.length > 1}
+              qrOcupado={qrDe !== null && qrDe !== caja}
+              alUsarQr={(usando) => setQrDe((previo) => (usando ? caja : previo === caja ? null : previo))}
+              alGuardar={() => {
+                cerrarCaja(caja);
+                setAviso("Venta cobrada.");
+              }}
+            />
+          ),
+        }))}
+      />
 
       <Hoja
         abierta={compraAbierta}
