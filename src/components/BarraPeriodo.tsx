@@ -43,7 +43,7 @@ export default function BarraPeriodo({
   const siguiente = correrPeriodo(rango.periodo, rango.fecha, 1);
 
   return (
-    <div className="flex flex-wrap items-center gap-1 sm:gap-2">
+    <div className="flex grow flex-wrap items-center gap-1 sm:gap-2">
       {/*
         Las flechas abrazan al título y no viven aparte: así el conjunto se lee
         como una sola cosa —"estoy en noviembre y puedo moverme"— en vez de
@@ -57,7 +57,7 @@ export default function BarraPeriodo({
         <Flecha href={siguiente ? url(rango.periodo, siguiente) : null} />
       </div>
 
-      <div className="flex items-center gap-0.5 rounded-full bg-papel-hondo p-0.5">
+      <div className="flex grow items-center gap-0.5 rounded-full bg-papel-hondo p-0.5">
         {PERIODOS.map((p) => {
           const activo = p === rango.periodo;
           return (
@@ -66,7 +66,7 @@ export default function BarraPeriodo({
               href={url(p, rango.fecha)}
               aria-current={activo ? "page" : undefined}
               className={
-                "rounded-full px-2 py-1 sm:px-3.5 text-sm transition-colors " +
+                "grow rounded-full px-2 py-1.5 text-center text-sm transition-colors sm:px-3.5 escritorio:py-1 " +
                 (activo
                   ? "bg-tarjeta font-medium text-tinta shadow-sm"
                   : "text-tinta-suave hover:text-tinta")

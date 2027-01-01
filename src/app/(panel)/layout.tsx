@@ -128,7 +128,9 @@ export default async function PanelLayout({
           768px y el contenido recién se corría a los 1024. */}
       {/* El aire de arriba y abajo es relleno de acá y no margen de la hoja: el
           margen se sale del contenedor y la página scrolleaba 8 px de más. */}
-      <div className="relative z-10 pt-14 escritorio:py-2 escritorio:pl-24">
+      {/* Sin `z-index`: las solapas del celular tienen que poder quedar por encima
+          de la barra de arriba, y con uno quedarían encerradas acá. */}
+      <div className="relative pt-14 escritorio:py-2 escritorio:pl-24">
         {/*
           Sin hoja blanca: cada pantalla es vidrio y tarjetas sobre el paisaje.
           `sobre-paisaje` da vuelta la tinta (el texto suelto va en blanco y el

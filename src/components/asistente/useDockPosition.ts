@@ -36,7 +36,7 @@ const STORAGE_KEY = "osito-asistente-pos-v1";
  * menos recorrido real. Esa es la mitad de por qué la banda "se sentía chica".
  */
 export const DOCK_MIN_Y = 0.12;
-export const DOCK_MAX_Y = 0.88;
+export const DOCK_MAX_Y = 0.86; // 0.88 en AppGenda: acá abajo va la burbuja de «Nueva venta»
 /** Separación de las paredes, en px. */
 export const DOCK_EDGE_GAP = 16;
 /**

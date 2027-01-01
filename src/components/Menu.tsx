@@ -315,8 +315,7 @@ export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNue
         {panel}
       </aside>
 
-      {/* Celular: un botón redondo, el logo al centro y nada más; todo lo demás
-          sale del botón. Transparente sobre el paisaje, con un desenfoque que se
+      {/* Celular: un botón redondo y, al lado, las solapas de la pantalla. Transparente sobre el paisaje, con un desenfoque que se
           desvanece: lo que pasa por abajo al scrollear no compite con el logo. */}
       <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between px-3 escritorio:hidden">
         <div
@@ -336,10 +335,8 @@ export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNue
           {tareasPendientes > 0 && <span aria-hidden className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-acento" />}
         </button>
 
-        <span className="absolute left-1/2 flex -translate-x-1/2 items-center gap-2 text-white">
-          <Image src="/logo-rojo.png" alt="" width={32} height={32} className="h-8 w-8 rounded-[0.6rem] shadow" />
-          <span className="font-display text-lg font-semibold leading-none">El Osito</span>
-        </span>
+        {/* Las solapas de la pantalla van acá (ver `Solapas`); donde no hay, el logo. */}
+        <Image src="/logo-rojo.png" alt="El Osito" width={36} height={36} className="absolute left-1/2 h-9 w-9 -translate-x-1/2 rounded-[0.7rem] shadow [body:has(.solapas-arriba)_&]:hidden" />
       </header>
 
       {/* El cajón: una hoja de vidrio a pantalla completa, con renglones grandes.

@@ -19,8 +19,10 @@ import CentrarActiva from "@/components/CentrarActiva";
  * Las pantallas no llevan título (Agus, 26/12): la solapa marcada y el menú ya
  * dicen dónde estás, y ese renglón le sacaba lugar a la planilla. Lo que iba al
  * lado del título —el período, los botones— va a la derecha de las solapas, en
- * el mismo renglón; si no entra (celular), baja al siguiente. El título queda
- * sólo para el lector de pantalla.
+ * el mismo renglón. El título queda sólo para el lector de pantalla.
+ *
+ * En el celular las solapas van en la barra de arriba, al lado del botón del menú
+ * y en el lugar del logo, y lo demás ocupa el renglón de abajo entero (Agus, 01/01).
  */
 export default function Solapas({
   solapas,
@@ -40,10 +42,10 @@ export default function Solapas({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-1 in-[.al-borde]:px-4 in-[.al-borde]:pb-3 sm:in-[.al-borde]:px-0">
+    <header className={"flex flex-wrap items-center justify-between gap-x-6 gap-y-2 in-[.al-borde]:px-4 sm:in-[.al-borde]:px-0 " + (children ? "pb-1 in-[.al-borde]:pb-3" : "escritorio:pb-1 escritorio:in-[.al-borde]:pb-3")}>
       <h1 className="sr-only">{titulo}</h1>
-      <div className="flex max-w-full min-w-0 items-center gap-2">
-      <nav className="vidrio flex max-w-full gap-0.5 overflow-x-auto rounded-full! p-1 [scrollbar-width:none]">
+      <div className="solapas-arriba fixed left-[4.25rem] right-3 top-0 z-[41] flex h-14 min-w-0 items-center gap-1 escritorio:static escritorio:h-auto escritorio:max-w-full escritorio:gap-2">
+      <nav className="vidrio flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-full! p-1 [scrollbar-width:none]">
         {solapas.map(({ href, etiqueta, cuenta }) => {
           const esta = href.split("?")[0] === activa.split("?")[0];
           return (
@@ -76,7 +78,7 @@ export default function Solapas({
       </nav>
       {junto && <div className="shrink-0">{junto}</div>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-x-3 gap-y-2">{children}</div>}
+      {children && <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 escritorio:w-auto">{children}</div>}
     </header>
   );
 }
