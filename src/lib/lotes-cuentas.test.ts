@@ -49,7 +49,7 @@ test("demanda: qué falta, y un stock negativo no dice nada", () => {
 
 test("lo que viene: pagado, a medias y vencido", () => {
   const g = (fecha: string, categoria: string, pesos: number, descripcion: string | null = null) => ({ fecha, categoria, descripcion, montoCentavos: pesos * 100 });
-  const gastos = [g("2026-12-31", "otros", 60_000, "Contador"), g("2026-12-21", "retiro", 200_000), g("2026-12-30", "retiro", 200_000)];
+  const gastos = [g("2026-12-31", "otros", 60_000, "Contador"), g("2026-12-21", "retiro", 200_000), g("2026-12-30", "retiro", 200_000), g("2026-12-31", "sueldos", 35_000, "Santi (feriadista), 31/12")];
   const r = loQueViene(gastos, "2026-12-31");
   assert.deepEqual(r.map((x) => [x.id, x.vence, x.diasHasta]), [["santi", "2027-01-03", 3], ["socios", "2027-01-04", 4], ["alquiler", "2027-01-05", 5], ["contador", "2027-01-31", 31]]);
   const medio = loQueViene([...gastos, g("2027-01-04", "alquiler", 500_000)], "2027-01-07").find((x) => x.id === "alquiler")!;
