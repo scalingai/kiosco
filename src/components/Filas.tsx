@@ -26,10 +26,10 @@ export default function Filas({ filas, vacio }: { filas: FilaCorta[]; vacio: str
       {filas.map((f) => (
         <li key={f.clave} className="py-1.5">
           <div className="flex items-baseline justify-between gap-3 text-[0.8125rem]">
-            <span className="min-w-0 truncate">{f.nombre}</span>
+            <span className="line-clamp-2 min-w-0 leading-snug">{f.nombre}</span>
             <span className="shrink-0 text-right">
               <span className={"cifra font-medium " + TONO[f.tono ?? "normal"]}>{f.valor}</span>
-              {f.extra && <span className="cifra ml-1.5 text-[0.7rem] text-tinta-suave">{f.extra}</span>}
+              {f.extra && <span className="ml-1.5 text-[0.7rem] tabular-nums text-tinta-suave">{f.extra}</span>}
             </span>
           </div>
           {f.pie && <p className="truncate text-[0.7rem] text-tinta-suave">{f.pie}</p>}

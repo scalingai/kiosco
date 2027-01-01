@@ -1,5 +1,6 @@
 import type { Viewport } from "next";
 import AccionesFlotantes from "@/components/AccionesFlotantes";
+import AltoPantalla from "@/components/AltoPantalla";
 import AvisosEnPantalla from "@/components/AvisosEnPantalla";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
 import { asistenteConfigurado } from "@/lib/asistente";
@@ -163,6 +164,7 @@ export default async function PanelLayout({
       {esAdmin && <PedirAvisos llave={llaveAvisos} />}
       {esAdmin && <AvisosEnPantalla />}
       {haySesionAbierta && <TirarParaRecargar />}
+      <AltoPantalla />
       <RegistrarSW />
     </>
   );
