@@ -442,7 +442,8 @@ de `Solapas`, `Tira` y `Tabla`. Las tarjetas (`Planilla`) quedan para las pantal
 con varios bloques, como el Inicio.
 
 **En la lista de Ventas, un renglón por producto** (2027-01-01, pedido de Agus): su foto, el
-nombre y el importe, con la hora, el medio y el total arriba. Arriba de todo, «Ganancia» es
+nombre y el importe, con la hora, el medio y el total arriba. En el celular arranca COMPACTA
+(una línea por venta: hora, fotos, dibujito del pago y total) y «Ver productos» la abre; se recuerda. Arriba de todo, «Ganancia» es
 `margenCentavos` de `totalesDelPeriodo`, la misma cuenta que Finanzas, antes de gastos.
 
 **Las pantallas no llevan título** (2026-12-26, pedido de Agus): la solapa marcada y
