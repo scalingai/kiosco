@@ -62,7 +62,7 @@ export function MapaDeHoras({
       <Detalle
         ayuda={
           pico
-            ? `El pico es el ${DIA_LARGO[pico.dia]} a las ${pico.hora} h. Tocá una celda para ver la hora.`
+            ? `Pico: ${DIA_LARGO[pico.dia]} a las ${pico.hora} h. Tocá una celda.`
             : "Todavía no hay ventas del mostrador en este período."
         }
         texto={

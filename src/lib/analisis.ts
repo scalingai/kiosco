@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { categorias, productos, ventas, ventasItems, ventasPagos } from "@/db/schema";
 import { MEDIOS, type MedioPago } from "@/lib/negocio";
 import { correrPeriodo, resolverRango, type Rango } from "@/lib/periodo";
-import { listarStock } from "@/lib/stock";
+import { listarStock, type FilaStock } from "@/lib/stock";
 
 /**
  * Las cuentas de la solapa «Análisis» de Ventas.
@@ -242,12 +242,14 @@ async function vendidos(rango: Rango) {
 
 export async function productosVendidos(
   rango: Rango,
+  /** el stock ya leído, para no armarlo dos veces en la misma pantalla */
+  yaLeido?: Promise<FilaStock[]>,
 ): Promise<ProductoVendido[]> {
   const anterior = rangoAnterior(rango);
   const [ahora, antes, stock] = await Promise.all([
     vendidos(rango),
     anterior ? vendidos(anterior) : Promise.resolve(null),
-    listarStock(),
+    yaLeido ?? listarStock(),
   ]);
   const hayDe = new Map(stock.map((f) => [f.id, f.hay]));
   const previas = new Map(antes?.map((f) => [f.clave, Number(f.unidades)]));
@@ -329,13 +331,13 @@ export type Dormido = {
  * (es el del origen) y quedan afuera para no contar dos veces. Ordenado por
  * plata parada; los que no tienen costo, al final.
  */
-export async function plataDormida(hoyIso: string, dias = 14): Promise<Dormido[]> {
+export async function plataDormida(hoyIso: string, dias = 14, yaLeido?: Promise<FilaStock[]>): Promise<Dormido[]> {
   const db = await getDb();
   const desde = new Date(Date.parse(`${hoyIso}T12:00:00Z`) - (dias - 1) * 86_400_000)
     .toISOString()
     .slice(0, 10);
   const [stock, vendidosRecien] = await Promise.all([
-    listarStock(),
+    yaLeido ?? listarStock(),
     db
       .selectDistinct({ productoId: ventasItems.productoId })
       .from(ventasItems)
