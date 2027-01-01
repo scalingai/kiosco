@@ -406,17 +406,22 @@ main:has(.al-borde) {
     backdrop-filter: none;
   }
 }
+/* Dos cajas lado a lado: la que no recibe el lector se apaga un poco. Cada una tiene media
+   pantalla, así que los productos van más chicos. */
+.hoja-completa { transition: filter 0.2s ease, box-shadow 0.2s ease; }
+.hoja-completa[data-inactivo] { filter: brightness(0.93) saturate(0.85); }
+.media-caja { --ancho-producto: 7.5rem; --ancho-combo: 8.5rem; }
 .hoja-velo { animation: hoja-velo 0.35s ease-out; }
 @keyframes hoja-sube { from { transform: translateY(min(100%, 24rem)); opacity: 0; } }
 @keyframes hoja-velo { from { opacity: 0; } }
-[data-saliendo] .hoja-panel { animation: hoja-baja 0.26s cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
+[data-saliendo] .hoja-panel, .hoja-panel[data-saliendo] { animation: hoja-baja 0.26s cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
 [data-saliendo] .hoja-velo { animation: hoja-velo 0.26s ease-in reverse forwards; }
 @keyframes hoja-baja { to { transform: translateY(min(100%, 24rem)); opacity: 0; } }
 /* El buscador de Vender, pegado arriba: lo que pasa por abajo se pierde en vez de cortarse. */
 .barra-buscar::before {
   content: "";
   position: absolute;
-  inset: 0 0 -0.6rem;
+  inset: 0 0 -1rem;
   z-index: -1;
   background: rgb(243 236 239 / 0.82);
   -webkit-backdrop-filter: blur(14px);
@@ -443,8 +448,12 @@ body:has(.paisaje-entra) { background-color: #2b1420; }
 :root[data-alto-trabado] .fixed.bottom-5 { bottom: calc(1.25rem - var(--sobra)); }
 :root[data-alto-trabado] .fixed.bottom-24 { bottom: calc(6rem - var(--sobra)); }
 
-/* Desde iOS 26 la barrita del teclado (flechas y ✓) flota ENCIMA de la página:
-   sin este aire tapaba los botones del chat. */
-@supports (-webkit-touch-callout: none) and (animation-timeline: scroll()) {
-  .caja-chat:has(textarea:focus) { padding-bottom: 3.5rem; }
+/* Con el teclado abierto: cuánto lugar dejar lo mide AltoPantalla (`aireDelTeclado`). */
+.caja-chat:has(textarea:focus) { padding-bottom: var(--aire-teclado, max(0.75rem, env(safe-area-inset-bottom))); }
+/* El teclado y su barrita son translúcidos: que atrás siga el vidrio y no la página. */
+@media (pointer: coarse) {
+  .chat-vidrio[data-abierto]:has(:is(textarea, input):focus),
+  .hoja-panel:has(:is(textarea, input):focus) {
+    box-shadow: 0 12dvh 0 #ece7ee, 0 35dvh 0 #ece7ee, 0 70dvh 0 #ece7ee;
+  }
 }

@@ -29,6 +29,8 @@ export function useFlechas(
   raiz: RefObject<HTMLElement | null>,
   campo: RefObject<HTMLInputElement | null>,
   limpiarBusqueda: () => void,
+  /** con dos cajas abiertas, las teclas son de una sola */
+  activa = true,
 ) {
   const limpiar = useRef(limpiarBusqueda);
   useEffect(() => {
@@ -36,6 +38,7 @@ export function useFlechas(
   });
 
   useEffect(() => {
+    if (!activa) return;
     let marcado: HTMLElement | null = null;
 
     function marcar(el: HTMLElement | null) {
@@ -88,7 +91,8 @@ export function useFlechas(
       if (!base || !buscador || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
       // Si hay otra hoja abierta encima, las teclas son de ella.
       const hojas = document.querySelectorAll("[role='dialog'][aria-modal='true']");
-      if (hojas.length && !hojas[hojas.length - 1].contains(base)) return;
+      const ultima = hojas[hojas.length - 1];
+      if (ultima && !(ultima.closest(".hoja-capa") ?? ultima).contains(base)) return;
 
       if (marcado && (!marcado.isConnected || marcado.matches(":disabled"))) marcar(null);
 
@@ -197,5 +201,5 @@ export function useFlechas(
       document.removeEventListener("pointerdown", alTocar, true);
       marcado?.removeAttribute("data-marcado");
     };
-  }, [raiz, campo]);
+  }, [raiz, campo, activa]);
 }
