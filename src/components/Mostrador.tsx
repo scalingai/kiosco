@@ -115,14 +115,18 @@ function IconoQr() {
  * Una sección de la grilla rápida: título con aire y una grilla que se adapta
  * al ancho (3 por fila en el celu, tarjetas de ~180 px en la compu).
  */
-function FilaRapida({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+function FilaRapida({ titulo, combos = false, children }: { titulo: string; combos?: boolean; children: React.ReactNode }) {
   return (
-    <section className="pt-2">
-      <h3 className="mb-3 flex items-center gap-3 text-sm font-semibold tracking-tight text-tinta">
-        {titulo}
-        <span className="h-px flex-1 bg-linea" aria-hidden />
-      </h3>
-      <div className="grid grid-cols-3 gap-2.5 escritorio:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] escritorio:gap-4">
+    <section data-rubro={titulo} className="scroll-mt-28 pt-1">
+      <h3 className="mb-2 px-1 text-[0.95rem] font-semibold tracking-tight text-tinta">{titulo}</h3>
+      <div
+        className={
+          "grid gap-2.5 escritorio:gap-3 " +
+          (combos
+            ? "grid-cols-2 escritorio:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]"
+            : "grid-cols-3 escritorio:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))]")
+        }
+      >
         {children}
       </div>
     </section>
@@ -142,7 +146,7 @@ function FotoGrande({
   if (imagen) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={imagen} alt="" loading="lazy" className="h-full w-full object-contain p-3" />
+      <img src={imagen} alt="" loading="lazy" className="h-full w-full object-contain p-2" />
     );
   }
   if (rubro) {
@@ -172,14 +176,11 @@ function BotonRapido({
   precio,
   imagen,
   imagenRubro,
-  inicioDeMarca,
   alTocar,
 }: {
   nombre: string;
   marca?: string | null;
   precio: number;
-  /** la primera tarjeta de cada marca lleva su nombre como etiqueta sobre la foto */
-  inicioDeMarca?: string | null;
   imagen?: string | null;
   imagenRubro?: string | null;
   alTocar: () => void;
@@ -194,17 +195,12 @@ function BotonRapido({
     <button
       type="button"
       onClick={alTocar}
-      className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl border border-black/[0.04] bg-tarjeta text-left shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-transform duration-100 active:scale-[0.97] escritorio:hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
+      className="relative flex min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-white/80 bg-white/70 text-left shadow-[inset_0_1px_0_#fff,0_3px_12px_rgb(40_8_20/0.09)] transition-[transform,background-color] duration-150 active:scale-[0.95] escritorio:hover:bg-white/90"
     >
-      <span className="block aspect-square w-full shrink-0 overflow-hidden bg-white">
+      <span className="m-1.5 mb-0 block aspect-[1.15] shrink-0 overflow-hidden rounded-2xl bg-white">
         <FotoGrande nombre={nombre} imagen={imagen} rubro={imagenRubro} />
       </span>
-      {inicioDeMarca && (
-        <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-tinta px-2.5 py-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-white shadow-sm">
-          {inicioDeMarca}
-        </span>
-      )}
-      <span className="flex flex-1 flex-col px-3 pb-3 pt-1 escritorio:px-3.5 escritorio:pb-3.5">
+      <span className="flex flex-1 flex-col px-2.5 pb-2.5 pt-1.5 escritorio:px-3.5 escritorio:pb-3.5">
         <span className="block h-3 truncate text-[10px] font-medium uppercase leading-3 tracking-wider text-tinta-suave">
           {partido.marca}
         </span>
@@ -218,7 +214,7 @@ function BotonRapido({
             </span>
           )}
         </span>
-        <span className="cifra mt-auto block pt-1.5 text-base font-semibold tabular-nums tracking-tight escritorio:text-lg">
+        <span className="cifra mt-auto block pt-1 text-base font-semibold tabular-nums tracking-tight escritorio:text-lg">
           {formatearCentavos(precio)}
         </span>
       </span>
@@ -226,7 +222,7 @@ function BotonRapido({
   );
 }
 
-/** Un combo: tarjeta cálida, más ancha, con el collage de lo que trae y lo que se ahorra. */
+/** Un combo: las fotos de lo que trae en fila, y abajo el nombre, lo que trae y el precio. De a dos por renglón en el celular. */
 function BotonCombo({
   nombre,
   precio,
@@ -247,47 +243,21 @@ function BotonCombo({
     <button
       type="button"
       onClick={alTocar}
-      className="relative col-span-3 flex min-w-0 items-stretch gap-3 overflow-hidden rounded-3xl border border-amber-900/[0.06] bg-amber-50 p-3 text-left shadow-[0_1px_3px_rgba(0,0,0,0.06)] transition-transform duration-100 active:scale-[0.97] escritorio:col-span-2 escritorio:gap-4 escritorio:p-4 escritorio:hover:shadow-[0_4px_14px_rgba(0,0,0,0.08)]"
+      className="flex min-w-0 flex-col overflow-hidden rounded-[1.35rem] border border-white/80 bg-white/70 p-1.5 text-left shadow-[inset_0_1px_0_#fff,0_3px_12px_rgb(40_8_20/0.09)] transition-[transform,background-color] duration-150 active:scale-[0.95] escritorio:hover:bg-white/90"
     >
-      <span className="relative block h-28 w-32 shrink-0 escritorio:h-36 escritorio:w-44">
+      <span className="flex h-[4.75rem] w-full shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white escritorio:h-28">
         {vista.map((src, i) => (
           // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={i}
-            src={src}
-            alt=""
-            loading="lazy"
-            className="absolute aspect-square w-[62%] rounded-xl border border-amber-100 bg-white object-contain p-1 shadow-sm"
-            style={{
-              left: `${vista.length > 1 ? (i * 38) / (vista.length - 1) : 19}%`,
-              top: `${vista.length > 1 ? (i % 2 === 0 ? 0 : 30) : 18}%`,
-              zIndex: i,
-            }}
-          />
+          <img key={i} src={src} alt="" loading="lazy" className="h-full min-w-0 flex-1 object-contain px-1 py-1.5 mix-blend-multiply" />
         ))}
-        {vista.length === 0 && (
-          <span className="flex h-full w-full items-center justify-center rounded-xl bg-amber-100 text-xs font-semibold uppercase text-amber-800">
-            Combo
-          </span>
-        )}
+        {vista.length === 0 && <span className="text-xs font-semibold uppercase text-tinta-suave">Combo</span>}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="w-fit rounded-full bg-acento px-2 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider text-white">
-          Combo
-        </span>
-        <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-tight tracking-tight escritorio:text-base">
-          {nombre}
-        </span>
-        <span className="line-clamp-2 text-xs leading-tight text-tinta-suave">{trae}</span>
-        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          <span className="cifra text-xl font-bold tracking-tight escritorio:text-2xl">
-            {formatearCentavos(precio)}
-          </span>
-          {ahorro != null && (
-            <span className="text-xs font-semibold text-pago">
-              Ahorrás {formatearCentavos(ahorro)}
-            </span>
-          )}
+      <span className="flex min-w-0 flex-1 flex-col px-1.5 pb-1 pt-1.5">
+        <span className="line-clamp-2 text-[0.9375rem] font-semibold leading-tight tracking-tight">{nombre}</span>
+        <span className="mt-0.5 line-clamp-2 text-xs leading-tight text-tinta-suave">{trae}</span>
+        <span className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1.5">
+          <span className="cifra text-lg font-bold leading-none tracking-tight escritorio:text-xl">{formatearCentavos(precio)}</span>
+          {ahorro != null && <span className="text-xs font-semibold text-pago">Ahorrás {formatearCentavos(ahorro)}</span>}
         </span>
       </span>
     </button>
@@ -669,7 +639,9 @@ export default function Mostrador({
     );
     if (!conservarBusqueda) setBusqueda("");
     setError(null);
-    campo.current?.focus();
+    // Con el dedo el cursor no vuelve solo al buscador: cada toque a un producto
+    // abría el teclado y tapaba media pantalla (01/01).
+    if (!window.matchMedia("(pointer: coarse)").matches) campo.current?.focus();
   }
 
   /** Algo que no está en el catálogo: entra con su precio y sin nombre de ficha. */
@@ -1284,19 +1256,48 @@ export default function Mostrador({
     router.refresh();
   }
 
+  const rubros = busqueda.trim() ? [] : [...combosPorTipo.map((g) => g.tipo), ...filasRapidas.map((f) => f.rubro)];
+
   const buscador = (
     <div>
+      {/* Queda arriba al bajar: para buscar o cambiar de rubro no hay que volver (Agus, 01/01). */}
+      <div className="barra-buscar sticky -top-2 z-20 -mx-5 px-5 pb-2 pt-2 escritorio:-mx-3 escritorio:px-3">
+      <div className="relative">
+      <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-tinta-suave" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="M16 16l4.5 4.5" />
+      </svg>
       <input
         ref={campo}
         value={busqueda}
         autoFocus
         enterKeyHint="done"
         aria-label="Escaneá o buscá un producto"
-        placeholder="Escaneá el código o escribí el producto"
+        placeholder="Escaneá o escribí el producto"
         onChange={(e) => setBusqueda(e.target.value)}
         onKeyDown={alTeclear}
-        className="w-full rounded-xl border border-linea bg-white px-4 py-3 text-base"
+        className="h-12 w-full rounded-full border border-white bg-white/90 pl-11 pr-4 text-base outline-none focus:border-acento/40 focus:ring-2 focus:ring-acento/25 shadow-[inset_0_1px_0_#fff,0_4px_16px_rgb(40_8_20/0.12)]"
       />
+      </div>
+      {rubros.length > 1 && (
+        <div className="-mx-5 mt-2 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] escritorio:mx-0 escritorio:flex-wrap escritorio:px-0">
+          {rubros.map((rubro) => (
+            <button
+              key={rubro}
+              type="button"
+              data-sin-flecha
+              tabIndex={-1}
+              // El cursor no se va del buscador: el lector escribe ahí.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => raiz.current?.querySelector(`[data-rubro="${CSS.escape(rubro)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="shrink-0 rounded-full border border-white/80 bg-white/60 px-3 py-1.5 text-sm text-tinta transition-[transform,background-color] hover:bg-white active:scale-95"
+            >
+              {rubro.replace(/^Combos (de|para) (la )?/, "").replace(/^./, (l) => l.toUpperCase())}
+            </button>
+          ))}
+        </div>
+      )}
+      </div>
       {/* Sólo en la compu: en el celular no hay flechas. */}
       <p className="mt-1.5 hidden flex-wrap gap-x-3 gap-y-1 px-1 text-xs text-tinta-suave escritorio:flex">
         {[
@@ -1500,7 +1501,7 @@ export default function Mostrador({
       {combosSugeridos.length > 0 ||
       (sugerencias.length > 0 && !columnas) ||
       (aproximado && quisisteDecir) ? (
-        <ul className="mt-1 overflow-hidden rounded-xl border border-linea bg-tarjeta">
+        <ul className="mt-1 overflow-hidden rounded-[1.35rem] border border-white/80 bg-tarjeta shadow-[0_3px_12px_rgb(40_8_20/0.09)]">
           {aproximado && quisisteDecir && (
             <li className="border-b border-linea px-3 py-1.5 text-xs text-tinta-suave">
               ¿Quisiste decir <span className="font-medium text-tinta">{quisisteDecir}</span>?
@@ -1564,9 +1565,9 @@ export default function Mostrador({
         </div>
       )}
       {combosSugeridos.length > 0 || sugerencias.length > 0 ? null : busqueda.trim() ? null : (
-        <div className="mt-2 space-y-3">
+        <div className="mt-1 space-y-4">
           {combosPorTipo.map(({ tipo, lista }) => (
-            <FilaRapida key={tipo} titulo={tipo}>
+            <FilaRapida key={tipo} titulo={tipo} combos>
               {lista.map((c) => (
                   <BotonCombo
                     key={`combo-${c.id}`}
@@ -1596,7 +1597,7 @@ export default function Mostrador({
           {filasRapidas.map((fila) => (
             <FilaRapida key={fila.rubro} titulo={fila.rubro}>
               {agruparPorMarca(fila.productos).flatMap((g) =>
-                g.productos.map((p, i) => (
+                g.productos.map((p) => (
                   <BotonRapido
                     key={p.id}
                     nombre={p.nombre}
@@ -1604,7 +1605,6 @@ export default function Mostrador({
                     precio={p.precioVentaCentavos ?? 0}
                     imagen={p.imagenUrl ?? p.imagenOrigenUrl}
                     imagenRubro={p.imagenRubroUrl}
-                    inicioDeMarca={i === 0 ? g.titulo : null}
                     alTocar={() => meter(p)}
                   />
                 )),

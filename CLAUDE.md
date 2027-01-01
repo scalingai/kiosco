@@ -362,6 +362,10 @@ Las dos charlas quedan montadas: la pestaña dice cómo está cada una. El emple
 El panel es de vidrio (`.chat-vidrio` en `globals.css`).
 Abre creciendo desde la burbuja y cierra volviendo a ella.
 
+**Las hojas (`Hoja`) son de vidrio y suben y bajan con animación** (2027-01-01). Vender en la
+compu usa la foto ya borroneada en vez de desenfocar en vivo: la compu del mostrador es floja.
+El buscador queda pegado arriba con un acceso por rubro (`data-sin-flecha`: las flechas lo saltean).
+
 **El paso entre pantallas lo hace `PasoDePagina`** (2027-01-01, pedido de Agus): la que está se
 apaga al tocar y la nueva entra del lado que le toca según el orden del menú. Anima cada caja de
 vidrio por separado, nunca un padre con opacidad. No usar `<ViewTransition>`: anima una foto sin desenfoque.
