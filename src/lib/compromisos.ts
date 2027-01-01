@@ -19,13 +19,15 @@ export type Compromiso = {
   desde: string;
   /** `retiro` es plata para los socios: se paga, pero no es un costo del kiosco */
   tipo: "costo" | "retiro";
+  /** cuántos días antes vale un pago; sin esto, media ventana */
+  antes?: number;
   esEl: (g: GastoCargado) => boolean;
 };
 
 export const COMPROMISOS: Compromiso[] = [
   { id: "alquiler", nombre: "Alquiler", montoCentavos: 700_000_00, cada: { mes: 5 }, desde: "2027-01-05", tipo: "costo", esEl: (g) => g.categoria === "alquiler" },
   { id: "contador", nombre: "Contador", montoCentavos: 60_000_00, cada: { mes: 31 }, desde: "2026-12-31", tipo: "costo", esEl: (g) => /contador/i.test(g.descripcion ?? "") },
-  { id: "santi", nombre: "Santi", montoCentavos: 35_000_00, cada: { semana: 6 }, desde: "2027-01-03", tipo: "costo", esEl: (g) => g.categoria === "sueldos" && /santi/i.test(g.descripcion ?? "") },
+  { id: "santi", nombre: "Santi", montoCentavos: 35_000_00, cada: { semana: 6 }, desde: "2027-01-03", tipo: "costo", antes: 0, esEl: (g) => g.categoria === "sueldos" && /santi/i.test(g.descripcion ?? "") },
   { id: "socios", nombre: "Sueldo de los dos", montoCentavos: 200_000_00, cada: { semana: 0 }, desde: "2026-12-21", tipo: "retiro", esEl: (g) => g.categoria === "retiro" },
 ];
 
@@ -55,7 +57,7 @@ const entre = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a
 /**
  * El próximo vencimiento sin pagar de cada compromiso. Un pago vale para el
  * vencimiento que tiene más cerca: media ventana para cada lado (3 días si es
- * semanal, 14 si es mensual). Lo pagado a medias deja el resto.
+ * semanal, 14 si es mensual). A Santi se le paga el día que viene: lo de antes es de otro día. Lo pagado a medias deja el resto.
  */
 export function loQueViene(gastos: GastoCargado[], hoy: string, compromisos = COMPROMISOS): PorPagar[] {
   return compromisos
@@ -63,7 +65,7 @@ export function loQueViene(gastos: GastoCargado[], hoy: string, compromisos = CO
       const margen = "semana" in c.cada ? 3 : 14;
       for (const vence of vencimientos(c)) {
         const pagado = gastos
-          .filter((g) => c.esEl(g) && g.fecha >= sumarDias(vence, -margen) && g.fecha <= sumarDias(vence, margen))
+          .filter((g) => c.esEl(g) && g.fecha >= sumarDias(vence, -(c.antes ?? margen)) && g.fecha <= sumarDias(vence, margen))
           .reduce((t, g) => t + g.montoCentavos, 0);
         const falta = c.montoCentavos - pagado;
         // Un semanal que se pasó de largo no se arrastra para siempre: a la semana, es el siguiente.
