@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import Aparece from "@/components/Aparece";
 
 /*
- * Los cuadrados de vidrio del Inicio: una cifra cada uno y un dibujo que la
- * explica, como los widgets del teléfono. Lo demás está más abajo.
+ * Los cuadrados de vidrio del Inicio. El número manda (Agus, 01/01: «más grande lo
+ * importante, predominante»): se lee de lejos, y abajo va un dibujo a todo el ancho
+ * que lo explica. Las `grande` son las dos cosas que se miran todo el tiempo.
  */
 
 export function Widget({
@@ -14,33 +15,42 @@ export function Widget({
   dibujo,
   href,
   demora,
+  grande = false,
   tono = "text-tinta",
 }: {
-  etiqueta: string;
+  etiqueta: ReactNode;
   valor: ReactNode;
   pie?: ReactNode;
+  /** a todo el ancho, abajo */
   dibujo?: ReactNode;
   href?: string;
   demora?: number;
+  grande?: boolean;
   tono?: string;
 }) {
   const cuerpo = (
     <>
-      <div className="flex min-h-12 items-start justify-between gap-2">
-        <p className="text-[0.8125rem] font-medium leading-tight text-tinta/75">{etiqueta}</p>
-        {dibujo}
-      </div>
+      <p className={"font-medium leading-tight text-tinta/80 " + (grande ? "text-base" : "text-sm")}>{etiqueta}</p>
       <div>
-        <p className={"cifra text-xl font-semibold leading-none min-[400px]:text-2xl " + tono}>{valor}</p>
-        {pie && <div className="mt-1.5 text-xs leading-tight text-tinta/75">{pie}</div>}
+        <p
+          className={
+            "cifra whitespace-nowrap font-bold leading-none tracking-tighter " +
+            (grande ? "text-[2.9rem] min-[400px]:text-5xl xl:text-6xl " : "text-[1.55rem] min-[400px]:text-[1.7rem] sm:text-4xl xl:text-5xl ") +
+            tono
+          }
+        >
+          {valor}
+        </p>
+        {pie && <div className={"mt-2 leading-snug text-tinta/80 " + (grande ? "text-sm" : "text-xs sm:text-sm")}>{pie}</div>}
       </div>
+      {dibujo}
     </>
   );
-  const clases = "flex h-full min-h-36 flex-col justify-between gap-3 p-4";
+  const clases = "flex h-full flex-col justify-between gap-4 " + (grande ? "min-h-52 p-5" : "min-h-40 p-4 sm:p-5");
   return (
-    <Aparece demora={demora} className="vidrio">
+    <Aparece demora={demora} className={"vidrio " + (grande ? "col-span-2" : "col-span-1 lg:col-span-2")}>
       {href ? (
-        <Link href={href} className={clases + " rounded-[inherit] transition-transform active:scale-[.97]"}>
+        <Link href={href} className={clases + " rounded-[inherit] transition-transform active:scale-[.98]"}>
           {cuerpo}
         </Link>
       ) : (
@@ -50,47 +60,54 @@ export function Widget({
   );
 }
 
-/** Un anillo que se llena hasta `parte` (0 a 1), con el porcentaje en el medio. */
-export function Anillo({ parte, color = "var(--color-tinta)" }: { parte: number; color?: string }) {
-  const lleno = Math.max(0, Math.min(1, parte));
+/** Una barra a todo el ancho que se llena hasta `parte` (0 a 1). */
+export function Avance({ parte }: { parte: number }) {
   return (
-    <svg viewBox="0 0 48 48" className="h-12 w-12 shrink-0" aria-hidden>
-      <circle cx="24" cy="24" r="20" fill="none" stroke="rgb(31 31 31 / .13)" strokeWidth="5" />
-      {lleno > 0 && (
-        <circle
-          cx="24"
-          cy="24"
-          r="20"
-          pathLength={1}
-          fill="none"
-          stroke={color}
-          strokeWidth="5"
-          strokeLinecap="round"
-          transform="rotate(-90 24 24)"
-          className="dibuja"
-          strokeDasharray={`${lleno} 2`}
-          style={{ "--largo": lleno } as React.CSSProperties}
-        />
-      )}
-      <text x="24" y="28.5" textAnchor="middle" className="cifra text-[12px] font-semibold" fill="var(--color-tinta)">
-        {Math.round(parte * 100)}%
-      </text>
-    </svg>
+    <span aria-hidden className="block h-2.5 overflow-hidden rounded-full bg-tinta/10">
+      <span className="crece-x block h-full rounded-full bg-tinta/75" style={{ width: `${Math.max(0, Math.min(1, parte)) * 100}%` }} />
+    </span>
   );
 }
 
-/** Barritas de la plata de cada hora; la última es la hora en curso. */
-export function Barritas({ valores }: { valores: number[] }) {
-  const maximo = Math.max(1, ...valores);
+/** Una barra partida: en qué se va cada parte de la plata, con su nombre abajo. */
+export function Partes({ partes }: { partes: { nombre: string; centavos: number; color: string }[] }) {
+  const xs = partes.filter((p) => p.centavos > 0);
+  const total = Math.max(1, xs.reduce((t, p) => t + p.centavos, 0));
   return (
-    <span aria-hidden className="flex h-12 w-20 shrink-0 items-end justify-end gap-[2px]">
-      {valores.map((v, i) => (
-        <span
-          key={i}
-          className={"crece-y w-full max-w-2 rounded-t-[2px] " + (i === valores.length - 1 ? "bg-acento" : "bg-tinta/55")}
-          style={{ height: `${Math.max(4, (v / maximo) * 100)}%`, transitionDelay: `${300 + i * 35}ms` }}
-        />
+    <div>
+      <span aria-hidden className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+        {xs.map((p) => (
+          <span key={p.nombre} className={"crece-x h-full " + p.color} style={{ width: `${(p.centavos / total) * 100}%` }} />
+        ))}
+      </span>
+      <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-tinta/80">
+        {xs.map((p) => (
+          <span key={p.nombre} className="flex items-center gap-1.5">
+            <span aria-hidden className={"h-2 w-2 rounded-full " + p.color} />
+            {p.nombre} {Math.round((p.centavos / total) * 100)}%
+          </span>
+        ))}
+      </p>
+    </div>
+  );
+}
+
+/** Una columnita por lote del día; la de ahora, en rojo. */
+export function Columnas({ columnas }: { columnas: { nombre: string; valor: number; ahora: boolean }[] }) {
+  const tope = Math.max(1, ...columnas.map((c) => c.valor));
+  return (
+    <div className="flex gap-2">
+      {columnas.map((c, i) => (
+        <span key={c.nombre} className="min-w-0 flex-1">
+          <span aria-hidden className="flex h-10 items-end overflow-hidden rounded-md bg-tinta/5">
+            <span
+              className={"crece-y w-full rounded-md " + (c.ahora ? "bg-acento" : "bg-tinta/55")}
+              style={{ height: `${c.valor ? Math.max(6, (c.valor / tope) * 100) : 0}%`, transitionDelay: `${300 + i * 60}ms` }}
+            />
+          </span>
+          <span className={"mt-1 block text-center text-[0.7rem] leading-tight " + (c.ahora ? "font-semibold text-tinta" : "text-tinta/75")}>{c.nombre}</span>
+        </span>
       ))}
-    </span>
+    </div>
   );
 }

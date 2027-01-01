@@ -8,6 +8,7 @@ import * as consignacion from "@/lib/consignacion";
 import * as compras from "@/lib/compras";
 import * as consultas from "@/lib/consultas";
 import * as finanzas from "@/lib/finanzas";
+import * as lotes from "@/lib/lotes";
 import * as inversion from "@/lib/inversion";
 import * as pedidos from "@/lib/pedidos";
 import * as periodo from "@/lib/periodo";
@@ -82,6 +83,9 @@ const LECTURAS: Record<string, Funcion> = {
   "consultas.obtenerCliente": consultas.obtenerCliente,
   "consultas.listarCandidatos": consultas.listarCandidatos,
   "consultas.listarHistorial": consultas.listarHistorial,
+  "lotes.ventasPorFechaYHora": lotes.ventasPorFechaYHora,
+  "lotes.gastosDesde": lotes.gastosDesde,
+  "lotes.reservaDelAlquiler": lotes.reservaDelAlquiler,
   "finanzas.totalesDelPeriodo": finanzas.totalesDelPeriodo,
   "finanzas.planillaDelPeriodo": finanzas.planillaDelPeriodo,
   "finanzas.repartoAcumulado": finanzas.repartoAcumulado,

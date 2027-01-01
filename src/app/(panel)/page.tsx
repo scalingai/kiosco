@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Aparece from "@/components/Aparece";
 import BarraPeriodo from "@/components/BarraPeriodo";
 import CifraOculta from "@/components/CifraOculta";
@@ -10,18 +10,23 @@ import Discreto from "@/components/Discreto";
 import Filas from "@/components/Filas";
 import { BarrasPorDia, CarreraDelDia } from "@/components/GraficosInicio";
 import { MapaDeHoras } from "@/components/GraficosVentas";
+import { CuentaDeGanancia, LoQueHayQuePagar, LotesDelDia, QueSeVaAVender, TodosLosLotes } from "@/components/LotesDeGente";
 import Planilla from "@/components/Planilla";
 import RefrescarSolo from "@/components/RefrescarSolo";
 import Tira from "@/components/Tira";
-import { Anillo, Barritas, Widget } from "@/components/Widgets";
+import { Avance, Columnas, Partes, Widget } from "@/components/Widgets";
 import { demanda, plataDormida, porHora, productosVendidos, rangoAnterior, resumen, ventasPorRubro } from "@/lib/analisis";
 import { porcentajeArribaDelCosto } from "@/lib/analisis-cuentas";
 import { plataEnElNegocio } from "@/lib/bitacora";
 import { deudaProveedores } from "@/lib/caja";
 import { listarClientes } from "@/lib/consultas";
+import { esMensual, fijoPorDia, gananciaLimpia, loQueViene } from "@/lib/compromisos";
 import { diasDesde, fechaLarga, hoyLocal } from "@/lib/fechas";
 import { haceCuanto } from "@/lib/hace";
-import { ETIQUETA_MEDIO, MEDIOS } from "@/lib/negocio";
+import { gastosDesde, reservaDelAlquiler, unidadesPorFechaYHora, ventasPorFechaYHora } from "@/lib/lotes";
+import { demandaEsperada, DIAS_RAROS, errorDeLaPrediccion, horarioDe, lotesDeHoy, predecirCierre, predecirDia, proximosAbiertos, resumenDeLotes } from "@/lib/lotes-cuentas";
+import { ALQUILER_META_CENTAVOS } from "@/lib/mp-cuenta-cuentas";
+import { ETIQUETA_MEDIO, esGastoOperativo, MEDIOS, type CategoriaGasto } from "@/lib/negocio";
 import { listarPedidos } from "@/lib/pedidos";
 import { leerFecha, leerPeriodo, resolverRango, type Rango } from "@/lib/periodo";
 import { formatearCentavos } from "@/lib/plata";
@@ -48,7 +53,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "El Osito" };
 
 const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const alPeso = (centavos: number) => formatearCentavos(Math.round(centavos / 100) * 100);
+const alPeso = (centavos: number) => `${centavos < 0 ? "−" : ""}${formatearCentavos(Math.round(Math.abs(centavos) / 100) * 100)}`;
 const mayuscula = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /**
@@ -72,6 +77,14 @@ function VerMas({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** Lo separado para el alquiler. Le pregunta a Mercado Pago, que tarda: llega después que el resto. */
+async function Reserva({ hoy }: { hoy: string }) {
+  const separado = await reservaDelAlquiler(hoy);
+  if (!separado) return <>el 5 · Mercado Pago no me dijo cuánto hay separado</>;
+  const falta = ALQUILER_META_CENTAVOS - separado;
+  return <>el 5 · separado por los pases diarios: ~{alPeso(separado)}{falta > 0 ? `, faltan ${alPeso(falta)}` : ", alcanza"}</>;
+}
+
 /**
  * El Inicio: el tablero de análisis (Agus, 26/12: «una página de análisis
  * profundo con mucha data»). Dos mitades: arriba HOY, siempre hoy, contra el
@@ -92,7 +105,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const [
     deHoy, horasDeHoy, dias, r, rAntes, celdas, productos, rubros, tamanos, juntos,
-    ritmo, stock, dormidos, plata, deudas, clientes, pedidos,
+    ritmo, stock, dormidos, plata, deudas, clientes, pedidos, horas, unidadesVendidas, gastos,
   ] = await Promise.all([
     resumen(resolverRango("dia", hoy)),
     cobradoPorHora([hoy, haceUnaSemana]),
@@ -112,6 +125,10 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     deudaProveedores(),
     listarClientes(),
     listarPedidos(60),
+    // 70 días: 35 para predecir y otros tantos para medir por cuánto le erra.
+    ventasPorFechaYHora(sumarDias(hoy, -70), hoy),
+    unidadesPorFechaYHora(sumarDias(hoy, -35), hoy),
+    gastosDesde(sumarDias(hoy, -45)),
   ]);
 
   /* ── Hoy ─────────────────────────────────────────────────────────────── */
@@ -125,13 +142,30 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const antesAEstaHora = cerroAntes > 0 ? Math.round(previo + (acumuladoAntes[indice] - previo) * avance) : null;
   const diaNombre = DIA_LARGO[diaDeSemana(hoy)];
   const contraAntes = cambio(deHoy.cobradoCentavos, antesAEstaHora);
-  const gananciaHoy = deHoy.conCostoCentavos - deHoy.costoCentavos;
-  const quedaDeCada100 = deHoy.conCostoCentavos ? gananciaHoy / deHoy.conCostoCentavos : null;
-  const vamosPor = cerroAntes ? deHoy.cobradoCentavos / cerroAntes : null;
-  const horasHastaAhora = horasDeHoy.get(hoy)!.slice(Math.max(0, indice - 9), indice + 1);
+
+  // Lo limpio: sin el pedacito diario de lo mensual ni los gastos del día. El
+  // contador que se paga hoy no se resta entero: ya va repartido.
+  const gastosEntre = (desde: string, hasta: string) =>
+    gastos
+      .filter((g) => g.fecha >= desde && g.fecha <= hasta && esGastoOperativo(g.categoria as CategoriaGasto) && !esMensual(g))
+      .reduce((t, g) => t + g.montoCentavos, 0);
+  const fijo = fijoPorDia();
+  const limpiaHoy = gananciaLimpia({ conCostoCentavos: deHoy.conCostoCentavos, costoCentavos: deHoy.costoCentavos, gastosCentavos: gastosEntre(hoy, hoy), fijoCentavos: fijo });
+  const brutaSemana = dias.filter((d) => d.fecha >= haceUnaSemana && d.fecha < hoy).reduce((t, d) => t + d.gananciaCentavos, 0);
+  const limpiaSemana = gananciaLimpia({ conCostoCentavos: brutaSemana, costoCentavos: 0, gastosCentavos: gastosEntre(haceUnaSemana, sumarDias(hoy, -1)), fijoCentavos: fijo * 7 });
+
+  const raro = DIAS_RAROS[hoy]?.motivo;
+  const lotes = lotesDeHoy(horas, hoy, indice);
+  const loteAhora = lotes.find((l) => l.estado === "ahora")!;
+  const cierre = predecirCierre(horas, hoy, deHoy.cobradoCentavos, indice, avance);
+  const error = errorDeLaPrediccion(horas, hoy);
+  const proximos = proximosAbiertos(hoy, 3);
+  const manana = predecirDia(horas, proximos[0]);
+  const nombreDe = (f: string) => `${DIA_LARGO[diaDeSemana(f)]} ${Number(f.slice(8))}`;
+  const pagos = loQueViene(gastos, hoy);
+  const enSiete = pagos.filter((p) => p.diasHasta <= 7).reduce((t, p) => t + p.faltaCentavos, 0);
 
   const fiado = clientes.reduce((t, c) => t + Math.max(c.saldoCentavos, 0), 0);
-  const deudores = clientes.filter((c) => c.saldoCentavos > 0).length;
   const aProveedores = deudas.reduce((t, d) => t + d.totalCentavos, 0);
   const nuevos = pedidos.filter((p) => p.estado === "nuevo").sort((a, b) => a.creadoEn.getTime() - b.creadoEn.getTime());
 
@@ -179,8 +213,12 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   /* ── La mercadería ───────────────────────────────────────────────────── */
 
   const movimientos = subenYBajan(ritmo);
-  const terminan = porTerminarse(ritmo, new Map(stock.map((f) => [f.id, f.fraccion ? null : f.hay])));
+  const hayDe = new Map(stock.map((f) => [f.id, f.fraccion ? null : f.hay]));
+  const terminan = porTerminarse(ritmo, hayDe);
   const dormida = dormidos.reduce((t, d) => t + (d.paradaCentavos ?? 0), 0);
+
+  const diasConVentas = [...new Set(horas.map((h) => h.fecha))];
+  const seVan = demandaEsperada(unidadesVendidas, diasConVentas, proximos, hayDe).slice(0, 10);
 
   const frases = conclusiones({
     hoy,
@@ -229,46 +267,103 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 : `${contraAntes > 0 ? "▲" : "▼"} ${Math.abs(Math.round(contraAntes))}% ${contraAntes > 0 ? "más" : "menos"} que el ${diaNombre} pasado a esta hora`}
             </p>
           )}
+          <p className="cifra-suelta mt-3 text-sm text-white/90">
+            {deHoy.ventas ? `${deHoy.ventas} ${deHoy.ventas === 1 ? "venta" : "ventas"} de ${alPeso(deHoy.cobradoCentavos / deHoy.ventas)}` : "Ninguna venta todavía"}
+          </p>
         </Aparece>
 
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Widget
-            etiqueta="Ganancia hoy"
+            grande
+            etiqueta="Queda limpio hoy"
             demora={120}
-            tono={gananciaHoy < 0 ? "text-deuda" : "text-tinta"}
-            valor={deHoy.conCostoCentavos ? <CifraViva texto={alPeso(gananciaHoy)} /> : "—"}
-            pie={deHoy.conCostoCentavos ? "de lo que tiene costo" : "sin costos todavía"}
-            dibujo={quedaDeCada100 != null && <Anillo parte={quedaDeCada100} color="var(--color-pago)" />}
+            tono={limpiaHoy.limpiaCentavos < 0 ? "text-deuda" : "text-pago"}
+            valor={deHoy.conCostoCentavos ? <CifraViva texto={alPeso(limpiaHoy.limpiaCentavos)} /> : "—"}
+            pie={
+              deHoy.conCostoCentavos
+                ? `las ventas dejaron ${alPeso(limpiaHoy.brutaCentavos)}, menos ${alPeso(limpiaHoy.fijoCentavos + limpiaHoy.gastosCentavos)} de gastos`
+                : "sin costos todavía"
+            }
+            dibujo={
+              deHoy.conCostoCentavos > 0 && (
+                <Partes
+                  partes={[
+                    { nombre: "Mercadería", centavos: deHoy.costoCentavos, color: "bg-tinta/55" },
+                    { nombre: "Gastos", centavos: limpiaHoy.fijoCentavos + limpiaHoy.gastosCentavos, color: "bg-deuda" },
+                    { nombre: "Limpio", centavos: limpiaHoy.limpiaCentavos, color: "bg-pago" },
+                  ]}
+                />
+              )
+            }
           />
           <Widget
-            etiqueta="Ventas hoy"
-            href="/ventas"
+            grande
+            etiqueta={<>Lote de ahora: <span className="font-semibold text-tinta">{loteAhora.lote.nombre}</span></>}
             demora={200}
-            valor={<CifraViva texto={String(deHoy.ventas)} />}
-            pie={deHoy.ventas ? `${alPeso(deHoy.cobradoCentavos / deHoy.ventas)} cada una` : "ninguna todavía"}
-            dibujo={<Barritas valores={horasHastaAhora} />}
+            valor={<CifraViva texto={alPeso(loteAhora.cobradoCentavos)} />}
+            pie={`${loteAhora.ventas} ${loteAhora.ventas === 1 ? "venta" : "ventas"}${loteAhora.esperadoCentavos ? ` · suele hacer ${alPeso(loteAhora.esperadoCentavos)}` : ` · ${loteAhora.lote.motivo}`}`}
+            dibujo={<Columnas columnas={lotes.map((l) => ({ nombre: horarioDe(l.lote), valor: l.cobradoCentavos, ahora: l.estado === "ahora" }))} />}
           />
           <Widget
-            etiqueta={`${mayuscula(diaNombre)} pasado`}
+            etiqueta={cierre != null ? "Hoy cerraría en" : `Se espera el ${nombreDe(proximos[0])}`}
             demora={280}
-            valor={cerroAntes ? <CifraViva texto={alPeso(cerroAntes)} /> : "—"}
-            pie={antesAEstaHora != null ? `a esta hora iba ${alPeso(antesAEstaHora)}` : "sin ventas ese día"}
-            dibujo={vamosPor != null && <Anillo parte={vamosPor} />}
-          />
-          <Widget
-            etiqueta="Debemos"
-            href="/compras?por=estado&impagas=1"
-            demora={360}
-            tono={aProveedores ? "text-deuda-honda" : "text-tinta"}
-            valor={<CifraViva texto={alPeso(aProveedores)} />}
+            valor={cierre != null ? <CifraViva texto={alPeso(cierre)} /> : manana ? <CifraViva texto={alPeso(manana.centavos)} /> : "—"}
             pie={
               <>
-                {deudas.length ? `a ${deudas.length} ${deudas.length === 1 ? "proveedor" : "proveedores"}` : "todo pago"}
-                <br />
-                <span className="cifra-suelta">{fiado ? `nos deben ${formatearCentavos(fiado)} (${deudores})` : "a nosotros, nadie"}</span>
+                {cierre != null
+                  ? manana && `el ${nombreDe(proximos[0])}, ~${alPeso(manana.centavos)}`
+                  : manana
+                    ? `entre ${alPeso(manana.minimoCentavos)} y ${alPeso(manana.maximoCentavos)}`
+                    : "faltan días parecidos"}
+                {error && <span className="block">le viene errando un {error.porciento}%</span>}
+              </>
+            }
+            dibujo={cierre ? <Avance parte={deHoy.cobradoCentavos / cierre} /> : undefined}
+          />
+          <Widget
+            etiqueta="A pagar en 7 días"
+            demora={360}
+            valor={<CifraViva texto={alPeso(enSiete)} />}
+            pie={
+              <>
+                {pagos.filter((p) => p.diasHasta <= 7).map((p) => `${p.nombre} ${nombreDe(p.vence)}`).join(" · ") || "nada con fecha"}
+                {aProveedores > 0 && <span className="mt-0.5 block font-medium text-deuda-honda">y {alPeso(aProveedores)} a proveedores</span>}
               </>
             }
           />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 [&_section]:h-full lg:grid-cols-12">
+          <Aparece className="lg:col-span-7 vidrio">
+            <Planilla titulo="Los lotes de gente de hoy" derecha={raro ? undefined : "la rayita es lo que suele hacer"}>
+              <LotesDelDia lotes={lotes} raro={raro} />
+            </Planilla>
+          </Aparece>
+          <Aparece className="lg:col-span-5 vidrio">
+            <Planilla titulo="La ganancia de hoy">
+              <CuentaDeGanancia g={limpiaHoy} cobradoCentavos={deHoy.cobradoCentavos} conCostoCentavos={deHoy.conCostoCentavos} costoCentavos={deHoy.costoCentavos} semana={limpiaSemana} />
+            </Planilla>
+          </Aparece>
+          <Aparece className="lg:col-span-5">
+            <Planilla titulo="Lo que hay que pagar" derecha={<VerMas href="/compras?por=estado&impagas=1">proveedores</VerMas>}>
+              <LoQueHayQuePagar
+                pagos={pagos}
+                proveedores={deudas.map((d) => ({ nombre: d.proveedor, centavos: d.totalCentavos }))}
+                reserva={<Suspense fallback="el 5 · mirando la reserva…"><Reserva hoy={hoy} /></Suspense>}
+                limpioPorDiaCentavos={limpiaSemana.limpiaCentavos / 7}
+              />
+            </Planilla>
+          </Aparece>
+          <Aparece className="lg:col-span-7">
+            <Planilla titulo="Qué se va a vender" derecha={proximos.map(nombreDe).join(", ")}>
+              <QueSeVaAVender demanda={seVan} />
+            </Planilla>
+          </Aparece>
+          <Aparece className="lg:col-span-12">
+            <Planilla titulo="Todos los lotes, del que más vende por hora al que menos" derecha="promedio de 5 semanas, sin días raros">
+              <TodosLosLotes lotes={resumenDeLotes(horas, hoy)} />
+            </Planilla>
+          </Aparece>
         </div>
 
         <div className="grid grid-cols-1 gap-3 [&_section]:h-full lg:grid-cols-12">

@@ -430,6 +430,17 @@ consultas propias en `tablero.ts`. Un período en curso se compara con el anteri
 a la misma altura, y una conclusión sin datos que la sostengan no se escribe. Con el ojito
 cerrado se borronean todas las cifras (`Discreto`): la compu la ve el cliente.
 
+**Los lotes de gente** (2027-01-01, pedido de Agus) son bloques de día y horario con
+nombre y motivo de afuera («Previa del viernes»): la lista `LOTES` de
+`lotes-cuentas.ts` cubre las 24 horas de los 7 días sin pisarse (hay test), y el día es
+el de la jornada. Se predice con el promedio de los mismos días de la semana, y la
+pantalla dice por cuánto le viene errando. Un día que no fue normal (feriado, corte de luz) se
+suma a `DIAS_RAROS`: no entra en ningún promedio ni se predice. Lo que hay que pagar
+(alquiler el 5, contador, sueldos) está en `COMPROMISOS` de `compromisos.ts`; que ya
+se pagó lo dicen los gastos cargados, no una marca. «Queda limpio» = lo que dejaron las
+ventas − un treintavo de lo mensual − los gastos del día; los retiros no se restan. Finanzas
+no cambió.
+
 **Toda la app es vidrio sobre un paisaje** (2027-01-01, pedido de Agus: «como si
 fueran widgets», «que nada aparezca de golpe», «el mismo diseño para todas las páginas»).
 La foto (`Paisaje`) la pone el layout y está QUIETA: un fondo animado ya se sacó por la
