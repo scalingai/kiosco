@@ -55,6 +55,7 @@ export default function AccionesFlotantes({
   clientes,
   conSalir,
   esEmpleado,
+  tareasPendientes = 0,
   productos,
   combos = [],
   proveedores,
@@ -64,6 +65,7 @@ export default function AccionesFlotantes({
   conSalir: boolean;
   /** el usuario empleado: vende y nada más */
   esEmpleado: boolean;
+  tareasPendientes?: number;
   /** el catálogo entero: lo usa el mostrador para escanear sin ir al servidor */
   productos: ProductoVendible[];
   /** los combos vigentes: el mostrador los arma solo (Fernet + Coca) */
@@ -309,7 +311,7 @@ export default function AccionesFlotantes({
         )}
       </div>
 
-      <Menu conSalir={conSalir} esEmpleado={esEmpleado} onNuevaVenta={() => setVentaAbierta(true)} />
+      <Menu conSalir={conSalir} esEmpleado={esEmpleado} tareasPendientes={tareasPendientes} onNuevaVenta={() => setVentaAbierta(true)} />
 
       {/*
         En el celular el menú es un cajón: «Nueva venta» quedaba a dos toques.

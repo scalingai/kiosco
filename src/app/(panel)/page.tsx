@@ -1,15 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import Aparece from "@/components/Aparece";
 import BarraPeriodo from "@/components/BarraPeriodo";
-import CabeceraInicio from "@/components/CabeceraInicio";
+import CifraOculta from "@/components/CifraOculta";
+import CifraQueCuenta from "@/components/CifraQueCuenta";
+import Desplegable from "@/components/Desplegable";
 import Discreto from "@/components/Discreto";
 import Filas from "@/components/Filas";
 import { BarrasPorDia, CarreraDelDia } from "@/components/GraficosInicio";
 import { MapaDeHoras } from "@/components/GraficosVentas";
+import Paisaje from "@/components/Paisaje";
 import Planilla from "@/components/Planilla";
 import RefrescarSolo from "@/components/RefrescarSolo";
 import Tira from "@/components/Tira";
+import { Anillo, Barritas, Widget } from "@/components/Widgets";
 import { demanda, plataDormida, porHora, productosVendidos, rangoAnterior, resumen, ventasPorRubro } from "@/lib/analisis";
 import { porcentajeArribaDelCosto } from "@/lib/analisis-cuentas";
 import { plataEnElNegocio } from "@/lib/bitacora";
@@ -38,11 +43,13 @@ import {
   subenYBajan,
   sumarDias,
 } from "@/lib/tablero-cuentas";
-import { contarPendientes } from "@/lib/tareas";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "El Osito" };
+
+// La barra del iPhone, del color del cielo del paisaje y no del rojo de la marca.
+export const viewport: Viewport = { themeColor: "#5d2f42" };
 
 const uno = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const alPeso = (centavos: number) => formatearCentavos(Math.round(centavos / 100) * 100);
@@ -74,6 +81,9 @@ function VerMas({ href, children }: { href: string; children: ReactNode }) {
  * profundo con mucha data»). Dos mitades: arriba HOY, siempre hoy, contra el
  * mismo día de la semana pasada; abajo el período que se elige.
  *
+ * Desde el 01/01 (Agus) lo de hoy son widgets de vidrio sobre un paisaje, con la
+ * cifra que importa al centro, y el período queda plegado: se abre con un botón.
+ *
  * Los bloques son resúmenes: la planilla completa de cada cosa sigue en su
  * sección y el título del bloque lleva hasta ahí.
  */
@@ -86,7 +96,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
   const [
     deHoy, horasDeHoy, dias, r, rAntes, celdas, productos, rubros, tamanos, juntos,
-    ritmo, stock, dormidos, plata, deudas, clientes, pedidos, tareasPendientes,
+    ritmo, stock, dormidos, plata, deudas, clientes, pedidos,
   ] = await Promise.all([
     resumen(resolverRango("dia", hoy)),
     cobradoPorHora([hoy, haceUnaSemana]),
@@ -106,7 +116,6 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
     deudaProveedores(),
     listarClientes(),
     listarPedidos(60),
-    contarPendientes(),
   ]);
 
   /* ── Hoy ─────────────────────────────────────────────────────────────── */
@@ -121,6 +130,9 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const diaNombre = DIA_LARGO[diaDeSemana(hoy)];
   const contraAntes = cambio(deHoy.cobradoCentavos, antesAEstaHora);
   const gananciaHoy = deHoy.conCostoCentavos - deHoy.costoCentavos;
+  const quedaDeCada100 = deHoy.conCostoCentavos ? gananciaHoy / deHoy.conCostoCentavos : null;
+  const vamosPor = cerroAntes ? deHoy.cobradoCentavos / cerroAntes : null;
+  const horasHastaAhora = horasDeHoy.get(hoy)!.slice(Math.max(0, indice - 9), indice + 1);
 
   const fiado = clientes.reduce((t, c) => t + Math.max(c.saldoCentavos, 0), 0);
   const deudores = clientes.filter((c) => c.saldoCentavos > 0).length;
@@ -192,10 +204,9 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
   const enCuanto = (d: number) => (d < 1 ? "hoy" : `${d.toFixed(1).replace(".", ",")} días`);
 
   return (
-    <div className="ancho-completo space-y-3">
-      <CabeceraInicio activa="/" pendientes={tareasPendientes}>
-        <p className="text-sm text-tinta-suave max-sm:hidden">{fechaLarga(hoy)}</p>
-      </CabeceraInicio>
+    <div className="inicio-vidrio ancho-completo space-y-3">
+      <Paisaje />
+      <h1 className="sr-only">Inicio</h1>
       <RefrescarSolo cadaMs={120_000} />
 
       {/* Lo único urgente de toda la app: hay alguien esperando. */}
@@ -208,40 +219,72 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
       )}
 
       <Discreto>
-        <Tira
-          datos={[
-            { etiqueta: "Ventas hoy", valor: deHoy.ventas, pie: deHoy.ventas ? `${alPeso(deHoy.cobradoCentavos / deHoy.ventas)} cada una` : "ninguna todavía", href: "/ventas" },
-            {
-              etiqueta: "Ganancia hoy",
-              valor: deHoy.conCostoCentavos ? alPeso(gananciaHoy) : "—",
-              tono: gananciaHoy < 0 ? "deuda" : deHoy.conCostoCentavos ? "pago" : "suave",
-              pie: deHoy.conCostoCentavos ? "de lo que tiene costo" : "sin costos todavía",
-            },
-            {
-              etiqueta: `${mayuscula(diaNombre)} pasado`,
-              valor: cerroAntes ? alPeso(cerroAntes) : "—",
-              tono: "suave",
-              pie: antesAEstaHora != null ? `a esta hora iba ${alPeso(antesAEstaHora)}` : "sin ventas ese día",
-            },
-            { etiqueta: "Nos deben", valor: formatearCentavos(fiado), pie: deudores ? `${deudores} ${deudores === 1 ? "cliente" : "clientes"}` : "nadie debe", tono: "suave", href: "/fiado" },
-            { etiqueta: "Debemos", valor: alPeso(aProveedores), pie: deudas.length ? `${deudas.length} ${deudas.length === 1 ? "proveedor" : "proveedores"}` : "todo pago", tono: aProveedores ? "deuda" : "suave", href: "/compras?por=estado&impagas=1" },
-          ]}
-          destacado={{
-            etiqueta: "Cobrado hoy",
-            valor: alPeso(deHoy.cobradoCentavos),
-            pie: contraAntes != null && contraAntes <= 300 ? `${conSignoPorciento(contraAntes)} que el ${diaNombre} pasado a esta hora` : undefined,
-          }}
-        />
+        {/* La cifra del día, al centro y sobre el cielo: es lo primero que se mira. */}
+        <Aparece className="flex flex-col items-center px-2 pb-6 pt-7 text-center text-white [text-shadow:0_1px_14px_rgb(40_8_20/.55)] escritorio:pb-8 escritorio:pt-10">
+          <p className="text-sm font-medium text-white/90">Cobrado hoy · {fechaLarga(hoy)}</p>
+          <p className="cifra mt-2 text-[2.9rem] font-semibold leading-none min-[400px]:text-[3.4rem] sm:text-7xl [&_button]:text-white/85 [&_button]:hover:bg-white/15">
+            <CifraOculta>
+              <CifraQueCuenta valor={deHoy.cobradoCentavos} plata />
+            </CifraOculta>
+          </p>
+          {contraAntes != null && contraAntes <= 300 && (
+            <p className="cifra-suelta mt-3.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-sm font-medium">
+              {Math.round(contraAntes) === 0
+                ? `Igual que el ${diaNombre} pasado a esta hora`
+                : `${contraAntes > 0 ? "▲" : "▼"} ${Math.abs(Math.round(contraAntes))}% ${contraAntes > 0 ? "más" : "menos"} que el ${diaNombre} pasado a esta hora`}
+            </p>
+          )}
+        </Aparece>
+
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Widget
+            etiqueta="Ganancia hoy"
+            demora={120}
+            tono={gananciaHoy < 0 ? "text-deuda" : "text-tinta"}
+            valor={deHoy.conCostoCentavos ? <CifraQueCuenta valor={gananciaHoy} plata /> : "—"}
+            pie={deHoy.conCostoCentavos ? "de lo que tiene costo" : "sin costos todavía"}
+            dibujo={quedaDeCada100 != null && <Anillo parte={quedaDeCada100} color="var(--color-pago)" />}
+          />
+          <Widget
+            etiqueta="Ventas hoy"
+            href="/ventas"
+            demora={200}
+            valor={<CifraQueCuenta valor={deHoy.ventas} />}
+            pie={deHoy.ventas ? `${alPeso(deHoy.cobradoCentavos / deHoy.ventas)} cada una` : "ninguna todavía"}
+            dibujo={<Barritas valores={horasHastaAhora} />}
+          />
+          <Widget
+            etiqueta={`${mayuscula(diaNombre)} pasado`}
+            demora={280}
+            valor={cerroAntes ? <CifraQueCuenta valor={cerroAntes} plata /> : "—"}
+            pie={antesAEstaHora != null ? `a esta hora iba ${alPeso(antesAEstaHora)}` : "sin ventas ese día"}
+            dibujo={vamosPor != null && <Anillo parte={vamosPor} />}
+          />
+          <Widget
+            etiqueta="Debemos"
+            href="/compras?por=estado&impagas=1"
+            demora={360}
+            tono={aProveedores ? "text-deuda-honda" : "text-tinta"}
+            valor={<CifraQueCuenta valor={aProveedores} plata />}
+            pie={
+              <>
+                {deudas.length ? `a ${deudas.length} ${deudas.length === 1 ? "proveedor" : "proveedores"}` : "todo pago"}
+                <br />
+                <span className="cifra-suelta">{fiado ? `nos deben ${formatearCentavos(fiado)} (${deudores})` : "a nosotros, nadie"}</span>
+              </>
+            }
+          />
+        </div>
 
         <div className="grid grid-cols-1 gap-3 [&_section]:h-full lg:grid-cols-12">
-          <div className="lg:col-span-7">
+          <Aparece className="lg:col-span-7 vidrio">
             <Planilla titulo="Hoy, hora por hora" derecha={`contra el ${diaNombre} pasado`}>
               <div className="py-2">
                 <CarreraDelDia hoy={acumuladoHoy} antes={acumuladoAntes} horaActual={indice} nombreAntes={`${diaNombre} pasado`} />
               </div>
             </Planilla>
-          </div>
-          <div className="lg:col-span-5">
+          </Aparece>
+          <Aparece className="lg:col-span-5 vidrio">
             <Planilla titulo="Lo que dicen los números">
               {frases.length ? (
                 <ul className="space-y-1.5 py-2.5 text-[0.8125rem] leading-snug">
@@ -258,16 +301,16 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 <p className="py-3 text-sm text-tinta-suave">Todavía hay pocas ventas para sacar conclusiones.</p>
               )}
             </Planilla>
-          </div>
+          </Aparece>
 
-          <div className="lg:col-span-8">
+          <Aparece className="lg:col-span-8">
             <Planilla titulo="Día por día" derecha="los últimos 30 días">
               <div className="py-2">
                 <BarrasPorDia dias={barras} promedioCentavos={promedio} hoy={hoy} />
               </div>
             </Planilla>
-          </div>
-          <div className="lg:col-span-4">
+          </Aparece>
+          <Aparece className="lg:col-span-4">
             <Planilla titulo="Promedio de cada día" derecha="8 semanas, días abiertos">
               <Filas
                 vacio="Sin historia todavía."
@@ -279,11 +322,12 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 }))}
               />
             </Planilla>
-          </div>
+          </Aparece>
         </div>
 
-        {/* De acá para abajo manda el período. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-linea pb-1.5 pt-1">
+        {/* De acá para abajo manda el período. Plegado, salvo que se venga eligiendo uno. */}
+        <Desplegable abrir="Ver todo el análisis" cerrar="Cerrar el análisis" abierto={params.periodo !== undefined}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[1.6rem] bg-white/80 px-4 py-2.5">
           <h2 className="text-sm font-semibold">{rango.titulo} en detalle</h2>
           <BarraPeriodo rango={rango} base="/" />
         </div>
@@ -303,14 +347,14 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
         />
 
         <div className="grid grid-cols-1 gap-3 [&_section]:h-full md:grid-cols-2 xl:grid-cols-12">
-          <div className="md:col-span-2 xl:col-span-6">
+          <Aparece className="md:col-span-2 xl:col-span-6">
             <Planilla titulo="A qué hora se vende" derecha={rango.titulo}>
               <div className="py-2">
                 <MapaDeHoras celdas={celdas} />
               </div>
             </Planilla>
-          </div>
-          <div className="xl:col-span-3">
+          </Aparece>
+          <Aparece className="xl:col-span-3">
             <Planilla titulo="Por turno">
               <Filas
                 vacio="Sin ventas."
@@ -324,8 +368,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 }))}
               />
             </Planilla>
-          </div>
-          <div className="xl:col-span-3">
+          </Aparece>
+          <Aparece className="xl:col-span-3">
             <Planilla titulo="Cómo pagan">
               <Filas
                 vacio="Sin ventas."
@@ -338,17 +382,17 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 }))}
               />
             </Planilla>
-          </div>
+          </Aparece>
 
-          <div className="xl:col-span-4">
+          <Aparece className="xl:col-span-4">
             <Planilla titulo="Lo que más se vende" derecha={<VerMas href="/ventas/analisis">{`estos 10 son el ${parteDeLosDiez}%`}</VerMas>}>
               <Filas
                 vacio="No se vendió nada con detalle."
                 filas={porPlata.map((p) => ({ clave: p.clave, nombre: p.nombre, valor: alPeso(p.vendidoCentavos), extra: `${p.unidades} u.`, parte: p.vendidoCentavos / porPlata[0].vendidoCentavos }))}
               />
             </Planilla>
-          </div>
-          <div className="xl:col-span-4">
+          </Aparece>
+          <Aparece className="xl:col-span-4">
             <Planilla titulo="Lo que más plata deja" derecha="ganancia y % arriba del costo">
               <Filas
                 vacio="Nada con costo cargado todavía."
@@ -362,25 +406,25 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 }))}
               />
             </Planilla>
-          </div>
-          <div className="md:col-span-2 xl:col-span-4">
+          </Aparece>
+          <Aparece className="md:col-span-2 xl:col-span-4">
             <Planilla titulo="Por rubro" derecha="vendido y ganancia">
               <Filas
                 vacio="No se vendió nada con detalle."
                 filas={rubros.slice(0, 10).map((x) => ({ clave: x.rubro, nombre: x.rubro, valor: alPeso(x.vendidoCentavos), extra: x.gananciaCentavos != null ? `+${alPeso(x.gananciaCentavos)}` : "sin costo", parte: x.vendidoCentavos / rubros[0].vendidoCentavos }))}
               />
             </Planilla>
-          </div>
+          </Aparece>
 
-          <div className="xl:col-span-4">
+          <Aparece className="xl:col-span-4">
             <Planilla titulo="Se llevan juntos" derecha="ideas para combos">
               <Filas
                 vacio="Todavía no se repite ninguna pareja."
                 filas={juntos.map((j) => ({ clave: `${j.a}|${j.b}`, nombre: `${j.a} + ${j.b}`, valor: `${j.veces} veces` }))}
               />
             </Planilla>
-          </div>
-          <div className="xl:col-span-4">
+          </Aparece>
+          <Aparece className="xl:col-span-4">
             <Planilla titulo="De qué tamaño son las ventas" derecha="ventas y plata">
               <Filas
                 vacio="Sin ventas."
@@ -394,8 +438,8 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 }))}
               />
             </Planilla>
-          </div>
-          <div className="md:col-span-2 xl:col-span-4">
+          </Aparece>
+          <Aparece className="md:col-span-2 xl:col-span-4">
             <Planilla titulo="Suben y bajan" derecha="últimos 7 días contra los 7 de antes">
               <Filas
                 vacio="Hacen falta dos semanas de ventas."
@@ -408,25 +452,25 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 }))}
               />
             </Planilla>
-          </div>
+          </Aparece>
 
-          <div className="xl:col-span-4">
+          <Aparece className="xl:col-span-4">
             <Planilla titulo="Se está por terminar" derecha={<VerMas href="/stock">al ritmo de la semana</VerMas>}>
               <Filas
                 vacio="Nada se termina en los próximos 3 días."
                 filas={terminan.slice(0, 10).map((t) => ({ clave: t.productoId, nombre: t.nombre, valor: `quedan ${Math.floor(t.hay)}`, extra: enCuanto(t.dias), tono: t.dias < 1 ? ("deuda" as const) : ("normal" as const) }))}
               />
             </Planilla>
-          </div>
-          <div className="xl:col-span-4">
+          </Aparece>
+          <Aparece className="xl:col-span-4">
             <Planilla titulo="Plata dormida" derecha={<VerMas href="/ventas/analisis">{`${alPeso(dormida)} sin moverse`}</VerMas>}>
               <Filas
                 vacio="Todo lo que hay se vendió en los últimos 14 días."
                 filas={dormidos.filter((d) => d.paradaCentavos).slice(0, 10).map((d) => ({ clave: d.id, nombre: d.nombre, valor: alPeso(d.paradaCentavos!), extra: `hay ${d.hay}` }))}
               />
             </Planilla>
-          </div>
-          <div className="md:col-span-2 xl:col-span-4">
+          </Aparece>
+          <Aparece className="md:col-span-2 xl:col-span-4">
             <Planilla titulo="Dónde está la plata" derecha="hoy, según lo cargado">
               <Filas
                 vacio=""
@@ -443,8 +487,9 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
                 ]}
               />
             </Planilla>
-          </div>
+          </Aparece>
         </div>
+        </Desplegable>
       </Discreto>
     </div>
   );

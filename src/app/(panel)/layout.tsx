@@ -15,6 +15,7 @@ import { pinConfigurado, rolActual } from "@/lib/sesion";
 import { productosSinCostos } from "@/lib/vista-empleado";
 import { listarParaVender, type ProductoVendible } from "@/lib/stock";
 import { listarSucursales } from "@/lib/sucursales";
+import { contarPendientes } from "@/lib/tareas";
 
 /**
  * El armazón de la app del kiosquero: la lava de marca, el menú y la hoja de
@@ -37,6 +38,7 @@ export default async function PanelLayout({
     alias: string | null;
   } | null = null;
   let llaveAvisos: string | null = null;
+  let tareasPendientes = 0;
 
   /*
    * NADA de esto se carga sin sesión, y la razón no es obvia: `/entrar` está
@@ -76,6 +78,7 @@ export default async function PanelLayout({
       const locales = await listarSucursales();
       // La llave pública de los avisos (la genera la app la primera vez).
       // Si falla, la ventanita no aparece y nada más.
+      if (esAdmin) tareasPendientes = await contarPendientes().catch(() => 0);
       if (esAdmin) llaveAvisos = await llavePublica().catch(() => null);
       const conQr = locales.find((l) => l.conectada && l.qrImagen);
       // El alias para transferencias es UNO para la caja y es de la cuenta de
@@ -130,7 +133,7 @@ export default async function PanelLayout({
           respiro es lo único que hace leer el contenido como una tarjeta
           apoyada sobre la marca y no como una página pintada de verde.
         */}
-        <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl has-[.al-borde]:overflow-hidden has-[.al-borde]:bg-tarjeta escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
+        <div className="min-h-[calc(100dvh-3.5rem)] rounded-t-3xl bg-papel shadow-xl has-[.con-paisaje]:bg-transparent has-[.con-paisaje]:shadow-none has-[.al-borde]:overflow-hidden has-[.al-borde]:bg-tarjeta escritorio:mr-2 escritorio:min-h-[calc(100dvh-1rem)] escritorio:rounded-3xl">
           {/*
             Antes esto estaba capado en 5xl (1024px) y las planillas no
             entraban: con el menú al costado sobraba pantalla y la tabla igual
@@ -147,6 +150,7 @@ export default async function PanelLayout({
         clientes={candidatos}
         conSalir={Boolean(pinConfigurado())}
         esEmpleado={rol === "empleado"}
+        tareasPendientes={tareasPendientes}
         productos={productos}
         combos={combosVigentes}
         proveedores={proveedores}
