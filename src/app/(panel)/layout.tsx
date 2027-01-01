@@ -3,7 +3,7 @@ import AccionesFlotantes from "@/components/AccionesFlotantes";
 import AltoPantalla from "@/components/AltoPantalla";
 import AvisosEnPantalla from "@/components/AvisosEnPantalla";
 import BurbujaAsistente from "@/components/asistente/Burbuja";
-import { asistenteConfigurado } from "@/lib/asistente";
+import { asistenteConfigurado, type Quien } from "@/lib/asistente";
 import Paisaje from "@/components/Paisaje";
 import PedirAvisos from "@/components/PedirAvisos";
 import RegistrarSW from "@/components/RegistrarSW";
@@ -21,6 +21,9 @@ import { contarPendientes } from "@/lib/tareas";
 
 // La barra del iPhone, del color del cielo del paisaje y no del rojo de la marca.
 export const viewport: Viewport = { themeColor: "#5d2f42" };
+
+const AMBOS: Quien[] = ["p", "d"];
+const SOLO_D: Quien[] = ["d"];
 
 /**
  * El armazón de la app del kiosquero: el paisaje, el menú y la pantalla encima.
@@ -159,10 +162,9 @@ export default async function PanelLayout({
         proveedores={proveedores}
         sucursalConQr={sucursalConQr}
       />
-      {/* Un globito por socio (P y D, Agus 03/12): cada uno con su asistente. El
-          empleado ve sólo el de D (Agus, 30/12). */}
-      {esAdmin && <BurbujaAsistente quien="p" configurado={asistenteConfigurado()} />}
-      {haySesionAbierta && <BurbujaAsistente quien="d" configurado={asistenteConfigurado()} />}
+      {/* Una burbuja con una pestaña por socio (Agus, 01/01): cada uno con su
+          asistente. El empleado ve sólo el de D (Agus, 30/12). */}
+      {haySesionAbierta && <BurbujaAsistente quienes={esAdmin ? AMBOS : SOLO_D} configurado={asistenteConfigurado()} />}
       {esAdmin && <PedirAvisos llave={llaveAvisos} />}
       {esAdmin && <AvisosEnPantalla />}
       {haySesionAbierta && <TirarParaRecargar />}

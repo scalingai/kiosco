@@ -31,6 +31,9 @@ const APP_ACTUALIZADA = "La app se actualizó mientras estaba abierta. Recargá 
 /** Cada burbuja (P y D) tiene su propio borrador. */
 const borradorDe = (quien: Quien) => (quien === "p" ? "asistente:borrador" : `asistente:borrador:${quien}`);
 
+/** Cómo está un asistente: lo que dice su pestaña. */
+export type EstadoChat = { texto: string; tono: "trabajando" | "apagado" | "bien" };
+
 /** Los dos socios se llaman Agustín (Agus, 03/12): el chat dice de cuál es. */
 export const NOMBRE_DE: Record<Quien, string> = { p: "Agustin P", d: "Agustin D" };
 
@@ -255,7 +258,7 @@ function DeAgus({ texto, fotos, ts, enviando }: { texto: string; fotos: string[]
         </div>
       )}
       {texto && (
-        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-acento px-4 py-2.5 text-[0.95rem] text-white shadow-sm">
+        <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[1.35rem] rounded-br-md bg-linear-to-b from-[#c62626] to-[#a81818] px-4 py-2.5 text-[0.95rem] text-white shadow-[inset_0_1px_0_rgb(255_255_255/.35),0_4px_14px_rgb(120_10_10/.25)]">
           {texto}
         </div>
       )}
@@ -314,6 +317,8 @@ export default function Chat({
   grande,
   onGrande,
   abierto = true,
+  pestanas,
+  onEstado,
 }: {
   /** De qué socio es este chat: cada uno habla con su propio asistente. */
   quien?: Quien;
@@ -324,6 +329,10 @@ export default function Chat({
   onGrande?: () => void;
   /** si la ventana está a la vista: la burbuja deja la charla montada aunque esté cerrada */
   abierto?: boolean;
+  /** las pestañas de arriba: de quién es cada charla y cómo está */
+  pestanas: { quienes: Quien[]; estados: Partial<Record<Quien, EstadoChat>>; elegir: (q: Quien) => void };
+  /** avisa cómo está éste, para que lo diga su pestaña aunque estés en la otra */
+  onEstado: (q: Quien, e: EstadoChat) => void;
 }) {
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [conexion, setConexion] = useState<Conexion>("conectando");
@@ -430,7 +439,9 @@ export default function Chat({
       } catch (e) {
         if (ctrl.signal.aborted) return;
         setConexion("sin-conexion");
-        setError(e instanceof Error ? e.message : "Se cortó la conexión con el asistente");
+        // Un corte de red (o la app reiniciándose) se reconecta solo y ya lo dice la
+        // pestaña: el «Load failed» del navegador no le sirve a nadie (Agus, 01/01).
+        if (!(e instanceof TypeError)) setError(e instanceof Error ? e.message : "Se cortó la conexión con el asistente");
       }
       if (ctrl.signal.aborted || mia !== vuelta.current) return;
       // Dormido: no hace falta insistir; se reengancha al escribirle o en un rato.
@@ -646,6 +657,9 @@ export default function Chat({
             ? "Disponible"
             : "En línea";
 
+  const tono: EstadoChat["tono"] = trabajando ? "trabajando" : conexion === "sin-conexion" || !configurado ? "apagado" : "bien";
+  useEffect(() => onEstado(quien, { texto: estadoTexto, tono }), [onEstado, quien, estadoTexto, tono]);
+
   const vacio = configurado && conexion !== "conectando" && !charla.length && !pendiente;
 
   return (
@@ -674,31 +688,47 @@ export default function Chat({
           Soltá las fotos acá
         </div>
       )}
-      {/* Cabecera: quién es, cómo está y cerrar */}
-      <div className="flex shrink-0 items-center gap-3 border-b border-linea bg-tarjeta/90 px-4 py-2.5 backdrop-blur">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-base leading-tight text-tinta">Asistente · {NOMBRE_DE[quien]}</h1>
-          <p className="flex items-center gap-1.5 text-xs text-tinta-suave">
-            <span
-              className={
-                "inline-block h-2 w-2 rounded-full " +
-                (trabajando
-                  ? "grabando bg-acento"
-                  : conexion === "sin-conexion" || !configurado
-                    ? "bg-tinta-suave/50"
-                    : "bg-pago")
-              }
-              aria-hidden="true"
-            />
-            {estadoTexto}
-          </p>
+      {/* Cabecera: las dos charlas en pestañas, agrandar y cerrar */}
+      <div className="flex shrink-0 items-center gap-2 px-3 pb-1 pt-2.5">
+        <h1 className="sr-only">Asistente de {NOMBRE_DE[quien]}</h1>
+        <div role="tablist" aria-label="De quién es el asistente" className="flex min-w-0 flex-1 gap-0.5 rounded-full bg-tinta/10 p-1 shadow-[inset_0_1px_3px_rgb(40_8_20/.14),0_1px_0_rgb(255_255_255/.7)]">
+          {pestanas.quienes.map((q) => {
+            const esta = q === quien;
+            const e = pestanas.estados[q];
+            return (
+              <button
+                key={q}
+                type="button"
+                role="tab"
+                aria-selected={esta}
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => !esta && pestanas.elegir(q)}
+                className={
+                  "min-w-0 flex-1 rounded-full px-3 py-1 text-center transition-colors " +
+                  (esta ? "bg-white text-tinta shadow-sm" : "text-tinta/80 hover:bg-white/40")
+                }
+              >
+                <span className={"block truncate text-sm leading-tight " + (esta ? "font-semibold" : "")}>{NOMBRE_DE[q]}</span>
+                <span className="flex items-center justify-center gap-1 text-[0.68rem] leading-tight text-tinta-suave">
+                  <span
+                    aria-hidden
+                    className={
+                      "h-1.5 w-1.5 rounded-full " +
+                      (e?.tono === "trabajando" ? "grabando bg-acento" : e?.tono === "bien" ? "bg-pago" : "bg-tinta-suave/50")
+                    }
+                  />
+                  {e?.texto ?? "Conectando…"}
+                </span>
+              </button>
+            );
+          })}
         </div>
         {onGrande && (
           <button
             type="button"
             onClick={onGrande}
             aria-label={grande ? "Achicar" : "Agrandar"}
-            className="hidden h-9 w-9 items-center justify-center rounded-xl text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta escritorio:flex"
+            className="vidrio hidden h-11 w-11 shrink-0 items-center justify-center rounded-full! text-tinta transition-transform active:scale-90 escritorio:flex"
           >
             <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {grande ? <path d="M14 10l6-6M20 10h-6V4M10 14l-6 6M4 14h6v6" /> : <path d="M20 4l-6 6M14 4h6v6M4 20l6-6M10 20H4v-6" />}
@@ -710,7 +740,7 @@ export default function Chat({
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar el asistente"
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-tinta-suave transition-colors hover:bg-papel-hondo hover:text-tinta"
+            className="vidrio flex h-11 w-11 shrink-0 items-center justify-center rounded-full! text-tinta transition-transform active:scale-90"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -719,7 +749,7 @@ export default function Chat({
         )}
       </div>
 
-      <div ref={listaRef} onScroll={alScrollear} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+      <div ref={listaRef} onScroll={alScrollear} className="se-desvanece min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
       <div ref={contenidoRef} className="mx-auto w-full max-w-3xl px-4 pt-4">
       {!configurado && (
         <div className="rounded-2xl border border-linea bg-tarjeta p-6 text-sm text-tinta-suave">
@@ -852,7 +882,7 @@ export default function Chat({
 
           <div
             className={
-              "border border-linea-fuerte bg-tarjeta shadow-lg transition-[border-radius] focus-within:border-acento/60 " +
+              "border border-white/80 bg-tarjeta shadow-[inset_0_1px_0_#fff,0_8px_26px_rgb(40_8_20/.18)] transition-[border-radius] focus-within:border-acento/60 " +
               (abierta ? "rounded-[1.75rem]" : "rounded-full")
             }
           >

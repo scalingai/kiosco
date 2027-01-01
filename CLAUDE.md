@@ -357,6 +357,10 @@ constante) y sin esa variable contesta 404. Una acción nueva en `acciones.ts`
 le aparece sola al asistente: pensala también como algo que se llama desde
 afuera. Lo que no existe tampoco por ahí: borrar (anular deja la fila).
 
+**Una sola burbuja de asistente, con una pestaña por socio** (2027-01-01, pedido de Agus).
+Las dos charlas quedan montadas: la pestaña dice cómo está cada una. El empleado ve sólo la de D.
+El panel es de vidrio (`.chat-vidrio` en `globals.css`).
+
 **El asistente no tiene tabla de mensajes.** La charla vive en la sesión del
 asistente en Agents; `/asistente` (solapa de Inicio) la lee en vivo por
 `/api/asistente/stream` y escribe con `escribirAlAsistente`. Todo lo firma el
