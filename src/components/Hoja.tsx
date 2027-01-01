@@ -60,7 +60,12 @@ export default function Hoja({
     document.body.style.overflow = "hidden";
     if (anchoBarra > 0) document.body.style.paddingRight = `${anchoBarra}px`;
 
-    panelRef.current?.focus();
+    // Si adentro hay un campo que ya tomó el cursor (`autoFocus`: el buscador de
+    // Vender), se lo deja ahí: robárselo obligaba a hacer click antes de escribir.
+    // Con el dedo no: en el celular abriría el teclado encima de la hoja.
+    const panel = panelRef.current;
+    const campoListo = panel !== document.activeElement && panel?.contains(document.activeElement);
+    if (!campoListo || !window.matchMedia("(pointer: fine)").matches) panel?.focus();
 
     return () => {
       document.removeEventListener("keydown", alTeclear);

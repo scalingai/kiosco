@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import FormCompra from "@/components/FormCompra";
 import Menu from "@/components/Menu";
@@ -95,11 +95,6 @@ export default function AccionesFlotantes({
   const [escaneo, setEscaneo] = useState<{ codigo: string; vez: number } | null>(
     null,
   );
-  const [tipeo, setTipeo] = useState<string | null>(null);
-  const ventaAbiertaRef = useRef(false);
-  useEffect(() => {
-    ventaAbiertaRef.current = ventaAbierta;
-  }, [ventaAbierta]);
 
   /*
    * Escanear con la app abierta en cualquier pantalla abre la venta con ese
@@ -107,7 +102,8 @@ export default function AccionesFlotantes({
    * rápido y aprieta Enter: se junta lo que llega con menos de 50 ms entre
    * tecla y tecla, y si al Enter hay un código, es un escaneo. Una persona no
    * tipea así, y si el foco está en un campo se deja en paz: ahí el escaneo
-   * es para ese campo (el mostrador, una compra, una ficha).
+   * es para ese campo (el mostrador, una compra, una ficha). Escribir letras NO
+   * abre la venta: existió y se sacó (Agus, 01/01).
    */
   /*
    * El catálogo viaja con el layout, que no se vuelve a pedir al navegar: con
@@ -146,26 +142,6 @@ export default function AccionesFlotantes({
         return;
       }
       buffer = "";
-      /*
-       * Tipear una letra en cualquier pantalla (Agus, 07/12: «escribís Malb
-       * para vender un Marlboro») abre la venta con eso en el buscador, igual
-       * que el lector. Sólo letras sueltas y sin Ctrl/Cmd/Alt: los atajos del
-       * navegador siguen andando. Los dígitos no: ésos son del lector.
-       */
-      if (
-        e.key.length === 1 &&
-        /^\p{L}$/u.test(e.key) &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        // Con la venta ya abierta se sigue sumando (las letras que llegan
-        // antes de que el buscador tome el foco); con otra hoja abierta, no.
-        (ventaAbiertaRef.current || !document.querySelector("[role='dialog'][aria-modal='true']"))
-      ) {
-        e.preventDefault();
-        setVentaAbierta(true);
-        setTipeo((previo) => (previo ?? "") + e.key);
-      }
     }
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
@@ -343,7 +319,6 @@ export default function AccionesFlotantes({
         onCerrar={() => {
           setVentaAbierta(false);
           setEscaneo(null);
-          setTipeo(null);
         }}
       >
         <Mostrador
@@ -354,11 +329,9 @@ export default function AccionesFlotantes({
           sucursalConQr={sucursalConQr}
           esEmpleado={esEmpleado}
           escaneo={escaneo}
-          tipeo={tipeo}
           alGuardar={() => {
             setVentaAbierta(false);
             setEscaneo(null);
-            setTipeo(null);
             setAviso("Venta cobrada.");
           }}
         />
