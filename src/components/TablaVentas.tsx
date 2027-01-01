@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import DetalleVenta from "@/components/DetalleVenta";
 import { useBusquedaVentas } from "@/components/BusquedaVentas";
 import { Miniatura, SinDetalle } from "@/components/FotosVenta";
@@ -10,7 +10,6 @@ import { Tilde } from "@/components/Pastilla";
 import { IconoEfectivo, IconoPosnet, LogoMercadoPago } from "@/components/LogosDePago";
 import { esRecargoPosnet } from "@/lib/carrito";
 import Tabla, { Nada, type Columna } from "@/components/Tabla";
-import { ETIQUETA_MEDIO, type MedioPago } from "@/lib/negocio";
 import { formatearCentavos } from "@/lib/plata";
 import type { FilaVenta, ViaMp } from "@/lib/ventas";
 
@@ -109,12 +108,8 @@ function EstadoDeCobro({ fila: f }: { fila: FilaVenta }) {
   );
 }
 
-/**
- * Un renglón por producto: su foto y a la derecha el nombre (Agus, 01/01: «cada
- * producto una subfila»). Lo que la promo partió en dos precios se junta de nuevo.
- * El importe va sólo si hay más de uno: con uno solo repetiría el total.
- */
-function Productos({ fila: f }: { fila: FilaVenta }) {
+/** Los productos de la venta, juntando lo que la promo partió en dos precios. */
+function juntar(f: FilaVenta) {
   const juntos = new Map<string, { item: FilaVenta["items"][number]; cantidad: number; importe: number | null }>();
   for (const item of mercaderia(f)) {
     const llave = item.productoId ?? item.descripcion;
@@ -126,7 +121,16 @@ function Productos({ fila: f }: { fila: FilaVenta }) {
       previo.importe = previo.importe == null || importe == null ? null : previo.importe + importe;
     } else juntos.set(llave, { item, cantidad: item.cantidad, importe });
   }
-  const renglones = [...juntos.values()];
+  return [...juntos.values()];
+}
+
+/**
+ * Un renglón por producto: su foto y a la derecha el nombre (Agus, 01/01: «cada
+ * producto una subfila»).
+ * El importe va sólo si hay más de uno: con uno solo repetiría el total.
+ */
+function Productos({ fila: f }: { fila: FilaVenta }) {
+  const renglones = juntar(f);
   return (
     <span className="flex flex-col gap-1.5">
       {renglones.map(({ item, cantidad, importe }, n) => (
@@ -147,6 +151,83 @@ function Productos({ fila: f }: { fila: FilaVenta }) {
       ))}
     </span>
   );
+}
+
+/** Con qué se pagó, en dibujitos: no hace falta escribirlo (Agus, 01/01). */
+function IconosDeCobro({ fila: f }: { fila: FilaVenta }) {
+  if (f.anulada) return null;
+  return (
+    <>
+      {COBROS.filter(({ via }) => importePor(f, via) > 0).map(({ via, titulo, icono }) => (
+        <span key={via} role="img" aria-label={titulo} className="shrink-0">
+          {icono}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/**
+ * La venta en un solo renglón (Agus, 01/01): hora, las fotos de lo que se llevó,
+ * el dibujito del pago y el total. Con un solo producto sobra lugar y va el nombre.
+ */
+function VentaEnUnaLinea({ fila: f, conFecha }: { fila: FilaVenta; conFecha: boolean }) {
+  const renglones = juntar(f);
+  // Las que entran sin pisar el total en un celular angosto; el resto, «+ N».
+  const entran = (conFecha ? 3 : 4) - (f.anulada || f.pendiente || f.nota ? 1 : 0);
+  const fotos = renglones.slice(0, entran);
+  const faltan = renglones.length - fotos.length;
+  return (
+    <span className="flex items-center gap-2">
+      <span className={"cifra shrink-0 whitespace-nowrap font-semibold " + (conFecha ? "text-[0.6875rem]" : "text-xs")}>
+        {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)}
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-1">
+        {fotos.map(({ item, cantidad }, n) => (
+          <span key={n} className="relative flex shrink-0">
+            <Miniatura item={item} tamano="h-8 w-8" />
+            {cantidad > 1 && (
+              <span className="cifra absolute -bottom-1 -right-1 rounded-full bg-tinta px-1 text-[0.625rem] font-semibold leading-4 text-white">
+                {cantidad}
+              </span>
+            )}
+          </span>
+        ))}
+        {faltan > 0 && <span className="cifra shrink-0 text-xs text-tinta-suave">+{faltan}</span>}
+        {renglones.length <= 1 && (
+          <span className="min-w-0 truncate pl-0.5 text-[0.8125rem]">
+            {renglones[0]?.item.descripcion ?? (f.detalle || "Venta suelta")}
+          </span>
+        )}
+      </span>
+      {f.nota && (
+        <span role="img" aria-label="Tiene una nota" className="shrink-0 text-xs text-acento">
+          ✎
+        </span>
+      )}
+      {(f.anulada || f.pendiente) && (
+        <span className={"shrink-0 text-[0.6875rem] font-medium " + (f.anulada ? "text-tinta-suave" : "text-amber-800")}>
+          {f.anulada ? "Anulada" : "Esperando"}
+        </span>
+      )}
+      <IconosDeCobro fila={f} />
+      <span className="cifra shrink-0 font-semibold">
+        <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
+      </span>
+    </span>
+  );
+}
+
+/** Cómo se ve la lista en este celular: se recuerda, y arranca compacta. */
+const CLAVE_VISTA = "kiosco:ventas-detalladas";
+function escucharVista(avisar: () => void) {
+  window.addEventListener(CLAVE_VISTA, avisar);
+  return () => window.removeEventListener(CLAVE_VISTA, avisar);
+}
+const leerVista = () => localStorage.getItem(CLAVE_VISTA) === "1";
+function cambiarVista(detallada: boolean) {
+  localStorage.setItem(CLAVE_VISTA, detallada ? "1" : "0");
+  window.dispatchEvent(new Event(CLAVE_VISTA));
 }
 
 /** Lo que cuenta para los totales: ni anuladas ni esperando el QR. */
@@ -179,6 +260,7 @@ export default function TablaVentas({
   soloMirar?: boolean;
 }) {
   const [abierta, setAbierta] = useState<FilaVenta | null>(null);
+  const detallada = useSyncExternalStore(escucharVista, leerVista, () => false);
   // El texto lo escribe la lupa de la cabecera (`BusquedaVentas`).
   const { busqueda } = useBusquedaVentas();
 
@@ -360,6 +442,18 @@ export default function TablaVentas({
       )}
 
       {/* En el celular, una tarjeta por venta: nueve columnas no entran. */}
+      <div className="flex justify-end px-4 sm:hidden">
+        <button
+          type="button"
+          onClick={() => cambiarVista(!detallada)}
+          className="flex min-h-control-m items-center gap-1.5 text-xs font-medium text-tinta-suave"
+        >
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            {detallada ? <path d="M4 7h16M4 12h16M4 17h16" /> : <path d="M4 5h3M4 12h3M4 19h3M11 5h9M11 12h9M11 19h9" />}
+          </svg>
+          {detallada ? "Compactar" : "Ver productos"}
+        </button>
+      </div>
       <ul className="divide-y divide-linea/70 border-t border-linea px-4 sm:hidden">
         {vistas.length === 0 && (
           <li className="py-3 text-sm text-tinta-suave">No hay ventas para mostrar.</li>
@@ -369,28 +463,26 @@ export default function TablaVentas({
             <button
               type="button"
               onClick={() => setAbierta(f)}
-              className={"block w-full py-3 text-left text-sm" + (f.anulada ? " opacity-50" : "")}
+              className={"block w-full text-left text-sm " + (detallada ? "py-3" : "py-2") + (f.anulada ? " opacity-50" : "")}
             >
+              {!detallada ? (
+                <VentaEnUnaLinea fila={f} conFecha={conFecha} />
+              ) : (
+              <>
               {/* Arriba, la venta; abajo, lo que se llevó. */}
               <span className="mb-2 flex items-center gap-2">
                 <span className="min-w-0 flex-1 text-xs leading-snug text-tinta-suave">
                   <span className="cifra font-semibold text-tinta">
                     {(conFecha ? DIA_Y_HORA : HORA).format(f.cuando)}
-                  </span>{" "}
-                  ·{" "}
+                  </span>
                   {f.anulada
-                    ? "Anulada"
+                    ? " · Anulada"
                     : f.pendiente
-                      ? "Esperando cobro"
-                      : (Object.keys(f.porMedio) as MedioPago[])
-                          .map((m) =>
-                            m === "mercadopago"
-                              ? (f.conPosnet ? "Posnet" : "Mercado Pago") +
-                                // La transferencia es lo normal: no se aclara (Agus, 28/12).
-                                (f.viaMp && f.viaMp !== "transferencia" ? ` · ${ETIQUETA_VIA[f.viaMp]}` : "")
-                              : ETIQUETA_MEDIO[m],
-                          )
-                          .join(" + ")}
+                      ? " · Esperando cobro"
+                      : // El medio lo dice el dibujito; el camino, sólo si no fue transferencia.
+                        f.viaMp && f.viaMp !== "transferencia"
+                        ? ` · ${ETIQUETA_VIA[f.viaMp]}`
+                        : ""}
                   {!f.anulada && (f.comisionMpCentavos ?? 0) > 0 && (
                     <span className="text-deuda">
                       {" "}
@@ -399,9 +491,7 @@ export default function TablaVentas({
                   )}
                   {f.cliente ? ` · ${f.cliente.nombre}` : ""}
                 </span>
-                {!f.anulada && importePor(f, "efectivo") > 0 && <IconoEfectivo className="h-3.5 w-auto shrink-0" />}
-                {!f.anulada && importePor(f, "mercadopago") > 0 && <LogoMercadoPago className="h-4 w-auto shrink-0" />}
-                {!f.anulada && importePor(f, "posnet") > 0 && <IconoPosnet className="h-4 w-auto shrink-0" />}
+                <IconosDeCobro fila={f} />
                 <span className="cifra text-base font-semibold">
                   <Apagable fila={f}>{formatearCentavos(f.totalCentavos)}</Apagable>
                 </span>
@@ -415,6 +505,8 @@ export default function TablaVentas({
                 </span>
               )}
               {f.nota && <span className="mt-1.5 block truncate text-xs text-acento">✎ {f.nota}</span>}
+              </>
+              )}
             </button>
           </li>
         ))}
