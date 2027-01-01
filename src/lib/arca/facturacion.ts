@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, desc } from "drizzle-orm";
 import forge from "node-forge";
 import { getDb } from "@/db/client";
-import { arcaConfig, cobrosMp, facturas, type Factura } from "@/db/schema";
+import { arcaConfig, cobrosMp, facturas, ventas, type Factura } from "@/db/schema";
 import type { AmbienteArca } from "./endpoints";
 import { estadoDelTope, INICIO_ACTIVIDAD } from "@/lib/monotributo";
 import { ArcaYaAutenticadoError, pedirTicketDeAcceso } from "./wsaa";
@@ -471,6 +471,50 @@ export async function facturarPendientes(): Promise<{ emitidas: number; fallidas
     }
   }
   return { emitidas, fallidas };
+}
+
+/**
+ * Otra vuelta para las rechazadas, a pedido y cuando ya se arregló lo que las
+ * frenaba (28 al 31/12/2026: el domicilio fiscal, 123 de un saque). De la más
+ * vieja a la más nueva, sólo las que siguen siendo una venta: se saltean la
+ * anulada, el cobro que ya no está aprobado y el marcado «no era venta». Al
+ * primer rechazo frena: si ARCA sigue diciendo que no, no lo arregla insistir.
+ * Va por tandas de menos de un minuto (lo que aguanta el pedido): `quedan` dice
+ * si hay que volver a llamarla.
+ */
+export async function reintentarRechazadas(tope = 30) {
+  const c = await configLista();
+  const db = await getDb();
+  const filas = await db
+    .select({ id: cobrosMp.id, ventaId: cobrosMp.ventaId, montoCentavos: cobrosMp.montoCentavos })
+    .from(facturas)
+    .innerJoin(cobrosMp, eq(facturas.cobroId, cobrosMp.id))
+    .innerJoin(ventas, eq(cobrosMp.ventaId, ventas.id))
+    .where(
+      and(
+        eq(facturas.estado, "rechazada"),
+        eq(cobrosMp.estado, "approved"),
+        isNull(cobrosMp.ignoradoEn),
+        isNull(ventas.anuladoEn),
+      ),
+    )
+    .orderBy(asc(cobrosMp.fechaEn));
+
+  const corte = Date.now() + 35_000;
+  let emitidas = 0;
+  let centavos = 0;
+  let error: string | null = null;
+  for (const cobro of filas.slice(0, Math.max(1, Math.min(200, Math.trunc(tope) || 1)))) {
+    if (Date.now() > corte) break;
+    const f = await conCandado(() => emitir(c, cobro));
+    if (f.estado !== "emitida") {
+      error = f.error ?? "ARCA no la autorizó";
+      break;
+    }
+    emitidas++;
+    centavos += f.importeCentavos;
+  }
+  return { emitidas, centavos, quedan: filas.length - emitidas, error };
 }
 
 /** Link del QR de ARCA (RG 4892) de una factura emitida. */
