@@ -289,6 +289,7 @@ export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNue
             setAbierto(false);
             onNuevaVenta();
           }}
+          title="Vender (F2)"
           className="group flex w-full flex-col items-center gap-1 rounded-2xl py-1.5"
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-marca shadow-sm transition-colors group-hover:bg-emerald-50">
@@ -297,6 +298,7 @@ export default function Menu({ conSalir, esEmpleado, tareasPendientes = 0, onNue
           <span className="text-[0.7rem] font-medium leading-none text-white">
             Vender
           </span>
+          <span className="hidden text-[0.6rem] leading-none text-white/70 escritorio:block">F2</span>
         </button>
       </div>
 

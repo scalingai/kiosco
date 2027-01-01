@@ -154,6 +154,32 @@ export default function AccionesFlotantes({
   }, [ventaAbierta]);
 
   /*
+   * F2: abre Vender desde cualquier pantalla, con el cursor en el buscador
+   * (Agus D, 01/01). Es la alternativa a «tipear una letra abre la venta», que
+   * se sacó porque molestaba (#166): una tecla a propósito no se aprieta sin
+   * querer. Con la venta ya abierta, vuelve el cursor al buscador.
+   */
+  useEffect(() => {
+    function alTeclear(e: KeyboardEvent) {
+      if (e.key !== "F2" || e.repeat) return;
+      e.preventDefault();
+      if (!alVuelo.current.cajas.length) {
+        // Con otra hoja abierta (una compra, un alta) no se le encima la venta.
+        if (document.querySelector(".hoja-capa:not([data-saliendo])")) return;
+        setCajas([1]);
+        setActiva(1);
+        return;
+      }
+      const buscadores = document.querySelectorAll<HTMLInputElement>(
+        'input[aria-label="Escaneá o buscá un producto"]',
+      );
+      if (buscadores.length === 1) buscadores[0].focus();
+    }
+    document.addEventListener("keydown", alTeclear);
+    return () => document.removeEventListener("keydown", alTeclear);
+  }, []);
+
+  /*
    * Escanear con la app abierta en cualquier pantalla abre la venta con ese
    * producto adentro. El lector es un teclado que tipea los dígitos muy
    * rápido y aprieta Enter: se junta lo que llega con menos de 50 ms entre
