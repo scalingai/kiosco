@@ -42,15 +42,21 @@ const pct = (n: number) => `${Math.round(n)}%`;
 export default function TablaProductosVendidos({
   productos,
   diasDelRango,
+  rubroInicial = null,
+  alElegir,
 }: {
   productos: ProductoVendido[];
   diasDelRango: number;
+  /** viene de tocar un rubro */
+  rubroInicial?: string | null;
+  /** tocar una fila abre la ficha del producto */
+  alElegir?: (fila: ProductoVendido) => void;
 }) {
   const [orden, setOrden] = useState<{ clave: string; desc: boolean }>({
     clave: "vendido",
     desc: true,
   });
-  const [rubro, setRubro] = useState<string | null>(null);
+  const [rubro, setRubro] = useState<string | null>(rubroInicial);
   const [busqueda, setBusqueda] = useState("");
 
   const filas: Fila[] = useMemo(
@@ -321,6 +327,7 @@ export default function TablaProductosVendidos({
         filas={visibles}
         claveDe={(p) => p.clave}
         cabeceraFija
+        alClickearFila={alElegir}
         orden={orden}
         alOrdenar={alOrdenar}
         vacio="No hay productos que coincidan."

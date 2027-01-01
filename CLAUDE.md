@@ -446,6 +446,12 @@ nombre y el importe, con la hora, el medio y el total arriba. En el celular arra
 (una línea por venta: hora, fotos, dibujito del pago y total) y «Ver productos» la abre; se recuerda. Arriba de todo, «Ganancia» es
 `margenCentavos` de `totalesDelPeriodo`, la misma cuenta que Finanzas, antes de gastos.
 
+**Análisis muestra una pregunta por vez** (2027-01-01, pedido de Agus: «más lindo, desarrollado y
+navegable»): Productos, Rubros, Reponer, Sin vender, Horarios y Caja, en `AnalisisNavegable`.
+Un rubro lleva a sus productos y un producto abre su ficha. En el celular son renglones con foto
+y el número del orden elegido; la planilla con todas las columnas queda para la compu. Algo
+nuevo entra como otra parte, no como una tabla más abajo.
+
 **Las pantallas no llevan título** (2026-12-26, pedido de Agus): la solapa marcada y
 el menú ya dicen dónde estás. `Solapas` lleva a su derecha el período y los botones,
 todo en un renglón, y guarda el título sólo para el lector de pantalla.
