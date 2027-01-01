@@ -27,8 +27,8 @@ import { createHmac } from "node:crypto";
  * Contraparte: `plugins/chat/dashboard/kiosco_puente.py` en scalingai/agents.
  *
  * ── Dos asistentes, uno por socio (Agus, 03/12) ───────────────────────────
- * Los dos socios se llaman Agustín: la app muestra dos burbujas, «P» (Agustin
- * P) y «D» (Agustin D), sin otro PIN. Cada una habla con su propio asistente
+ * Los dos socios se llaman Agustín: la app muestra dos pestañas en el chat,
+ * «Agustin P» y «Agustin D», sin otro PIN (una sola burbuja desde el 01/01). Cada una habla con su propio asistente
  * (su charla en Agents); comparten la memoria del negocio. Todo pedido lleva
  * `quien`; el stream de D lleva `q=d`, firmado como "<t>.stream.d.<desde>", y el
  * de P va sin `q` con la firma de siempre (anda aunque Agents sea anterior).
