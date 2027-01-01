@@ -349,6 +349,41 @@ main:has(.al-borde) {
   -webkit-backdrop-filter: blur(36px) saturate(1.7);
   backdrop-filter: blur(36px) saturate(1.7);
 }
+/* Abre creciendo desde la burbuja y cierra volviendo a ella (el origen lo pone
+   Burbuja.tsx). `visibility` cambia al instante al abrir: si no, el iPhone no deja
+   enfocar la caja en el mismo toque. El vidrio va en la misma caja que se anima. */
+.chat-vidrio {
+  visibility: hidden;
+  opacity: 0;
+  transform: scale(0.08);
+  pointer-events: none;
+  transition:
+    transform 0.3s cubic-bezier(0.5, 0, 0.75, 0.4),
+    opacity 0.16s ease-in 0.13s,
+    border-radius 0.2s ease-in,
+    visibility 0s 0.3s;
+}
+.chat-vidrio:not([data-abierto]) { border-radius: 5rem; }
+.chat-vidrio[data-abierto] {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    transform 0.46s cubic-bezier(0.2, 1.12, 0.36, 1),
+    opacity 0.16s ease-out,
+    border-radius 0.46s ease-in,
+    width 0.3s ease,
+    height 0.3s ease;
+}
+/* La burbuja se hincha y se pierde en el chat; al cerrar, reaparece con un rebote. */
+.burbuja-chat { scale: 1; opacity: 1; animation: burbuja-vuelve 0.42s cubic-bezier(0.34, 1.5, 0.64, 1) 0.2s backwards; }
+.burbuja-chat[data-escondida] { animation: burbuja-se-va 0.2s ease-out forwards; pointer-events: none; }
+@keyframes burbuja-vuelve { from { scale: 0.3; opacity: 0; } }
+@keyframes burbuja-se-va { to { scale: 1.5; opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .chat-vidrio, .burbuja-chat { transition-delay: 0s !important; animation-delay: 0s !important; }
+}
 /* La charla se pierde de a poco contra la cabecera y la caja, sin una raya. */
 .se-desvanece { mask-image: linear-gradient(transparent, #000 1.1rem, #000 calc(100% - 0.9rem), transparent); }
 

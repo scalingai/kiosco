@@ -360,6 +360,11 @@ afuera. Lo que no existe tampoco por ahí: borrar (anular deja la fila).
 **Una sola burbuja de asistente, con una pestaña por socio** (2027-01-01, pedido de Agus).
 Las dos charlas quedan montadas: la pestaña dice cómo está cada una. El empleado ve sólo la de D.
 El panel es de vidrio (`.chat-vidrio` en `globals.css`).
+Abre creciendo desde la burbuja y cierra volviendo a ella.
+
+**El paso entre pantallas lo hace `PasoDePagina`** (2027-01-01, pedido de Agus): la que está se
+apaga al tocar y la nueva entra del lado que le toca según el orden del menú. Anima cada caja de
+vidrio por separado, nunca un padre con opacidad. No usar `<ViewTransition>`: anima una foto sin desenfoque.
 
 **El asistente no tiene tabla de mensajes.** La charla vive en la sesión del
 asistente en Agents; `/asistente` (solapa de Inicio) la lee en vivo por
