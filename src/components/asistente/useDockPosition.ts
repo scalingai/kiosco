@@ -7,6 +7,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { altoPantalla } from "@/lib/alto-pantalla";
 
 export type DockSide = "left" | "right";
 
@@ -110,7 +111,7 @@ export function restingYConChatAbierto(viewportH: number, viewportW: number, siz
  * Dónde empieza de verdad la pared izquierda: el borde del área de contenido.
  * En celular no hay sidebar, así que es el borde de la pantalla y punto.
  */
-export function leftWall(viewportW: number, viewportH = typeof window === "undefined" ? 0 : window.innerHeight): number {
+export function leftWall(viewportW: number, viewportH = typeof window === "undefined" ? 0 : altoPantalla()): number {
   return esEscritorio(viewportW, viewportH) ? SIDEBAR_W + DOCK_EDGE_GAP : DOCK_EDGE_GAP;
 }
 /**
@@ -217,7 +218,7 @@ export function useDockPosition(size: number, chatAbierto = false, margenDerecho
   const [dragCenter, setDragCenter] = useState<{ x: number; y: number } | null>(null);
   const [viewport, setViewport] = useState(() => ({
     w: typeof window === "undefined" ? 0 : window.innerWidth,
-    h: typeof window === "undefined" ? 0 : window.innerHeight,
+    h: typeof window === "undefined" ? 0 : altoPantalla(),
   }));
 
   const gestureRef = useRef<{
@@ -242,7 +243,7 @@ export function useDockPosition(size: number, chatAbierto = false, margenDerecho
   // El viewport puede cambiar por rotación o resize. Guardamos la altura como FRACCIÓN, así que
   // la posición sobrevive sola; acá sólo re-leemos las dimensiones para recalcular los px.
   useEffect(() => {
-    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    const onResize = () => setViewport({ w: window.innerWidth, h: altoPantalla() });
     onResize();
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", onResize);
@@ -270,7 +271,7 @@ export function useDockPosition(size: number, chatAbierto = false, margenDerecho
   const centerFromPointer = useCallback(
     (e: React.PointerEvent<HTMLElement>, g: { offsetX: number; offsetY: number }) => ({
       x: clampCenterX(e.clientX - g.offsetX, window.innerWidth, size),
-      y: clampCenterY(e.clientY - g.offsetY, window.innerHeight, size),
+      y: clampCenterY(e.clientY - g.offsetY, altoPantalla(), size),
     }),
     [size],
   );
@@ -314,7 +315,7 @@ export function useDockPosition(size: number, chatAbierto = false, margenDerecho
         // El imán: la pared más cercana.
         side: center.x < medio ? "left" : "right",
         // Vertical sin imán, sólo acotado a la banda (ya viene recortado de `centerFromPointer`).
-        y: center.y / window.innerHeight,
+        y: center.y / altoPantalla(),
       };
       setPosition(next);
       writeStored(next, guardarEn);

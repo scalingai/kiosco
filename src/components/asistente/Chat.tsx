@@ -798,7 +798,7 @@ export default function Chat({
 
       {/* Abajo: los botones del siguiente paso y la caja para escribir */}
       {configurado && (
-        <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
+        <div className="caja-chat mx-auto w-full max-w-3xl shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2">
           {pregunta && (
             <PanelPregunta
               key={pregunta.id}

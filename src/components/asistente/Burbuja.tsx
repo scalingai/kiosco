@@ -5,7 +5,6 @@ import { flushSync } from "react-dom";
 import { usePathname } from "next/navigation";
 import Chat, { NOMBRE_DE } from "@/components/asistente/Chat";
 import type { Quien } from "@/lib/asistente";
-import LavaLampara from "@/components/asistente/LavaLampara";
 import { useDockPosition } from "@/components/asistente/useDockPosition";
 
 /** 48 px, como el de AppGenda: es un símbolo, no tiene que competir con el contenido. */
@@ -27,7 +26,7 @@ function Chispa({ size = 22 }: { size?: number }) {
 
 /**
  * El asistente del kiosco, como el globito de Aura en AppGenda (Agus, 01/12: «reusá la misma
- * burbuja flotante»): un globito con lava que se puede arrastrar (imán a las paredes, la
+ * burbuja flotante»): un globito de vidrio que se puede arrastrar (imán a las paredes, la
  * posición se recuerda) y que abre el chat encima de la pantalla en la que estás.
  *
  * El chat es un PANEL y no una página, y eso es lo que arregla lo que estaba mal:
@@ -94,9 +93,8 @@ export default function BurbujaAsistente({ configurado, quien = "p" }: { configu
           aria-label={`Abrir el asistente de ${NOMBRE_DE[quien]}`}
           title={`Asistente de ${NOMBRE_DE[quien]} (podés moverlo)`}
           style={style}
-          className="z-40 flex select-none items-center justify-center overflow-hidden rounded-full text-white shadow-lg shadow-marca/40 outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-acento focus-visible:ring-offset-2"
+          className="z-40 flex select-none items-center justify-center vidrio burbuja text-marca transition-[filter] hover:brightness-105 active:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acento"
         >
-          <LavaLampara />
           <span className="relative z-10 flex items-center justify-center">
             <Chispa size={16} />
             <span className="ml-0.5 text-lg font-semibold leading-none">{quien.toUpperCase()}</span>
@@ -126,7 +124,12 @@ export default function BurbujaAsistente({ configurado, quien = "p" }: { configu
         <Chat
           quien={quien}
           configurado={configurado}
-          onCerrar={() => setAbierto(false)}
+          onCerrar={() => {
+            // Primero se suelta el campo: si el panel se esconde con el teclado
+            // abierto, el iPhone no devuelve el alto de la pantalla.
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            setAbierto(false);
+          }}
           grande={grande}
           onGrande={() => setGrande((g) => !g)}
           abierto={abierto}

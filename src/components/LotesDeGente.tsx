@@ -173,7 +173,7 @@ export function QueSeVaAVender({ demanda }: { demanda: DemandaEsperada[] }) {
         nombre: d.nombre,
         pie: `sobre todo: ${d.lote}`,
         valor: d.faltan ? `faltan ${d.faltan}` : `${d.unidades} u.`,
-        extra: d.hay == null ? "sin contar" : d.faltan ? `${d.unidades} − hay ${Math.floor(d.hay)}` : `hay ${Math.floor(d.hay)}`,
+        extra: d.hay == null ? "sin contar" : d.faltan ? `van ${d.unidades}, hay ${Math.floor(d.hay)}` : `hay ${Math.floor(d.hay)}`,
         tono: d.faltan ? ("deuda" as const) : ("normal" as const),
       }))}
     />
