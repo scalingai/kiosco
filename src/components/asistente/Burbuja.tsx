@@ -46,7 +46,7 @@ function Chispa({ size = 22 }: { size?: number }) {
  */
 const DOCK: Record<Quien, { guardarEn?: string; yInicial?: number }> = {
   p: {},
-  d: { guardarEn: "osito-asistente-pos-d-v1", yInicial: 0.76 },
+  d: { guardarEn: "osito-asistente-pos-d-v1", yInicial: 0.72 },
 };
 
 export default function BurbujaAsistente({ configurado, quien = "p" }: { configurado: boolean; quien?: Quien }) {

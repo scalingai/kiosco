@@ -291,7 +291,8 @@ export default function AccionesFlotantes({
 
       {/*
         En el celular el menú es un cajón: «Nueva venta» quedaba a dos toques.
-        Acá queda a uno, abajo al centro, donde llega el pulgar (Agus, 07/12).
+        Acá queda a uno: una burbuja de vidrio como las del chat, en la misma columna
+        y abajo de todo, donde llega el pulgar (Agus, 01/01).
         En la compu no hace falta: el botón está siempre a la vista en la
         columna del menú.
       */}
@@ -299,10 +300,12 @@ export default function AccionesFlotantes({
         <button
           type="button"
           onClick={() => setVentaAbierta(true)}
-          className="fixed bottom-5 left-1/2 z-30 flex min-h-control-g -translate-x-1/2 items-center gap-2 rounded-full bg-marca px-6 text-base font-semibold text-white shadow-lg shadow-black/25 active:scale-95 escritorio:hidden"
+          aria-label="Nueva venta"
+          className="vidrio burbuja fixed bottom-5 right-4 z-30 flex size-12 items-center justify-center text-marca transition-[filter,scale] active:scale-95 escritorio:hidden"
         >
-          <span aria-hidden className="text-xl leading-none">+</span>
-          Venta
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" className="size-6" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
         </button>
       )}
 
