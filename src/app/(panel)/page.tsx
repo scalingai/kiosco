@@ -424,7 +424,7 @@ export default async function Inicio({ searchParams }: PageProps<"/">) {
 
         <Tira
           datos={[
-            { etiqueta: "Ganancia", valor: r.conCostoCentavos ? alPeso(ganancia) : "—", tono: ganancia < 0 ? "deuda" : "pago", pie: variacion(ganancia, gananciaAntes) ?? `sobre el ${cobertura}% de lo vendido` },
+            { etiqueta: "Ganancia", ojito: true, valor: r.conCostoCentavos ? alPeso(ganancia) : "—", tono: ganancia < 0 ? "deuda" : "pago", pie: variacion(ganancia, gananciaAntes) ?? `sobre el ${cobertura}% de lo vendido` },
             { etiqueta: "Arriba del costo", valor: sobreCosto != null ? `${Math.round(sobreCosto)}%` : "—", pie: "de lo que tiene costo" },
             { etiqueta: "Ventas", valor: r.ventas, pie: variacion(r.ventas, rAntes?.ventas) },
             { etiqueta: "Ticket promedio", valor: alPeso(ticket), pie: variacion(ticket, ticketAntes) },

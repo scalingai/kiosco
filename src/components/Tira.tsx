@@ -32,6 +32,8 @@ export type Dato = {
   grande?: boolean;
   /** es plata: un número largo que en el celular tiene que entrar en media pantalla */
   larga?: boolean;
+  /** lleva su propio ojito, el mismo de la cifra grande (se tapan juntas) */
+  ojito?: boolean;
 };
 
 const TONO = {
@@ -51,7 +53,7 @@ function Celda({ dato: d, n }: { dato: Dato; n: number }) {
         <div>{d.contenido}</div>
       ) : (
         <div>
-          <p className={"cifra whitespace-nowrap leading-none " + (d.grande ? (d.larga ? "py-1 text-[1.6rem] font-bold tracking-tighter sm:py-0 sm:text-3xl 2xl:text-4xl " : "text-4xl font-bold tracking-tighter xl:text-5xl ") : "text-xl font-semibold 2xl:text-2xl ") + TONO[d.tono ?? "normal"]}>{viva(d.valor)}</p>
+          <p className={"cifra whitespace-nowrap leading-none " + (d.grande ? (d.larga ? "py-1 text-[1.6rem] font-bold tracking-tighter sm:py-0 sm:text-3xl 2xl:text-4xl " : "text-4xl font-bold tracking-tighter xl:text-5xl ") : "text-xl font-semibold 2xl:text-2xl ") + TONO[d.tono ?? "normal"]}>{d.ojito ? <CifraOculta>{viva(d.valor)}</CifraOculta> : viva(d.valor)}</p>
           {d.pie && <div className={"leading-tight text-tinta/75 " + (d.grande ? "mt-2 text-xs" : "mt-1 text-[0.7rem]")}>{d.pie}</div>}
         </div>
       )}
