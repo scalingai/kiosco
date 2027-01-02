@@ -123,6 +123,8 @@ export default async function Ventas({ searchParams }: PageProps<"/ventas">) {
             resumen.cobradas > 0 && {
               etiqueta: "Ganancia",
               larga: true,
+              // Con su ojito, como Cobrado: que el cliente no la vea (Agus D, 02/01).
+              ojito: true,
               grande: true,
               tono: totales.margenCentavos < 0 ? "deuda" : "pago",
               valor:
